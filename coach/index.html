@@ -250,7 +250,8 @@ canvas{max-height:220px}
           <option value="pipeline">Only people in the Pipeline</option>
         </select>
       </div>
-      <div class="msub">Totals across all students, plus where your leads and money come from. Worked out from the same data as the other tabs.</div>
+      <div class="msub" style="margin-bottom:6px">Totals across all students, plus where your leads and money come from. Worked out from the same data as the other tabs.</div>
+      <div class="msub">Student numbers count bets and bonuses from <input type="date" id="stfrom" class="lstat-sel" style="padding:3px 6px" onchange="setStatsFrom(this.value)"> onwards, so old test data doesn't skew them (blank = everything). Students with nothing since then are left out. Leads and revenue always count everything.</div>
       <div id="stloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
       <div id="stbody"></div>
     </div>
@@ -262,6 +263,7 @@ canvas{max-height:220px}
           <option value="pipeline">Only people in the Pipeline</option>
         </select>
       </div>
+      <div class="msub" style="margin-bottom:6px">Counting bets and bonuses from <input type="date" id="bkfrom" class="lstat-sel" style="padding:3px 6px" onchange="setStatsFrom(this.value)"> onwards (blank = everything). Students with nothing since then are left out.</div>
       <div class="msub">What is making money across all students, by bookie, promo type and bonus type. Only settled bets count towards profit. Bookies and promos are matched by the name students gave them, so different spellings show as separate rows.</div>
       <div id="bkbody"></div>
     </div>
@@ -489,6 +491,9 @@ let _user=null,_students=[],_detail=null,_notifs=[],_ch=null,_rtActive=false,_dC
 // before they turn red, and how long "Contacted" hides them from the Needs attention list.
 const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3;
 let _contacts={};
+// A student marked Done has finished the checkpoints, so show "Done" wherever their CP would show.
+// (Their stored checkpoint number is left alone, so un-marking Done puts them back where they were.)
+const cpLabel=s=>s&&s.settings&&s.settings.cpDone?'Done':'CP '+(s?s.checkpoint:'');
 
 // ── RESOLVED FLAGS (persisted per student in localStorage) ─────────────────
 function _resolvedKey(userId){return'coach_resolved_'+userId;}
@@ -793,7 +798,7 @@ function renderAttention(){
   el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Tap Contacted to hide someone for ${ATTN_SNOOZE_DAYS} days.</span></div>`
     +rows.map(r=>`<div class="attn-row">
       <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)}</div>
-      <span class="cp-badge">CP ${r.s.checkpoint}</span>
+      <span class="cp-badge">${cpLabel(r.s)}</span>
       <div class="attn-why">${r.reds.map(f=>`<span class="flag-chip">${f.icon} ${escL(f.title)}</span>`).join('')}</div>
       <div class="attn-last">${r.c?'Last contacted '+daysAgoText(r.c.contacted_at):'Never contacted'}</div>
       <button class="btn btn-s btn-xs" onclick="openDetail(${r.i})">Open</button>
@@ -836,7 +841,7 @@ function renderGrid(){
     const hasAgentChat=s.agentHistory&&s.agentHistory.length>0;
     return`<div class="sc" onclick="openDetail(${i})">
       <div class="sc-name">${s.displayName}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
-      <div class="sc-sub">Last active: ${lastActive} · CP ${s.checkpoint}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
+      <div class="sc-sub">Last active: ${lastActive} · ${cpLabel(s)}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
       <div class="sc-stats">
         <div class="ss"><div class="ss-lbl">P&amp;L</div><div class="ss-val" style="color:${fmtC(st.totalPnl)}">${fmt$0(st.totalPnl)}</div></div>
         <div class="ss"><div class="ss-lbl">EV (est)</div><div class="ss-val bl">${fmt$0(st.totalEV)}</div></div>
@@ -844,7 +849,7 @@ function renderGrid(){
         <div class="ss"><div class="ss-lbl">Bets</div><div class="ss-val">${st.settledCount}</div></div>
       </div>
       <div class="sc-foot">
-        <span class="cp-badge">CP ${s.checkpoint}</span>
+        <span class="cp-badge">${cpLabel(s)}</span>
         <span style="font-size:10px;color:var(--tx5)">${st.pendingCount} pending · ${st.activeBk} bookies</span>
       </div>
       ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
@@ -885,7 +890,7 @@ function openDetail(idx){
   const s=_detail,st=s.stats;
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email?'Email: '+s.email:'ID: '+s.userId);
-  document.getElementById('d-cp').textContent='CP '+s.checkpoint;
+  document.getElementById('d-cp').textContent=cpLabel(s);
   document.getElementById('d-lastseen').textContent=s.updatedAt?'Last sync: '+new Date(s.updatedAt).toLocaleString('en-AU'):'';
   _refreshCpDoneBtn(s);
   _refreshContactedBtn(s);
@@ -904,7 +909,7 @@ function openDetail(idx){
     {lbl:'Bonus Cash',val:'$'+fmtK(st.pendingBonusCash),sub:st.pendingBonuses+' pending bonuses',c:st.pendingBonusCash>0?'var(--g)':'var(--tx)'},
     {lbl:'Turnover',val:'$'+fmtK(st.turnover),sub:'Settled bets',c:'var(--tx)'},
     {lbl:'Active Bookies',val:st.activeBk,sub:'of '+s.bookies.length+' total',c:'var(--tx)'},
-    {lbl:'Checkpoint',val:'CP '+s.checkpoint,sub:'',c:'var(--pu)'},
+    {lbl:'Checkpoint',val:cpLabel(s),sub:s.settings&&s.settings.cpDone?'Finished the course':'',c:'var(--pu)'},
   ].map(x=>`<div class="ds"><div class="ds-lbl">${x.lbl}</div><div class="ds-val" style="color:${x.c}">${x.val}</div><div class="ds-sub">${x.sub}</div></div>`).join('');
 
   document.getElementById('d-ev-breakdown').innerHTML=[
@@ -1134,6 +1139,8 @@ async function toggleCpDone(){
   if(error){toast('Error: '+error.message,'err');return;}
   s.settings.cpDone=newDone;s.data.settings={...(s.data.settings||{}),cpDone:newDone};
   _refreshCpDoneBtn(s);
+  document.getElementById('d-cp').textContent=cpLabel(s);
+  renderGrid();
   toast(newDone?s.displayName+' marked as Done — agent now in reference mode':'Done mode off','ok');
 }
 async function adjCP(delta){
@@ -1144,7 +1151,7 @@ async function adjCP(delta){
   const{error}=await supa.rpc('coach_set_student_settings',{target:s.userId,new_checkpoint:newCp});
   if(error){toast('Error: '+error.message,'err');return;}
   s.checkpoint=newCp;s.settings.checkpoint=newCp;s.data.settings={...(s.data.settings||{}),checkpoint:newCp};
-  document.getElementById('d-cp').textContent='CP '+newCp;
+  document.getElementById('d-cp').textContent=cpLabel(s);
   toast((delta>0?'Moved to':'Moved back to')+' CP '+newCp,'ok');
   renderGrid();
 }
@@ -1727,7 +1734,7 @@ function renderPipeline(){
       <td>${fmtLD(p.joined_date)}</td><td>${payCell}</td>
       ${PIPE_STEPS.map(([k])=>chk(p,k)).join('')}
       <td class="pcell">${inApp}</td><td class="pcell">${firstBet}</td>
-      <td class="pcell">${s?'CP '+s.checkpoint:'<span style="color:var(--tx5)">—</span>'}</td>
+      <td class="pcell">${s?cpLabel(s):'<span style="color:var(--tx5)">—</span>'}</td>
       <td><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:10px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
       <td class="lnotes">${escL(p.notes)}</td></tr>`;
   }).join(''):`<tr><td colspan="12" class="empty">${_pipe.length?'No one matches.':'No one here yet. Mark a lead as Joined, add a student, or click + Add person.'}</td></tr>`;
@@ -1817,12 +1824,44 @@ async function loadStats(){
   document.getElementById('stloading').style.display='none';
   renderStats();
 }
+// "Data starts from": the Stats and Bookies tabs only count bets and bonuses on or after this date, so old
+// test data and advanced friends' history don't skew the numbers. Blank = count everything.
+// The default is shared by all coaches; changing the date is remembered in this browser only.
+const STATS_FROM_DEFAULT='2026-12-01';
+let _statsFromMem=null;
+function getStatsFrom(){
+  if(_statsFromMem!==null)return _statsFromMem;
+  try{const v=localStorage.getItem('coach_stats_from');if(v!==null)return v;}catch(e){}
+  return STATS_FROM_DEFAULT;
+}
+function setStatsFrom(v){
+  _statsFromMem=v||'';
+  try{localStorage.setItem('coach_stats_from',_statsFromMem);}catch(e){}
+  renderStats();renderBookieStats();
+}
+// Rebuilds each student from only their bets and bonuses since the start date (using the same maths as
+// their profile), and drops anyone with nothing since then. Adjustments and the profit offset are left out.
+function windowStudents(studs){
+  const from=getStatsFrom();
+  if(!from)return studs;
+  const t0=new Date(from+'T00:00:00').getTime();
+  const inWin=v=>{const t=v?new Date(v).getTime():NaN;return!isNaN(t)&&t>=t0;};
+  return studs.map(s=>{
+    const d=s.data||{};
+    return buildStudent({user_id:s.userId,updated_at:s.updatedAt,data:{...d,
+      bets:(d.bets||[]).filter(b=>inWin(b.date)),
+      bonuses:(d.bonuses||[]).filter(b=>inWin(b.createdAt)),
+      adj:[],settings:{...(d.settings||{}),profitOffset:0}}},s.email);
+  }).filter(w=>w.bets.length||w.bonuses.length);
+}
 function renderStats(){
   const el=document.getElementById('stbody');
+  document.getElementById('stfrom').value=getStatsFrom();
   const DAY=86400000,now=Date.now();
   const pipeEmails=new Set((_stPipe||[]).map(p=>(p.email||'').toLowerCase()).filter(Boolean));
   let studs=_students;
   if(document.getElementById('stscope').value==='pipeline')studs=studs.filter(s=>s.email&&pipeEmails.has(s.email.toLowerCase()));
+  studs=windowStudents(studs);
   const info=studs.map(s=>{
     const ds=s.bets.map(b=>b.date?new Date(b.date).getTime():NaN).filter(t=>!isNaN(t));
     return{s,first:ds.length?Math.min(...ds):null,last:ds.length?Math.max(...ds):null};
@@ -1846,15 +1885,17 @@ function renderStats(){
   let out=`<div class="lstats" style="margin-top:14px">${tiles}</div>`;
 
   // By checkpoint (students grouped by the checkpoint they are on now)
+  // Students marked Done are not in a checkpoint any more, so they get their own row.
   const maxCp=Math.max(1,...studs.map(s=>s.checkpoint||1));
   const cpRows=[];
-  for(let cp=1;cp<=maxCp;cp++){
-    const g=info.filter(x=>(x.s.checkpoint||1)===cp);
-    if(!g.length)continue;
+  const cpRow=(label,g)=>{
+    if(!g.length)return;
     const p=g.map(x=>x.s.stats.totalPnl),e=g.map(x=>x.s.stats.extraction).filter(x=>x!=null);
-    cpRows.push(tr(['CP '+cp,g.length,fmt$0(stAvg(p)),fmt$0(stAvg(g.map(x=>x.s.stats.totalEV))),Math.round(stAvg(g.map(x=>x.s.stats.settledCount))),e.length?fmtP(stAvg(e)):'—',g.filter(x=>x.last!==null&&now-x.last<=7*DAY).length+' of '+g.length]));
-  }
-  out+=sec('By checkpoint','Students grouped by the checkpoint they are on now. Averages per student.',
+    cpRows.push(tr([label,g.length,fmt$0(stAvg(p)),fmt$0(stAvg(g.map(x=>x.s.stats.totalEV))),Math.round(stAvg(g.map(x=>x.s.stats.settledCount))),e.length?fmtP(stAvg(e)):'—',g.filter(x=>x.last!==null&&now-x.last<=7*DAY).length+' of '+g.length]));
+  };
+  for(let cp=1;cp<=maxCp;cp++)cpRow('CP '+cp,info.filter(x=>!x.s.settings.cpDone&&(x.s.checkpoint||1)===cp));
+  cpRow('Done',info.filter(x=>x.s.settings.cpDone));
+  out+=sec('By checkpoint','Students grouped by the checkpoint they are on now. Students marked Done are in their own row. Averages per student.',
     tbl(['Checkpoint','Students','Avg profit','Avg EV (est)','Avg bets','Avg extraction','Active (7 days)'],cpRows,'No students yet.'));
 
   // Retention: of students whose first bet was at least N days ago, how many are still logging
@@ -1913,11 +1954,13 @@ async function loadBookieStats(){
 }
 function renderBookieStats(){
   const el=document.getElementById('bkbody');
+  document.getElementById('bkfrom').value=getStatsFrom();
   let studs=_students;
   if(document.getElementById('bkscope').value==='pipeline'){
     const em=new Set((_stPipe||[]).map(p=>(p.email||'').toLowerCase()).filter(Boolean));
     studs=studs.filter(s=>s.email&&em.has(s.email.toLowerCase()));
   }
+  studs=windowStudents(studs);
   const tbl=(head,rows,empty)=>`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table></div>`;
   const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i?'':' style="font-weight:600;color:var(--tx)"'}>${c}</td>`).join('')}</tr>`;
   const sec=(t,sub,inner)=>`<div class="sttitle">${t}</div>${sub?`<div class="msub" style="margin-bottom:8px">${sub}</div>`:''}${inner}`;
