@@ -194,6 +194,7 @@ canvas{max-height:220px}
       <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
       <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
       <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
+      <div class="vtab" id="vtab-bookies" onclick="showView('bookies')">Bookies &amp; promos</div>
     </div>
     <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
@@ -252,6 +253,17 @@ canvas{max-height:220px}
       <div class="msub">Totals across all students, plus where your leads and money come from. Worked out from the same data as the other tabs.</div>
       <div id="stloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
       <div id="stbody"></div>
+    </div>
+    <div id="view-bookies" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:10px;flex-wrap:wrap">
+        <div style="font-size:18px;font-weight:700">Bookies &amp; promos</div>
+        <select id="bkscope" class="lstat-sel" style="padding:7px 10px;font-size:12px" onchange="renderBookieStats()">
+          <option value="all">All student accounts</option>
+          <option value="pipeline">Only people in the Pipeline</option>
+        </select>
+      </div>
+      <div class="msub">What is making money across all students, by bookie, promo type and bonus type. Only settled bets count towards profit. Bookies and promos are matched by the name students gave them, so different spellings show as separate rows.</div>
+      <div id="bkbody"></div>
     </div>
   </div>
 </div>
@@ -1521,6 +1533,9 @@ function showView(v){
   document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
   document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
   document.getElementById('view-stats').style.display=v==='stats'?'block':'none';
+  document.getElementById('view-bookies').style.display=v==='bookies'?'block':'none';
+  document.getElementById('vtab-bookies').classList.toggle('active',v==='bookies');
+  if(v==='bookies')loadBookieStats();
   document.getElementById('vtab-students').classList.toggle('active',v==='students');
   document.getElementById('vtab-leads').classList.toggle('active',v==='leads');
   document.getElementById('vtab-pipeline').classList.toggle('active',v==='pipeline');
@@ -1887,6 +1902,79 @@ function renderStats(){
     out+=sec('Revenue','Payments recorded in the Pipeline. Total collected '+(fmtMoney(total)||'$0')+(paid.length?' from '+paid.length+' payer'+(paid.length===1?'':'s')+', about '+fmtMoney(total/paid.length)+' each':'')+'.',
       tbl(['Month','Payments','Collected'],rRows));
   }
+  el.innerHTML=out;
+}
+// ── BOOKIES & PROMOS ───────────────────────────────────────────────────────
+// Read-only totals across students, from the data already loaded for the Students tab.
+// (Pipeline emails are only fetched for the "Only people in the Pipeline" scope.)
+async function loadBookieStats(){
+  if(_stPipe===null){const{data,error}=await supa.from('pipeline').select('email');if(!error)_stPipe=data||[];}
+  renderBookieStats();
+}
+function renderBookieStats(){
+  const el=document.getElementById('bkbody');
+  let studs=_students;
+  if(document.getElementById('bkscope').value==='pipeline'){
+    const em=new Set((_stPipe||[]).map(p=>(p.email||'').toLowerCase()).filter(Boolean));
+    studs=studs.filter(s=>s.email&&em.has(s.email.toLowerCase()));
+  }
+  const tbl=(head,rows,empty)=>`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table></div>`;
+  const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i?'':' style="font-weight:600;color:var(--tx)"'}>${c}</td>`).join('')}</tr>`;
+  const sec=(t,sub,inner)=>`<div class="sttitle">${t}</div>${sub?`<div class="msub" style="margin-bottom:8px">${sub}</div>`:''}${inner}`;
+  const pc=v=>`<span style="color:${v>=0?'var(--g)':'var(--r)'}">${fmt$0(v)}</span>`;
+
+  // By bookie
+  const bk={};
+  const getB=n=>{const k=n.toLowerCase().trim();return bk[k]||(bk[k]={name:n,users:new Set(),bets:0,turnover:0,cash:0,bonus:0,face:0,extPnl:0,open:0,notActive:0});};
+  studs.forEach(s=>{
+    const nameOf=id=>{const b=s.bookies.find(x=>x.id===id);return b&&(b.name||b.alias)||null;};
+    s.bookies.forEach(b=>{const n=b.name||b.alias;if(!n)return;const r=getB(n);if(b.active)r.open++;else r.notActive++;});
+    s.bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void').forEach(b=>{
+      const n=nameOf(b.bookieId);if(!n)return;
+      const r=getB(n);r.users.add(s.userId);r.bets++;r.turnover+=b.stake||0;r.cash+=_betPnl(b);
+    });
+    s.bonuses.filter(b=>b.result!=='Pending').forEach(b=>{
+      const n=nameOf(b.bookieId);if(!n)return;
+      const r=getB(n);r.users.add(s.userId);const p=_bonPnl(b);r.bonus+=p;
+      if(b.result!=='Cleared'){r.face+=parseFloat(b.bonusAmount)||0;r.extPnl+=p;}
+    });
+  });
+  const bkRows=Object.values(bk).sort((a,b)=>(b.cash+b.bonus)-(a.cash+a.bonus)).map(r=>{
+    const tot=r.cash+r.bonus,n=r.users.size;
+    return tr([escL(r.name),n,r.open+(r.notActive?' <span style="color:var(--tx5)">(+'+r.notActive+' not active)</span>':''),r.bets,'$'+fmtK(r.turnover),pc(r.cash),pc(r.bonus),pc(tot),n?pc(tot/n):'—',r.face>0?fmtP(r.extPnl/r.face*100):'—']);
+  });
+  let out=sec('By bookie','Students using it (settled bets or bonuses), accounts marked active, volume and profit. Extraction is bonus profit as a share of bonus value turned over.',
+    tbl(['Bookie','Students','Active accounts','Bets','Turnover','Bet P&L','Bonus P&L','Total P&L','Per student','Extraction'],bkRows,'No bookie data yet.'));
+
+  // By promo type
+  const pr={};
+  studs.forEach(s=>s.bets.filter(b=>b.result!=='Void'&&b.betCategory!=='bonus').forEach(b=>{
+    let name;
+    if(b.betCategory==='non-promo')name='Non-promo bets';
+    else{const p=s.promos.find(x=>x.id===b.promoId);name=p&&p.name||'Promo (no name)';}
+    const k=name.toLowerCase().trim();
+    const r=pr[k]||(pr[k]={name,users:new Set(),n:0,stake:0,odds:[],pnl:0,ev:0});
+    r.users.add(s.userId);r.n++;r.stake+=b.stake||0;if(b.fixedOdds)r.odds.push(b.fixedOdds);
+    if(b.result&&b.result!=='Pending')r.pnl+=_betPnl(b);
+    r.ev+=_betEV(b,s.promos,s.settings)||0;
+  }));
+  const prRows=Object.values(pr).sort((a,b)=>b.n-a.n).slice(0,25).map(r=>
+    tr([escL(r.name),r.users.size,r.n,r.odds.length?'$'+(r.odds.reduce((a,b)=>a+b,0)/r.odds.length).toFixed(2):'—','$'+fmtK(r.stake),pc(r.pnl),pc(r.ev),pc(r.ev/r.n)]));
+  out+=sec('By promo type','Promo and non-promo bets by the promo name students logged (top 25 by number of bets). EV is the same estimate used on student profiles.',
+    tbl(['Promo','Students','Bets','Avg odds','Staked','Settled P&L','Est EV','EV per bet'],prRows,'No bets yet.'));
+
+  // Bonus bets turned into cash
+  const bs={};
+  studs.forEach(s=>s.bonuses.filter(b=>b.result!=='Pending').forEach(b=>{
+    const name=b.sourceType==='deposit_match'?'Deposit matches':'Other bonus bets';
+    const r=bs[name]||(bs[name]={name,n:0,face:0,pnl:0,cleared:0});
+    r.n++;
+    if(b.result==='Cleared'){r.cleared++;return;}
+    r.face+=parseFloat(b.bonusAmount)||0;r.pnl+=_bonPnl(b);
+  }));
+  const bsRows=Object.values(bs).map(r=>tr([r.name,r.n,'$'+fmtK(r.face),pc(r.pnl),r.face>0?fmtP(r.pnl/r.face*100):'—',r.cleared||'—']));
+  out+=sec('Bonus bets turned into cash','Completed bonuses only. Extraction is profit divided by bonus value; cleared (not turned over) bonuses are counted separately and left out of the maths.',
+    tbl(['Type','Bonuses','Bonus value','Profit','Extraction','Of which cleared'],bsRows,'No completed bonuses yet.'));
   el.innerHTML=out;
 }
 // Called after the Add student form succeeds: records them in the pipeline with the welcome email ticked
