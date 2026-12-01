@@ -45,6 +45,15 @@ input:focus{outline:none;border-color:#3b82f6}
 .sc-flags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
 .flag-chip{font-size:9px;font-weight:600;padding:2px 7px;border-radius:10px;background:#ef444420;color:#ef4444}
 .flag-chip.warn{background:#f59e0b20;color:#f59e0b}
+.attn{background:var(--surf);border:1px solid #ef444455;border-left:3px solid #ef4444;border-radius:10px;padding:14px 16px;margin-bottom:18px}
+.attn-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;font-weight:700;color:#ef4444}
+.attn-h span{font-size:11px;font-weight:500;color:var(--tx5)}
+.attn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--bdr)}
+.attn-row:first-of-type{border-top:none}
+.attn-who{font-weight:700;font-size:13px;min-width:160px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.attn-who:hover{color:#3b82f6}
+.attn-why{flex:1;min-width:200px;display:flex;flex-wrap:wrap;gap:4px}
+.attn-last{font-size:10px;color:var(--tx5)}
 .modal{display:none;position:fixed;inset:0;background:#00000099;z-index:200;overflow-y:auto;padding:16px}
 .modal.open{display:flex;align-items:flex-start;justify-content:center}
 .mbox{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;width:100%;max-width:980px;padding:22px;position:relative;margin:auto}
@@ -174,6 +183,7 @@ canvas{max-height:220px}
       <div style="font-size:12px;color:var(--tx4)" id="scount"></div>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
+    <div id="attn"></div>
     <div class="sgrid" id="sgrid"></div>
     </div>
     <div id="view-leads" style="display:none">
@@ -248,6 +258,7 @@ canvas{max-height:220px}
         <button class="btn btn-s btn-xs" onclick="adjCP(-1)">◀ Back</button>
         <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward ▶</button>
         <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border-color:#334155;color:var(--tx4)">✓ Done</button>
+        <button id="d-contacted-btn" class="btn btn-xs btn-s" onclick="markContacted(_detail&&_detail.userId)">📞 Contacted</button>
       </div>
       <div style="font-size:11px;color:var(--tx5)" id="d-lastseen"></div>
     </div>
@@ -381,6 +392,10 @@ const PROMO_EV_SUGGESTIONS={'2nd 3rd back':12,'money back 2nd 3rd':12,'2nd 3rd':
 function suggestPromoEV(name){const n=(name||'').toLowerCase().trim();if(PROMO_EV_SUGGESTIONS[n]!=null)return PROMO_EV_SUGGESTIONS[n];let best=null,bestLen=0;for(const[k,v]of Object.entries(PROMO_EV_SUGGESTIONS)){if(n.includes(k)&&k.length>bestLen){best=v;bestLen=k.length;}}return best;}
 
 let _user=null,_students=[],_detail=null,_notifs=[],_ch=null,_rtActive=false,_dChart=null;
+// Needs attention: days without a bet before a student turns amber / red, days idle with no bets at all
+// before they turn red, and how long "Contacted" hides them from the Needs attention list.
+const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3;
+let _contacts={};
 
 // ── RESOLVED FLAGS (persisted per student in localStorage) ─────────────────
 function _resolvedKey(userId){return'coach_resolved_'+userId;}
@@ -431,6 +446,10 @@ async function loadStudents(){
   const{data,error}=await supa.from('user_data').select('user_id,data,updated_at').order('updated_at',{ascending:false});
   if(error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+error.message+'</div>';return;}
   _students=(data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
+  // When each student was last contacted (shared between coaches). Fine if the table isn't created yet.
+  const{data:cRows,error:cErr}=await supa.from('coach_contacts').select('user_id,contacted_at,contacted_by');
+  if(cErr)console.warn('Contacts:',cErr.message);
+  _contacts={};(cRows||[]).forEach(r=>{_contacts[r.user_id]=r;});
   document.getElementById('sloading').style.display='none';
   document.getElementById('scount').textContent=_students.length+' students';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
@@ -490,10 +509,13 @@ function computeFlags(s){
   const lastBet=s.bets.filter(b=>b.date).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
   if(lastBet){
     const daysSince=Math.floor((now-new Date(lastBet.date))/86400000);
-    if(daysSince>30)flags.push({sev:'red',icon:'🕐',title:`Inactive for ${daysSince} days`,desc:`No bets logged in over a month. Student may have dropped off. Worth following up.`});
-    else if(daysSince>14)flags.push({sev:'warn',icon:'🕐',title:`No bets in ${daysSince} days`,desc:`Student has been quiet. Could be a natural lull or disengagement.`});
+    if(daysSince>ATTN_RED_DAYS)flags.push({sev:'red',icon:'🕐',title:`Inactive for ${daysSince} days`,desc:`No bets logged in over ${ATTN_RED_DAYS} days. Student may be stuck or dropping off. Message them.`});
+    else if(daysSince>ATTN_WARN_DAYS)flags.push({sev:'warn',icon:'🕐',title:`No bets in ${daysSince} days`,desc:`Student has been quiet for over ${ATTN_WARN_DAYS} days. Could be a natural lull or disengagement.`});
   } else {
-    flags.push({sev:'warn',icon:'🕐',title:'No bets logged yet',desc:'Student has no bet history — may not have started, or not logging bets.'});
+    // No bets at all: use their last sync as a proxy for when they last did anything in the app
+    const idleDays=s.updatedAt?Math.floor((now-new Date(s.updatedAt))/86400000):null;
+    if(idleDays!==null&&idleDays>=ATTN_NOBET_DAYS)flags.push({sev:'red',icon:'🕐',title:'No bets logged yet',desc:`No bets logged and nothing new in the app for ${idleDays} days. They may not have started. Message them.`});
+    else flags.push({sev:'warn',icon:'🕐',title:'No bets logged yet',desc:'Student has no bet history — may not have started, or not logging bets.'});
   }
 
   const mon=s.monthly;
@@ -655,8 +677,57 @@ const fmtK=v=>v.toLocaleString('en-AU',{maximumFractionDigits:0});
 const fmtC=v=>v>=0?'var(--g)':'var(--r)';
 const fmtP=v=>v.toFixed(1)+'%';
 
+// ── NEEDS ATTENTION ────────────────────────────────────────────────────────
+function daysAgoText(iso){
+  const d=Math.floor((Date.now()-new Date(iso))/86400000);
+  return d<=0?'today':d===1?'yesterday':d+' days ago';
+}
+function renderAttention(){
+  const el=document.getElementById('attn');
+  if(!el)return;
+  const rows=[];
+  _students.forEach((s,i)=>{
+    const resolved=getResolved(s.userId);
+    const reds=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key));
+    if(!reds.length)return;
+    const c=_contacts[s.userId];
+    // Snoozed: contacted recently, so leave them off the list for a few days
+    if(c&&(Date.now()-new Date(c.contacted_at))<ATTN_SNOOZE_DAYS*86400000)return;
+    rows.push({s,i,reds,c});
+  });
+  if(!rows.length){el.innerHTML='';return;}
+  rows.sort((a,b)=>b.reds.length-a.reds.length);
+  el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Tap Contacted to hide someone for ${ATTN_SNOOZE_DAYS} days.</span></div>`
+    +rows.map(r=>`<div class="attn-row">
+      <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)}</div>
+      <span class="cp-badge">CP ${r.s.checkpoint}</span>
+      <div class="attn-why">${r.reds.map(f=>`<span class="flag-chip">${f.icon} ${escL(f.title)}</span>`).join('')}</div>
+      <div class="attn-last">${r.c?'Last contacted '+daysAgoText(r.c.contacted_at):'Never contacted'}</div>
+      <button class="btn btn-s btn-xs" onclick="openDetail(${r.i})">Open</button>
+      <button class="btn btn-p btn-xs" onclick="markContacted('${r.s.userId}')">📞 Contacted</button>
+    </div>`).join('')+`</div>`;
+}
+async function markContacted(userId){
+  if(!userId)return;
+  const row={user_id:userId,contacted_at:new Date().toISOString(),contacted_by:_user&&_user.email||null};
+  const{error}=await supa.from('coach_contacts').upsert(row,{onConflict:'user_id'});
+  if(error){toast('Could not save: '+error.message+'. If this is the first time, run supabase/coach_contacts.sql in Supabase.','err');return;}
+  _contacts[userId]=row;
+  const s=_students.find(x=>x.userId===userId);
+  toast('Marked '+(s?s.displayName:'student')+' as contacted','ok');
+  renderAttention();
+  if(_detail&&_detail.userId===userId)_refreshContactedBtn(_detail);
+}
+function _refreshContactedBtn(s){
+  const btn=document.getElementById('d-contacted-btn');
+  if(!btn)return;
+  const c=s&&_contacts[s.userId];
+  btn.textContent=c?'📞 Contacted '+daysAgoText(c.contacted_at):'📞 Contacted';
+}
+
 function renderGrid(){
   const grid=document.getElementById('sgrid');
+  renderAttention();
   if(!_students.length){grid.innerHTML='<div class="empty">No students found</div>';return;}
   grid.innerHTML=_students.map((s,i)=>{
     const st=s.stats;
@@ -724,6 +795,7 @@ function openDetail(idx){
   document.getElementById('d-cp').textContent='CP '+s.checkpoint;
   document.getElementById('d-lastseen').textContent=s.updatedAt?'Last sync: '+new Date(s.updatedAt).toLocaleString('en-AU'):'';
   _refreshCpDoneBtn(s);
+  _refreshContactedBtn(s);
 
   document.getElementById('d-stats').innerHTML=[
     {lbl:'Total P&L',val:fmt$(st.totalPnl),sub:'Cash+Bonus+Adj',c:fmtC(st.totalPnl)},
