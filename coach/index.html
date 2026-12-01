@@ -112,6 +112,27 @@ canvas{max-height:220px}
 .tok{border-left:3px solid var(--g)}.terr{border-left:3px solid var(--r)}
 .g{color:var(--g)}.r{color:var(--r)}.am{color:var(--am)}.bl{color:var(--bl)}.pu{color:var(--pu)}
 .empty{text-align:center;padding:20px;color:var(--tx5);font-size:12px}
+/* Leads page */
+.vtabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--bdr)}
+.vtab{padding:8px 16px;font-size:13px;font-weight:700;color:var(--tx4);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.vtab.active{color:var(--bl);border-bottom-color:var(--bl)}
+.lstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.lstat{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px}
+.lstat-v{font-size:20px;font-weight:700}.lstat-l{font-size:10px;color:var(--tx4);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lbar input,.lbar select,.lform select,.lform textarea,.lform input[type=date],.lstat-sel{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit}
+.lbar input{width:220px;margin:0}
+.lwrap{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;overflow-x:auto}
+.lwrap table{font-size:12px;min-width:900px}
+.lwrap th{padding:10px 10px}.lwrap td{padding:9px 10px;vertical-align:top}
+.lrow{cursor:pointer}.lrow:hover td{background:#ffffff08}
+.lrow.joined td{background:#22c55e14}
+.lnotes{max-width:280px;white-space:pre-wrap;color:var(--tx3)}
+.lform label{display:block;font-size:10px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px}
+.lform select,.lform textarea,.lform input[type=date]{width:100%;margin-bottom:10px}
+.lform textarea{min-height:70px;resize:vertical}
+.lgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.lstat-sel{padding:4px 6px;font-size:11px}
 </style>
 </head>
 <body>
@@ -143,12 +164,34 @@ canvas{max-height:220px}
     <div id="nlist" style="max-height:200px;overflow-y:auto"><div class="empty">No notifications yet</div></div>
   </div>
   <div class="content">
+    <div class="vtabs">
+      <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
+      <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
+    </div>
+    <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <div style="font-size:18px;font-weight:700">Students</div>
       <div style="font-size:12px;color:var(--tx4)" id="scount"></div>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
     <div class="sgrid" id="sgrid"></div>
+    </div>
+    <div id="view-leads" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="font-size:18px;font-weight:700">Leads</div>
+        <button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button>
+      </div>
+      <div class="lstats" id="lstats"></div>
+      <div class="lbar">
+        <input type="text" id="lsearch" placeholder="Search name, phone, notes" oninput="renderLeads()">
+        <select id="lfstatus" onchange="renderLeads()"><option value="">All statuses</option></select>
+        <select id="lfsource" onchange="renderLeads()"><option value="">All sources</option></select>
+      </div>
+      <div id="lloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
+      <div class="lwrap"><table><thead><tr>
+        <th>Lead date</th><th>Name</th><th>Phone</th><th>Email</th><th>Source</th><th>Status</th><th>Sales call</th><th>Call link</th><th>Notes</th><th>Joined</th>
+      </tr></thead><tbody id="lbody"></tbody></table></div>
+    </div>
   </div>
 </div>
 
@@ -164,6 +207,32 @@ canvas{max-height:220px}
     <button class="btn btn-s btn-xs" onclick="genStudentPassword()" style="margin-bottom:12px">Generate a password</button>
     <button class="btn btn-p" id="as-btn" style="width:100%;padding:10px" onclick="submitAddStudent()">Create and send email</button>
     <div class="auth-err" id="as-err"></div>
+  </div>
+</div>
+
+<!-- Lead Modal -->
+<div class="modal" id="leadmodal">
+  <div class="mbox lform" style="max-width:520px">
+    <button class="mclose" onclick="closeLead()">✕</button>
+    <div class="mtitle" id="l-title">Add lead</div>
+    <div class="msub" style="margin-bottom:14px">Shared with the other coach. Only coaches can see leads.</div>
+    <div class="lgrid2">
+      <div><label>Lead date</label><input type="date" id="l-date"></div>
+      <div><label>Name</label><input type="text" id="l-name" autocomplete="off"></div>
+      <div><label>Phone</label><input type="text" id="l-phone" autocomplete="off"></div>
+      <div><label>Email</label><input type="email" id="l-email" autocomplete="off"></div>
+      <div><label>Source</label><select id="l-source"></select></div>
+      <div><label>Status</label><select id="l-status" onchange="leadStatusChanged()"></select></div>
+      <div><label>Sales call done</label><select id="l-call"><option value="0">No</option><option value="1">Yes</option></select></div>
+      <div><label>Date joined</label><input type="date" id="l-joined"></div>
+    </div>
+    <label>Call link</label><input type="text" id="l-link" autocomplete="off" placeholder="https://">
+    <label>Notes</label><textarea id="l-notes"></textarea>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-p" id="l-save" style="flex:1;padding:10px" onclick="saveLead()">Save lead</button>
+      <button class="btn btn-s" id="l-del" style="padding:10px;display:none;color:var(--r)" onclick="deleteLead()">Delete</button>
+    </div>
+    <div class="auth-err" id="l-err"></div>
   </div>
 </div>
 
@@ -1285,6 +1354,130 @@ async function submitAddStudent(){
   else{toast('Student created, but the email did not send: '+((data&&data.emailError)||'unknown error')+'. Send their details yourself.','err');}
 }
 
+// ── LEADS ──────────────────────────────────────────────────────────────────
+const LEAD_STATUSES=['New','Call booked','Call done','Joined','Not interested'];
+const LEAD_SOURCES=['Instagram','TikTok','Facebook','Referral','Other'];
+let _leads=[],_leadEditId=null,_leadsLoaded=false;
+const escL=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmtLD=d=>{if(!d)return'';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):d;};
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+
+function showView(v){
+  document.getElementById('view-students').style.display=v==='students'?'block':'none';
+  document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
+  document.getElementById('vtab-students').classList.toggle('active',v==='students');
+  document.getElementById('vtab-leads').classList.toggle('active',v==='leads');
+  if(v==='leads')loadLeads();
+}
+function fillLeadSelects(){
+  if(document.getElementById('l-status').options.length)return;
+  document.getElementById('l-status').innerHTML=LEAD_STATUSES.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('l-source').innerHTML='<option value="">—</option>'+LEAD_SOURCES.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('lfstatus').innerHTML='<option value="">All statuses</option>'+LEAD_STATUSES.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('lfsource').innerHTML='<option value="">All sources</option>'+LEAD_SOURCES.map(s=>`<option>${s}</option>`).join('');
+}
+async function loadLeads(){
+  fillLeadSelects();
+  document.getElementById('lloading').style.display=_leadsLoaded?'none':'block';
+  const{data,error}=await supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false});
+  document.getElementById('lloading').style.display='none';
+  if(error){
+    document.getElementById('lbody').innerHTML='<tr><td colspan="10" class="empty" style="color:var(--r)">Could not load leads: '+escL(error.message)+'. If this is the first time, run supabase/leads.sql in the Supabase SQL editor.</td></tr>';
+    return;
+  }
+  _leads=data||[];_leadsLoaded=true;renderLeads();
+}
+function renderLeads(){
+  const q=(document.getElementById('lsearch').value||'').toLowerCase().trim();
+  const fs=document.getElementById('lfstatus').value,fo=document.getElementById('lfsource').value;
+  const total=_leads.length;
+  const calls=_leads.filter(l=>l.sales_call).length;
+  const joined=_leads.filter(l=>l.status==='Joined').length;
+  const open=_leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').length;
+  const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
+  document.getElementById('lstats').innerHTML=
+    stat(total,'Total leads')+stat(open,'Still open','bl')+stat(calls,'Sales calls')+stat(joined,'Joined','g')+
+    stat(total?Math.round(joined/total*100)+'%':'—','Lead → joined')+stat(calls?Math.round(joined/calls*100)+'%':'—','Call → joined');
+  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo)&&
+    (!q||[l.name,l.phone,l.email,l.notes].some(x=>(x||'').toLowerCase().includes(q))));
+  document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
+    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
+    <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
+    <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
+    <td class="lnotes">${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
+    `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
+}
+function openLead(id){
+  fillLeadSelects();
+  const l=id?_leads.find(x=>x.id===id):null;
+  _leadEditId=l?l.id:null;
+  document.getElementById('l-title').textContent=l?'Edit lead':'Add lead';
+  document.getElementById('l-date').value=l?(l.lead_date||''):todayISO();
+  document.getElementById('l-name').value=l?l.name:'';
+  document.getElementById('l-phone').value=l?(l.phone||''):'';
+  document.getElementById('l-email').value=l?(l.email||''):'';
+  document.getElementById('l-source').value=l?(l.source||''):'';
+  document.getElementById('l-status').value=l?l.status:'New';
+  document.getElementById('l-call').value=l&&l.sales_call?'1':'0';
+  document.getElementById('l-joined').value=l?(l.date_joined||''):'';
+  document.getElementById('l-link').value=l?(l.call_link||''):'';
+  document.getElementById('l-notes').value=l?(l.notes||''):'';
+  document.getElementById('l-err').textContent='';
+  document.getElementById('l-save').disabled=false;
+  document.getElementById('l-del').style.display=l?'block':'none';
+  document.getElementById('leadmodal').classList.add('open');
+  if(!l)setTimeout(()=>document.getElementById('l-name').focus(),50);
+}
+function closeLead(){document.getElementById('leadmodal').classList.remove('open');}
+function leadStatusChanged(){
+  const st=document.getElementById('l-status').value;
+  if(st==='Joined'&&!document.getElementById('l-joined').value)document.getElementById('l-joined').value=todayISO();
+  if((st==='Call done'||st==='Joined')&&document.getElementById('l-call').value==='0')document.getElementById('l-call').value='1';
+}
+async function saveLead(){
+  const name=document.getElementById('l-name').value.trim();
+  const errEl=document.getElementById('l-err');errEl.textContent='';
+  if(!name){errEl.textContent='Enter a name.';return;}
+  const email=document.getElementById('l-email').value.trim();
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){errEl.textContent='That email does not look right.';return;}
+  const rec={
+    lead_date:document.getElementById('l-date').value||todayISO(),
+    name,email:email||null,
+    phone:document.getElementById('l-phone').value.trim()||null,
+    source:document.getElementById('l-source').value||null,
+    status:document.getElementById('l-status').value,
+    sales_call:document.getElementById('l-call').value==='1',
+    call_link:document.getElementById('l-link').value.trim()||null,
+    notes:document.getElementById('l-notes').value.trim()||null,
+    date_joined:document.getElementById('l-joined').value||null,
+    updated_at:new Date().toISOString()
+  };
+  const btn=document.getElementById('l-save');btn.disabled=true;
+  let res;
+  if(_leadEditId)res=await supa.from('leads').update(rec).eq('id',_leadEditId);
+  else res=await supa.from('leads').insert({...rec,created_by:_user?.email||null});
+  if(res.error){errEl.textContent=res.error.message;btn.disabled=false;return;}
+  closeLead();toast(_leadEditId?'Lead updated':'Lead added','ok');loadLeads();
+}
+async function quickLeadStatus(id,status){
+  const l=_leads.find(x=>x.id===id);if(!l)return;
+  const rec={status,updated_at:new Date().toISOString()};
+  if(status==='Joined'&&!l.date_joined)rec.date_joined=todayISO();
+  if((status==='Call done'||status==='Joined')&&!l.sales_call)rec.sales_call=true;
+  const{error}=await supa.from('leads').update(rec).eq('id',id);
+  if(error){toast('Could not update: '+error.message,'err');}
+  loadLeads();
+}
+async function deleteLead(){
+  if(!_leadEditId)return;
+  const l=_leads.find(x=>x.id===_leadEditId);
+  if(!confirm('Delete '+(l?l.name:'this lead')+'? This cannot be undone.'))return;
+  const{error}=await supa.from('leads').delete().eq('id',_leadEditId);
+  if(error){document.getElementById('l-err').textContent=error.message;return;}
+  closeLead();toast('Lead deleted','ok');loadLeads();
+}
+
 let _tt;
 function toast(msg,type='ok'){
   const el=document.getElementById('toast');el.textContent=msg;
@@ -1293,6 +1486,7 @@ function toast(msg,type='ok'){
 }
 document.getElementById('dmodal').addEventListener('click',function(e){if(e.target===this)closeDetail();});
 document.getElementById('addmodal').addEventListener('click',function(e){if(e.target===this)closeAddStudent();});
+document.getElementById('leadmodal').addEventListener('click',function(e){if(e.target===this)closeLead();});
 </script>
 </body>
 </html>
