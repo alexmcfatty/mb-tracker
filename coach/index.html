@@ -142,6 +142,14 @@ canvas{max-height:220px}
 .lform textarea{min-height:70px;resize:vertical}
 .lgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .lstat-sel{padding:4px 6px;font-size:11px}
+.lwrap.st table{min-width:0}
+.sttitle{font-size:14px;font-weight:700;margin:22px 0 4px}
+.stbars{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px}
+.stbar{display:flex;align-items:center;gap:10px;font-size:11px;padding:3px 0}
+.stbar-l{width:78px;color:var(--tx4);flex-shrink:0}
+.stbar-t{flex:1;height:10px;background:var(--inp);border-radius:5px;overflow:hidden}
+.stbar-t>div{height:100%;background:var(--bl)}
+.stbar-v{width:150px;text-align:right;color:var(--tx3);flex-shrink:0}
 .pcell{text-align:center}
 .pcell input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#22c55e}
 .pbar{height:6px;background:var(--inp);border-radius:4px;overflow:hidden;min-width:50px}
@@ -185,6 +193,7 @@ canvas{max-height:220px}
       <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
       <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
       <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
+      <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
     </div>
     <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
@@ -231,6 +240,18 @@ canvas{max-height:220px}
       <div class="lwrap"><table><thead><tr>
         <th>Name</th><th>Joined</th><th>Paid</th><th>Form</th><th>Email sent</th><th>Telegram</th><th>Call</th><th>In app</th><th>First bet</th><th>CP</th><th>Progress</th><th>Notes</th>
       </tr></thead><tbody id="pbody"></tbody></table></div>
+    </div>
+    <div id="view-stats" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:10px;flex-wrap:wrap">
+        <div style="font-size:18px;font-weight:700">Stats</div>
+        <select id="stscope" class="lstat-sel" style="padding:7px 10px;font-size:12px" onchange="renderStats()">
+          <option value="all">All student accounts</option>
+          <option value="pipeline">Only people in the Pipeline</option>
+        </select>
+      </div>
+      <div class="msub">Totals across all students, plus where your leads and money come from. Worked out from the same data as the other tabs.</div>
+      <div id="stloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
+      <div id="stbody"></div>
     </div>
   </div>
 </div>
@@ -1499,11 +1520,14 @@ function showView(v){
   document.getElementById('view-students').style.display=v==='students'?'block':'none';
   document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
   document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
+  document.getElementById('view-stats').style.display=v==='stats'?'block':'none';
   document.getElementById('vtab-students').classList.toggle('active',v==='students');
   document.getElementById('vtab-leads').classList.toggle('active',v==='leads');
   document.getElementById('vtab-pipeline').classList.toggle('active',v==='pipeline');
+  document.getElementById('vtab-stats').classList.toggle('active',v==='stats');
   if(v==='leads')loadLeads();
   if(v==='pipeline')loadPipeline();
+  if(v==='stats')loadStats();
 }
 function fillLeadSelects(){
   if(document.getElementById('l-status').options.length)return;
@@ -1763,6 +1787,107 @@ async function deletePipe(){
   const{error}=await supa.from('pipeline').delete().eq('id',_pipeEditId);
   if(error){document.getElementById('p-err').textContent=error.message;return;}
   closePipe();toast('Removed from the pipeline','ok');loadPipeline();
+}
+// ── STATS ──────────────────────────────────────────────────────────────────
+// Read-only. Student numbers come from the data already loaded for the Students tab; leads and
+// payments are read fresh each time the tab opens. Time spent per checkpoint isn't tracked anywhere yet.
+let _stLeads=null,_stPipe=null;
+const stAvg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const stMedian=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+const stPct=(n,d)=>d?Math.round(n/d*100)+'%':'—';
+async function loadStats(){
+  document.getElementById('stloading').style.display=_stLeads||_stPipe?'none':'block';
+  const[l,p]=await Promise.all([supa.from('leads').select('*'),supa.from('pipeline').select('*')]);
+  _stLeads=l.error?null:(l.data||[]);_stPipe=p.error?null:(p.data||[]);
+  document.getElementById('stloading').style.display='none';
+  renderStats();
+}
+function renderStats(){
+  const el=document.getElementById('stbody');
+  const DAY=86400000,now=Date.now();
+  const pipeEmails=new Set((_stPipe||[]).map(p=>(p.email||'').toLowerCase()).filter(Boolean));
+  let studs=_students;
+  if(document.getElementById('stscope').value==='pipeline')studs=studs.filter(s=>s.email&&pipeEmails.has(s.email.toLowerCase()));
+  const info=studs.map(s=>{
+    const ds=s.bets.map(b=>b.date?new Date(b.date).getTime():NaN).filter(t=>!isNaN(t));
+    return{s,first:ds.length?Math.min(...ds):null,last:ds.length?Math.max(...ds):null};
+  });
+  const tbl=(head,rows,empty)=>`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table></div>`;
+  const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i?'':' style="font-weight:600;color:var(--tx)"'}>${c}</td>`).join('')}</tr>`;
+  const sec=(t,sub,inner)=>`<div class="sttitle">${t}</div>${sub?`<div class="msub" style="margin-bottom:8px">${sub}</div>`:''}${inner}`;
+  const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
+  const monthKeys=[];
+  for(let i=5;i>=0;i--){const d=new Date(new Date().getFullYear(),new Date().getMonth()-i,1);monthKeys.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),lbl:d.toLocaleDateString('en-AU',{month:'short',year:'2-digit'})});}
+
+  // Headline tiles
+  const pnls=studs.map(s=>s.stats.totalPnl);
+  const exts=studs.map(s=>s.stats.extraction).filter(x=>x!=null);
+  const active7=info.filter(x=>x.last!==null&&now-x.last<=7*DAY).length;
+  const tiles=stat(studs.length,'Students')+stat(active7,'Logged a bet in 7 days','g')+
+    stat(fmt$0(pnls.reduce((a,b)=>a+b,0)),'Total profit (all students)',pnls.reduce((a,b)=>a+b,0)>=0?'g':'r')+
+    stat(pnls.length?fmt$0(stAvg(pnls)):'—','Average profit per student')+
+    stat(pnls.length?fmt$0(stMedian(pnls)):'—','Median profit per student')+
+    stat(exts.length?fmtP(stAvg(exts)):'—','Average extraction','bl');
+  let out=`<div class="lstats" style="margin-top:14px">${tiles}</div>`;
+
+  // By checkpoint (students grouped by the checkpoint they are on now)
+  const maxCp=Math.max(1,...studs.map(s=>s.checkpoint||1));
+  const cpRows=[];
+  for(let cp=1;cp<=maxCp;cp++){
+    const g=info.filter(x=>(x.s.checkpoint||1)===cp);
+    if(!g.length)continue;
+    const p=g.map(x=>x.s.stats.totalPnl),e=g.map(x=>x.s.stats.extraction).filter(x=>x!=null);
+    cpRows.push(tr(['CP '+cp,g.length,fmt$0(stAvg(p)),fmt$0(stAvg(g.map(x=>x.s.stats.totalEV))),Math.round(stAvg(g.map(x=>x.s.stats.settledCount))),e.length?fmtP(stAvg(e)):'—',g.filter(x=>x.last!==null&&now-x.last<=7*DAY).length+' of '+g.length]));
+  }
+  out+=sec('By checkpoint','Students grouped by the checkpoint they are on now. Averages per student.',
+    tbl(['Checkpoint','Students','Avg profit','Avg EV (est)','Avg bets','Avg extraction','Active (7 days)'],cpRows,'No students yet.'));
+
+  // Retention: of students whose first bet was at least N days ago, how many are still logging
+  const retRows=[30,60,90].map(n=>{
+    const el2=info.filter(x=>x.first!==null&&now-x.first>=n*DAY);
+    const kept=el2.filter(x=>now-x.last<=14*DAY).length;
+    return tr([n+' days+',el2.length,el2.length?kept:'—',stPct(kept,el2.length)]);
+  });
+  out+=sec('Retention','Of students who placed their first bet at least this long ago, how many have logged a bet in the last 14 days.',
+    tbl(['Started','Students','Still logging','Retention'],retRows));
+
+  // Weekly activity: bets logged and students logging, last 8 rolling weeks
+  const weeks=[];
+  for(let i=7;i>=0;i--){
+    const hi=now-i*7*DAY,lo=hi-7*DAY;
+    let bets=0;const who=new Set();
+    studs.forEach(s=>s.bets.forEach(b=>{const t=b.date?new Date(b.date).getTime():NaN;if(!isNaN(t)&&t>lo&&t<=hi){bets++;who.add(s.userId);}}));
+    weeks.push({lbl:i===0?'This week':i+'w ago',bets,students:who.size});
+  }
+  const maxB=Math.max(1,...weeks.map(w=>w.bets));
+  out+=sec('Weekly activity','Bets logged across all students in each of the last 8 weeks (7-day blocks ending today).',
+    `<div class="stbars">${weeks.map(w=>`<div class="stbar"><div class="stbar-l">${w.lbl}</div><div class="stbar-t"><div style="width:${Math.round(w.bets/maxB*100)}%"></div></div><div class="stbar-v">${w.bets} bet${w.bets===1?'':'s'} · ${w.students} student${w.students===1?'':'s'}</div></div>`).join('')}</div>`);
+
+  // Leads by source
+  if(_stLeads===null){
+    out+=sec('Leads by source','',`<div class="msub" style="color:var(--r)">Could not load leads. If this is the first time, run supabase/leads.sql in Supabase.</div>`);
+  }else{
+    const bySrc={};
+    _stLeads.forEach(l=>{const k=l.source||'Unknown';(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
+    const srcRows=Object.entries(bySrc).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>tr([escL(k),v.n,v.call,v.joined,stPct(v.joined,v.n),stPct(v.joined,v.call)]));
+    if(srcRows.length>1){const t=Object.values(bySrc).reduce((a,v)=>({n:a.n+v.n,call:a.call+v.call,joined:a.joined+v.joined}),{n:0,call:0,joined:0});srcRows.push(tr(['<b>All</b>',t.n,t.call,t.joined,stPct(t.joined,t.n),stPct(t.joined,t.call)]));}
+    out+=sec('Leads by source','Which channel brings people in, and which ones actually join.',
+      tbl(['Source','Leads','Sales calls','Joined','Lead → joined','Call → joined'],srcRows,'No leads yet.'));
+    const mRows=monthKeys.map(m=>{const g=_stLeads.filter(l=>(l.lead_date||'').slice(0,7)===m.k);return tr([m.lbl,g.length,g.filter(l=>l.sales_call).length,g.filter(l=>l.status==='Joined').length]);});
+    out+=sec('Leads by month','By the month the lead came in.',tbl(['Month','Leads','Sales calls','Joined'],mRows));
+  }
+
+  // Revenue by month (from payments recorded in the Pipeline)
+  if(_stPipe===null){
+    out+=sec('Revenue','',`<div class="msub" style="color:var(--r)">Could not load payments. If this is the first time, run supabase/pipeline.sql in Supabase.</div>`);
+  }else{
+    const paid=_stPipe.filter(p=>p.paid);
+    const total=paid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+    const rRows=monthKeys.map(m=>{const g=paid.filter(p=>(p.paid_date||'').slice(0,7)===m.k);return tr([m.lbl,g.length,fmtMoney(g.reduce((a,p)=>a+(Number(p.paid_amount)||0),0))||'$0']);});
+    out+=sec('Revenue','Payments recorded in the Pipeline. Total collected '+(fmtMoney(total)||'$0')+(paid.length?' from '+paid.length+' payer'+(paid.length===1?'':'s')+', about '+fmtMoney(total/paid.length)+' each':'')+'.',
+      tbl(['Month','Payments','Collected'],rRows));
+  }
+  el.innerHTML=out;
 }
 // Called after the Add student form succeeds: records them in the pipeline with the welcome email ticked
 // if it sent. Never blocks or breaks adding a student if the pipeline table isn't set up.
