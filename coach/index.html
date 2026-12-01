@@ -142,6 +142,14 @@ canvas{max-height:220px}
 .lform textarea{min-height:70px;resize:vertical}
 .lgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .lstat-sel{padding:4px 6px;font-size:11px}
+.pcell{text-align:center}
+.pcell input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#22c55e}
+.pbar{height:6px;background:var(--inp);border-radius:4px;overflow:hidden;min-width:50px}
+.pbar>div{height:100%;background:var(--g)}
+.pchk{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:0 0 12px}
+.pchk label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--tx);text-transform:none;letter-spacing:0;margin:0;cursor:pointer}
+.pchk input{width:16px;height:16px;margin:0;accent-color:#22c55e}
+.lform input[type=number]{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit;width:100%;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -176,6 +184,7 @@ canvas{max-height:220px}
     <div class="vtabs">
       <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
       <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
+      <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
     </div>
     <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
@@ -202,6 +211,27 @@ canvas{max-height:220px}
         <th>Lead date</th><th>Name</th><th>Phone</th><th>Email</th><th>Source</th><th>Status</th><th>Sales call</th><th>Call link</th><th>Notes</th><th>Joined</th>
       </tr></thead><tbody id="lbody"></tbody></table></div>
     </div>
+    <div id="view-pipeline" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="font-size:18px;font-weight:700">Pipeline</div>
+        <button class="btn btn-p btn-sm" onclick="openPipe()">+ Add person</button>
+      </div>
+      <div class="msub" style="margin-bottom:12px">Everyone who has joined, with payment and onboarding steps. Leads marked Joined appear here automatically, and so does anyone you add with the Add student form. Tick the boxes as each step is done.</div>
+      <div class="lstats" id="pstats"></div>
+      <div class="lbar">
+        <input type="text" id="psearch" placeholder="Search name, email, notes" oninput="renderPipeline()">
+        <select id="pfilter" onchange="renderPipeline()">
+          <option value="">Everyone</option>
+          <option value="unpaid">Not paid yet</option>
+          <option value="incomplete">Onboarding not finished</option>
+          <option value="done">Fully onboarded</option>
+        </select>
+      </div>
+      <div id="ploading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
+      <div class="lwrap"><table><thead><tr>
+        <th>Name</th><th>Joined</th><th>Paid</th><th>Form</th><th>Email sent</th><th>Telegram</th><th>Call</th><th>In app</th><th>First bet</th><th>CP</th><th>Progress</th><th>Notes</th>
+      </tr></thead><tbody id="pbody"></tbody></table></div>
+    </div>
   </div>
 </div>
 
@@ -217,6 +247,36 @@ canvas{max-height:220px}
     <button class="btn btn-s btn-xs" onclick="genStudentPassword()" style="margin-bottom:12px">Generate a password</button>
     <button class="btn btn-p" id="as-btn" style="width:100%;padding:10px" onclick="submitAddStudent()">Create and send email</button>
     <div class="auth-err" id="as-err"></div>
+  </div>
+</div>
+
+<!-- Pipeline Modal -->
+<div class="modal" id="pipemodal">
+  <div class="mbox lform" style="max-width:520px">
+    <button class="mclose" onclick="closePipe()">✕</button>
+    <div class="mtitle" id="p-title">Add person</div>
+    <div class="msub" style="margin-bottom:14px">Shared with the other coach. Only coaches can see this.</div>
+    <div class="lgrid2">
+      <div><label>Name</label><input type="text" id="p-name" autocomplete="off"></div>
+      <div><label>Email</label><input type="email" id="p-email" autocomplete="off"></div>
+      <div><label>Date joined</label><input type="date" id="p-joined"></div>
+      <div><label>Paid</label><select id="p-paid" onchange="pipePaidChanged()"><option value="0">No</option><option value="1">Yes</option></select></div>
+      <div><label>Amount paid ($)</label><input type="number" id="p-amount" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label>Date paid</label><input type="date" id="p-paiddate"></div>
+    </div>
+    <label>Onboarding steps</label>
+    <div class="pchk">
+      <label><input type="checkbox" id="p-form"> Onboarding form filled</label>
+      <label><input type="checkbox" id="p-welcome"> Welcome email sent</label>
+      <label><input type="checkbox" id="p-tg"> Added to Telegram</label>
+      <label><input type="checkbox" id="p-call"> Onboarding call done</label>
+    </div>
+    <label>Notes</label><textarea id="p-notes"></textarea>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-p" id="p-save" style="flex:1;padding:10px" onclick="savePipe()">Save</button>
+      <button class="btn btn-s" id="p-del" style="padding:10px;display:none;color:var(--r)" onclick="deletePipe()">Delete</button>
+    </div>
+    <div class="auth-err" id="p-err"></div>
   </div>
 </div>
 
@@ -1422,6 +1482,7 @@ async function submitAddStudent(){
     errEl.textContent=msg;btn.disabled=false;btn.textContent='Create and send email';return;
   }
   closeAddStudent();
+  pipeFromNewStudent(name,email,!!(data&&data.emailSent));
   if(data&&data.emailSent){toast('Student created and email sent to '+email,'ok');}
   else{toast('Student created, but the email did not send: '+((data&&data.emailError)||'unknown error')+'. Send their details yourself.','err');}
 }
@@ -1437,9 +1498,12 @@ const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMo
 function showView(v){
   document.getElementById('view-students').style.display=v==='students'?'block':'none';
   document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
+  document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
   document.getElementById('vtab-students').classList.toggle('active',v==='students');
   document.getElementById('vtab-leads').classList.toggle('active',v==='leads');
+  document.getElementById('vtab-pipeline').classList.toggle('active',v==='pipeline');
   if(v==='leads')loadLeads();
+  if(v==='pipeline')loadPipeline();
 }
 function fillLeadSelects(){
   if(document.getElementById('l-status').options.length)return;
@@ -1550,6 +1614,166 @@ async function deleteLead(){
   closeLead();toast('Lead deleted','ok');loadLeads();
 }
 
+// ── PIPELINE ───────────────────────────────────────────────────────────────
+// One row per person who has joined: payment + onboarding checklist. "In app", "First bet" and CP are
+// worked out automatically by matching their email to a student login.
+let _pipe=[],_pipeEditId=null,_pipeLoaded=false;
+const PIPE_STEPS=[['form_filled','Form'],['welcome_sent','Email sent'],['telegram_added','Telegram'],['call_done','Call']];
+const fmtMoney=v=>{if(v==null||v==='')return'';const n=Number(v);return'$'+n.toLocaleString('en-AU',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2});};
+function pipeStudent(p){
+  const e=(p.email||'').toLowerCase();
+  return e?_students.find(s=>(s.email||'').toLowerCase()===e)||null:null;
+}
+// Returns {done,total} across the 4 ticked steps + paid + in app + first bet
+function pipeProgress(p){
+  const s=pipeStudent(p);
+  const flags=[p.paid,p.form_filled,p.welcome_sent,p.telegram_added,p.call_done,!!s,!!(s&&s.bets&&s.bets.length)];
+  return{done:flags.filter(Boolean).length,total:flags.length};
+}
+async function loadPipeline(){
+  document.getElementById('ploading').style.display=_pipeLoaded?'none':'block';
+  const{data,error}=await supa.from('pipeline').select('*').order('joined_date',{ascending:false}).order('created_at',{ascending:false});
+  document.getElementById('ploading').style.display='none';
+  if(error){
+    document.getElementById('pbody').innerHTML='<tr><td colspan="12" class="empty" style="color:var(--r)">Could not load the pipeline: '+escL(error.message)+'. If this is the first time, run supabase/pipeline.sql in the Supabase SQL editor.</td></tr>';
+    document.getElementById('pstats').innerHTML='';
+    return;
+  }
+  _pipe=data||[];_pipeLoaded=true;
+  // Anyone marked Joined in Leads who isn't in the pipeline yet gets added automatically
+  const{data:jl}=await supa.from('leads').select('id,name,email,date_joined').eq('status','Joined');
+  const haveLead=new Set(_pipe.map(p=>p.lead_id).filter(Boolean));
+  const haveEmail=new Set(_pipe.map(p=>(p.email||'').toLowerCase()).filter(Boolean));
+  const missing=(jl||[]).filter(l=>!haveLead.has(l.id)&&!(l.email&&haveEmail.has(l.email.toLowerCase())));
+  if(missing.length){
+    const rows=missing.map(l=>({lead_id:l.id,name:l.name,email:l.email?l.email.toLowerCase():null,joined_date:l.date_joined||todayISO(),created_by:_user?.email||null}));
+    const{error:insErr}=await supa.from('pipeline').upsert(rows,{onConflict:'lead_id',ignoreDuplicates:true});
+    if(insErr)console.warn('Pipeline auto-add:',insErr.message);
+    else{
+      const{data:again}=await supa.from('pipeline').select('*').order('joined_date',{ascending:false}).order('created_at',{ascending:false});
+      if(again)_pipe=again;
+      toast(rows.length+' joined lead'+(rows.length>1?'s':'')+' added to the pipeline','ok');
+    }
+  }
+  renderPipeline();
+}
+function renderPipeline(){
+  const q=(document.getElementById('psearch').value||'').toLowerCase().trim();
+  const f=document.getElementById('pfilter').value;
+  const now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const paid=_pipe.filter(p=>p.paid);
+  const collected=paid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const month=paid.filter(p=>(p.paid_date||'').slice(0,7)===ym).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const incomplete=_pipe.filter(p=>{const g=pipeProgress(p);return g.done<g.total;}).length;
+  const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
+  document.getElementById('pstats').innerHTML=
+    stat(_pipe.length,'Joined')+stat(paid.length,'Paid','g')+stat(_pipe.length-paid.length,'Not paid yet',_pipe.length-paid.length?'am':'')+
+    stat(fmtMoney(collected)||'$0','Collected','g')+stat(fmtMoney(month)||'$0','This month','bl')+stat(incomplete,'Onboarding open',incomplete?'am':'');
+  const rows=_pipe.filter(p=>{
+    if(q&&![p.name,p.email,p.notes].some(x=>(x||'').toLowerCase().includes(q)))return false;
+    const g=pipeProgress(p);
+    if(f==='unpaid')return!p.paid;
+    if(f==='incomplete')return g.done<g.total;
+    if(f==='done')return g.done===g.total;
+    return true;
+  });
+  const chk=(p,k)=>`<td class="pcell" onclick="event.stopPropagation()"><input type="checkbox" ${p[k]?'checked':''} onchange="quickPipe('${p.id}','${k}',this.checked)"></td>`;
+  document.getElementById('pbody').innerHTML=rows.length?rows.map(p=>{
+    const s=pipeStudent(p),g=pipeProgress(p);
+    const inApp=s?'<span class="g">Yes</span>':(p.email?'<span style="color:var(--am)">Not yet</span>':'<span style="color:var(--tx5)">—</span>');
+    const firstBet=s?(s.bets.length?'<span class="g">Yes</span>':'<span style="color:var(--am)">No</span>'):'<span style="color:var(--tx5)">—</span>';
+    const payCell=p.paid?`<span class="g">${escL(fmtMoney(p.paid_amount)||'Paid')}</span>${p.paid_date?`<div style="font-size:10px;color:var(--tx5)">${fmtLD(p.paid_date)}</div>`:''}`:'<span style="color:var(--am)">Not paid</span>';
+    return`<tr class="lrow ${g.done===g.total?'joined':''}" onclick="openPipe('${p.id}')">
+      <td><div style="font-weight:600;color:var(--tx)">${escL(p.name)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
+      <td>${fmtLD(p.joined_date)}</td><td>${payCell}</td>
+      ${PIPE_STEPS.map(([k])=>chk(p,k)).join('')}
+      <td class="pcell">${inApp}</td><td class="pcell">${firstBet}</td>
+      <td class="pcell">${s?'CP '+s.checkpoint:'<span style="color:var(--tx5)">—</span>'}</td>
+      <td><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:10px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
+      <td class="lnotes">${escL(p.notes)}</td></tr>`;
+  }).join(''):`<tr><td colspan="12" class="empty">${_pipe.length?'No one matches.':'No one here yet. Mark a lead as Joined, add a student, or click + Add person.'}</td></tr>`;
+}
+async function quickPipe(id,key,val){
+  const p=_pipe.find(x=>x.id===id);if(!p)return;
+  const{error}=await supa.from('pipeline').update({[key]:val,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error){toast('Could not update: '+error.message,'err');}
+  else p[key]=val;
+  renderPipeline();
+}
+function openPipe(id){
+  const p=id?_pipe.find(x=>x.id===id):null;
+  _pipeEditId=p?p.id:null;
+  document.getElementById('p-title').textContent=p?'Edit '+p.name:'Add person';
+  document.getElementById('p-name').value=p?p.name:'';
+  document.getElementById('p-email').value=p?(p.email||''):'';
+  document.getElementById('p-joined').value=p?(p.joined_date||''):todayISO();
+  document.getElementById('p-paid').value=p&&p.paid?'1':'0';
+  document.getElementById('p-amount').value=p&&p.paid_amount!=null?p.paid_amount:'';
+  document.getElementById('p-paiddate').value=p?(p.paid_date||''):'';
+  document.getElementById('p-form').checked=!!(p&&p.form_filled);
+  document.getElementById('p-welcome').checked=!!(p&&p.welcome_sent);
+  document.getElementById('p-tg').checked=!!(p&&p.telegram_added);
+  document.getElementById('p-call').checked=!!(p&&p.call_done);
+  document.getElementById('p-notes').value=p?(p.notes||''):'';
+  document.getElementById('p-err').textContent='';
+  document.getElementById('p-save').disabled=false;
+  document.getElementById('p-del').style.display=p?'block':'none';
+  document.getElementById('pipemodal').classList.add('open');
+  if(!p)setTimeout(()=>document.getElementById('p-name').focus(),50);
+}
+function closePipe(){document.getElementById('pipemodal').classList.remove('open');}
+function pipePaidChanged(){
+  if(document.getElementById('p-paid').value==='1'&&!document.getElementById('p-paiddate').value)document.getElementById('p-paiddate').value=todayISO();
+}
+async function savePipe(){
+  const errEl=document.getElementById('p-err');errEl.textContent='';
+  const name=document.getElementById('p-name').value.trim();
+  if(!name){errEl.textContent='Enter a name.';return;}
+  const email=document.getElementById('p-email').value.trim().toLowerCase();
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){errEl.textContent='That email does not look right.';return;}
+  const amtRaw=document.getElementById('p-amount').value.trim();
+  const amt=amtRaw===''?null:parseFloat(amtRaw);
+  if(amt!==null&&(!isFinite(amt)||amt<0)){errEl.textContent='Enter the amount as a positive number.';return;}
+  const paid=document.getElementById('p-paid').value==='1';
+  const rec={
+    name,email:email||null,
+    joined_date:document.getElementById('p-joined').value||todayISO(),
+    paid,paid_amount:amt,paid_date:document.getElementById('p-paiddate').value||(paid?todayISO():null),
+    form_filled:document.getElementById('p-form').checked,
+    welcome_sent:document.getElementById('p-welcome').checked,
+    telegram_added:document.getElementById('p-tg').checked,
+    call_done:document.getElementById('p-call').checked,
+    notes:document.getElementById('p-notes').value.trim()||null,
+    updated_at:new Date().toISOString()
+  };
+  const btn=document.getElementById('p-save');btn.disabled=true;
+  let res;
+  if(_pipeEditId)res=await supa.from('pipeline').update(rec).eq('id',_pipeEditId);
+  else res=await supa.from('pipeline').insert({...rec,created_by:_user?.email||null});
+  if(res.error){
+    errEl.textContent=/duplicate|unique/i.test(res.error.message)?'Someone with that email is already in the pipeline.':res.error.message;
+    btn.disabled=false;return;
+  }
+  closePipe();toast(_pipeEditId?'Saved':'Added to the pipeline','ok');loadPipeline();
+}
+async function deletePipe(){
+  if(!_pipeEditId)return;
+  const p=_pipe.find(x=>x.id===_pipeEditId);
+  if(!confirm('Remove '+(p?p.name:'this person')+' from the pipeline? Their student login and app data are not touched. This cannot be undone.'))return;
+  const{error}=await supa.from('pipeline').delete().eq('id',_pipeEditId);
+  if(error){document.getElementById('p-err').textContent=error.message;return;}
+  closePipe();toast('Removed from the pipeline','ok');loadPipeline();
+}
+// Called after the Add student form succeeds: records them in the pipeline with the welcome email ticked
+// if it sent. Never blocks or breaks adding a student if the pipeline table isn't set up.
+async function pipeFromNewStudent(name,email,emailSent){
+  try{
+    const row={name,email:email.toLowerCase(),welcome_sent:!!emailSent,updated_at:new Date().toISOString()};
+    const{error}=await supa.from('pipeline').upsert(row,{onConflict:'email'});
+    if(error)console.warn('Pipeline add:',error.message);
+  }catch(e){console.warn('Pipeline add:',e);}
+}
+
 let _tt;
 function toast(msg,type='ok'){
   const el=document.getElementById('toast');el.textContent=msg;
@@ -1559,6 +1783,7 @@ function toast(msg,type='ok'){
 document.getElementById('dmodal').addEventListener('click',function(e){if(e.target===this)closeDetail();});
 document.getElementById('addmodal').addEventListener('click',function(e){if(e.target===this)closeAddStudent();});
 document.getElementById('leadmodal').addEventListener('click',function(e){if(e.target===this)closeLead();});
+document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)closePipe();});
 </script>
 </body>
 </html>
