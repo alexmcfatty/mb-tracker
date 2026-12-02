@@ -290,6 +290,20 @@ canvas{max-height:220px}
   </div>
 </div>
 
+<!-- Reset Password Modal -->
+<div class="modal" id="pwmodal">
+  <div class="mbox" style="max-width:420px">
+    <button class="mclose" onclick="closePw()">✕</button>
+    <div class="mtitle">Reset password</div>
+    <div class="msub" id="pw-who" style="margin-bottom:14px"></div>
+    <input type="text" id="pw-pass" placeholder="New password (8+ characters)" autocomplete="off">
+    <button class="btn btn-s btn-xs" onclick="genPw()" style="margin-bottom:12px">Generate a password</button>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx3);margin-bottom:12px;cursor:pointer"><input type="checkbox" id="pw-email" checked> Email the new password to them</label>
+    <button class="btn btn-p" id="pw-btn" style="width:100%;padding:10px" onclick="submitPw()">Reset password</button>
+    <div class="auth-err" id="pw-err"></div>
+  </div>
+</div>
+
 <!-- Pipeline Modal -->
 <div class="modal" id="pipemodal">
   <div class="mbox lform" style="max-width:520px">
@@ -368,6 +382,9 @@ canvas{max-height:220px}
         <span>Status <select id="d-lb-status" class="lstat-sel" onchange="saveLabel(_detail.userId,{status:this.value})"></select></span>
         <span>Coach <select id="d-lb-owner" class="lstat-sel" onchange="saveLabel(_detail.userId,{coach_email:this.value||null})"></select></span>
       </div>
+    </div>
+    <div class="cp-row" style="margin-top:-4px">
+      <div id="d-account" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">Checking account…</div>
     </div>
     <div class="dgrid" id="d-stats"></div>
 
@@ -884,6 +901,87 @@ function studentHidden(s){
   return false;
 }
 
+// ── ACCOUNT ADMIN (via the admin-student Edge function, coaches only) ─────
+// AI coach on/off, block or allow login, reset password. Nothing here touches the student's bets or data.
+let _acct={};
+async function adminCall(body){
+  const{data,error}=await supa.functions.invoke('admin-student',{body});
+  if(error){
+    let msg=error.message;
+    try{const j=await error.context.json();if(j&&j.error)msg=j.error;}catch(e){}
+    return{error:msg};
+  }
+  if(data&&data.error)return{error:data.error};
+  return{data};
+}
+async function loadAccount(s){
+  const r=await adminCall({action:'status',user_id:s.userId});
+  if(!_detail||_detail.userId!==s.userId)return; // they opened someone else meanwhile
+  if(r.error){
+    document.getElementById('d-account').innerHTML='<span style="color:var(--am)">Account controls unavailable: '+escL(r.error)+'. If this is the first time, deploy the admin-student function.</span>';
+    return;
+  }
+  _acct[s.userId]=r.data;renderAccount(s);
+}
+function renderAccount(s){
+  const a=_acct[s.userId],el=document.getElementById('d-account');
+  if(!a||!el)return;
+  const seen=a.last_sign_in_at?'Last sign-in '+new Date(a.last_sign_in_at).toLocaleString('en-AU'):'<span style="color:var(--am)">Has never signed in</span>';
+  el.innerHTML=`<span>${a.created_at?'Account made '+fmtLD(a.created_at)+' · ':''}${seen}</span>
+    <button class="btn btn-xs btn-s" onclick="toggleAi()" style="color:${a.ai_access?'var(--g)':'var(--am)'}">AI coach: ${a.ai_access?'ON':'OFF'}</button>
+    <button class="btn btn-xs btn-s" onclick="toggleLogin()" style="color:${a.disabled?'var(--r)':'var(--g)'}">Login: ${a.disabled?'DISABLED':'allowed'}</button>
+    <button class="btn btn-xs btn-s" onclick="openPw()">Reset password</button>`;
+}
+async function toggleAi(){
+  const s=_detail,a=s&&_acct[s.userId];if(!a)return;
+  const enable=!a.ai_access;
+  if(!enable&&!confirm('Turn off the AI coach for '+s.displayName+'? They keep their tracker and data. You can turn it back on any time.'))return;
+  const r=await adminCall({action:'set_ai_access',user_id:s.userId,enabled:enable});
+  if(r.error){toast('Error: '+r.error,'err');return;}
+  a.ai_access=enable;if(_detail&&_detail.userId===s.userId)renderAccount(s);
+  toast('AI coach '+(enable?'turned on':'turned off')+' for '+s.displayName,'ok');
+}
+async function toggleLogin(){
+  const s=_detail,a=s&&_acct[s.userId];if(!a)return;
+  const disable=!a.disabled;
+  if(disable&&!confirm('Block '+s.displayName+' from signing in? Their data is kept and you can allow it again any time. If they are signed in right now it can take up to an hour to take effect.'))return;
+  const r=await adminCall({action:'set_disabled',user_id:s.userId,disabled:disable});
+  if(r.error){toast('Error: '+r.error,'err');return;}
+  a.disabled=disable;if(_detail&&_detail.userId===s.userId)renderAccount(s);
+  toast(s.displayName+(disable?' can no longer sign in':' can sign in again'),'ok');
+}
+function openPw(){
+  const s=_detail;if(!s)return;
+  document.getElementById('pw-who').textContent='For '+s.displayName+(s.email&&s.email!==s.displayName?' ('+s.email+')':'')+'. Their old password stops working straight away.';
+  document.getElementById('pw-pass').value='';
+  document.getElementById('pw-err').textContent='';
+  const em=document.getElementById('pw-email');em.checked=!!s.email;em.disabled=!s.email;
+  document.getElementById('pw-btn').disabled=false;document.getElementById('pw-btn').textContent='Reset password';
+  document.getElementById('pwmodal').classList.add('open');
+  setTimeout(()=>document.getElementById('pw-pass').focus(),50);
+}
+function closePw(){document.getElementById('pwmodal').classList.remove('open');}
+function genPw(){
+  const chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const arr=new Uint32Array(12);crypto.getRandomValues(arr);
+  document.getElementById('pw-pass').value=[...arr].map(n=>chars[n%chars.length]).join('');
+}
+async function submitPw(){
+  const s=_detail;if(!s)return;
+  const password=document.getElementById('pw-pass').value;
+  const errEl=document.getElementById('pw-err'),btn=document.getElementById('pw-btn');
+  errEl.textContent='';
+  if(password.length<8){errEl.textContent='Password must be at least 8 characters.';return;}
+  const emailIt=document.getElementById('pw-email').checked;
+  btn.disabled=true;btn.textContent='Resetting…';
+  const r=await adminCall({action:'reset_password',user_id:s.userId,password,email_it:emailIt});
+  if(r.error){errEl.textContent=r.error;btn.disabled=false;btn.textContent='Reset password';return;}
+  closePw();
+  if(emailIt&&r.data.emailSent)toast('Password reset and emailed to '+s.email,'ok');
+  else if(emailIt)toast('Password reset, but the email did not send: '+(r.data.emailError||'unknown error')+'. Send them the new password yourself.','err');
+  else toast('Password reset. Send '+s.displayName+' the new password yourself.','ok');
+}
+
 function renderGrid(){
   const grid=document.getElementById('sgrid');
   renderAttention();
@@ -961,6 +1059,8 @@ function openDetail(idx){
   _refreshCpDoneBtn(s);
   _refreshContactedBtn(s);
   _refreshLabelControls(s);
+  if(_acct[s.userId])renderAccount(s);else document.getElementById('d-account').textContent='Checking account…';
+  loadAccount(s);
 
   document.getElementById('d-stats').innerHTML=[
     {lbl:'Total P&L',val:fmt$(st.totalPnl),sub:'Cash+Bonus+Adj',c:fmtC(st.totalPnl)},
@@ -2108,6 +2208,7 @@ document.getElementById('dmodal').addEventListener('click',function(e){if(e.targ
 document.getElementById('addmodal').addEventListener('click',function(e){if(e.target===this)closeAddStudent();});
 document.getElementById('leadmodal').addEventListener('click',function(e){if(e.target===this)closeLead();});
 document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)closePipe();});
+document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 </body>
 </html>
