@@ -1,0 +1,163 @@
+// Free accounts only (app_metadata.plan === 'free', which only the server can set).
+// All course wording, bookies and amounts come from the free_course table, not from this file.
+(function(){
+  let C=null,step=0;
+  const money=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2);
+  const r2=v=>Math.round(v*100)/100;
+  const all=()=>ls(K.adj,[]).filter(a=>a.source==='free-course');
+  const entries=()=>all().filter(a=>a.delta);
+  const moves=()=>all().filter(a=>a.move);
+  const addRecord=rec=>{const adj=ls(K.adj,[]);adj.push({id:uid(),source:'free-course',date:today(),createdAt:new Date().toISOString(),...rec});ss(K.adj,adj);};
+  const dropRecord=id=>ss(K.adj,ls(K.adj,[]).filter(a=>a.id!==id));
+  const done=id=>entries().some(a=>a.step===id);
+
+  const CSS=`.fc-wrap{max-width:720px;margin:0 auto}
+.fc-profit{border-top:2px solid var(--red);border-bottom:1px solid var(--bdr);text-align:center;padding:24px 8px}
+.fc-profit b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:42px;margin-top:8px}
+.fc-steps{display:flex;gap:4px;margin:18px 0}.fc-steps i{flex:1;height:5px;background:var(--bdr);cursor:pointer}.fc-steps i.on{background:var(--ev)}
+.fc-h{font-size:18px;font-weight:700;margin-bottom:10px}.fc-p{line-height:1.7;color:var(--tx2);margin-bottom:10px}
+.fc-wrap ol{margin:0 0 14px 18px;line-height:1.8;color:var(--tx2)}
+.fc-warn{border-left:3px solid var(--warn);padding:8px 12px;font-size:12px;color:var(--tx2);margin:12px 0;line-height:1.6}
+.fc-calc{border:1px solid var(--bdr);padding:16px;margin:14px 0}
+.fc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fc-out{margin-top:14px;font-size:13px;line-height:1.8}.fc-out b{font-family:'Unbounded',sans-serif;font-weight:500}
+.fc-small{font-size:11px;color:var(--tx5);margin-top:10px;line-height:1.6}
+.fc-up{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--bdr);border-left:3px solid var(--red);padding:12px 14px;margin:18px 0;font-size:13px}
+.fc-nav{display:flex;justify-content:space-between;margin:18px 0}
+.fc-log div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--bdr2);font-size:12px}
+.nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
+
+  // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
+  const books=()=>({[C.books.a.name]:C.books.a.deposit,[C.books.b.name]:C.books.b.deposit});
+  function balances(){
+    const bal=books();
+    entries().forEach(e=>Object.entries(e.delta).forEach(([k,v])=>bal[k]+=v));
+    moves().forEach(m=>{if(m.move.from)bal[m.move.from]-=m.move.amount;bal[m.move.to]+=m.move.amount;});
+    Object.keys(bal).forEach(k=>bal[k]=r2(bal[k]));
+    return bal;
+  }
+  const where=bal=>`<div class="flex" style="gap:26px;margin:8px 0 4px;flex-wrap:wrap">${Object.entries(bal).map(([k,v])=>`<div><div class="stat-lbl">${k}</div><div style="font-size:20px;font-weight:700">${money(v)}</div></div>`).join('')}</div>`;
+  function getTo(target,need,bal){
+    const other=Object.keys(bal).find(k=>k!==target);
+    const short=Math.ceil(need-bal[target]);
+    if(short<=0)return `<div class="g">You're set: ${target} already has enough for the ${money(need)} bet.</div>`;
+    const fromOther=Math.max(0,Math.min(short,Math.floor(bal[other]))),fromBank=short-fromOther;
+    let out=`<div class="fc-p">The next bet needs about <b>${money(need)}</b> of cash at ${target}. You are <b>${money(short)}</b> short.</div><ol>`;
+    if(fromOther>0)out+=`<li>Withdraw <b>${money(fromOther)}</b> from ${other}.</li><li>Once it lands in your bank, deposit it into ${target}.</li>`;
+    if(fromBank>0)out+=`<li>Add <b>${money(fromBank)}</b> from your bank into ${target}.</li>`;
+    out+='</ol><div class="flex gap-2 fw">';
+    if(fromOther>0)out+=`<button class="btn btn-s btn-sm" onclick="fcMoved('${other}','${target}',${fromOther})">I've moved the ${money(fromOther)}</button>`;
+    if(fromBank>0)out+=`<button class="btn btn-s btn-sm" onclick="fcMoved('','${target}',${fromBank})">I've added the ${money(fromBank)}</button>`;
+    return out+'</div>';
+  }
+  function moneyPanel(s){
+    const bal=balances(),first=C.steps.find(x=>x.calc&&x.calc.kind==='cash');
+    const box=inner=>`<div class="fc-calc"><div class="slabel">Where your money is</div>${inner}${moves().length?'<div class="fc-small"><a style="cursor:pointer" onclick="fcUndoMove()">Undo last money move</a></div>':''}</div>`;
+    if(s.calc&&s.calc.kind==='cash')return done(s.id)?box(where(bal)+'<div class="fc-p">Those bets are settled. Wait for your bonus bets to show up, then go to the next section.</div>'):'';
+    if(s.calc&&s.calc.kind==='bonus'){
+      if(!done(first.id))return box('<div class="fc-p">Log the result of your first two bets, and this will tell you what to move.</div>');
+      if(done(s.id))return box(where(bal)+'<div class="fc-p">This one is done. Go to the next section.</div>');
+      return box(where(bal)+getTo(s.calc.labelB,s.calc.need,bal));
+    }
+    if(s.finish&&entries().length){
+      const mine=Object.values(books()).reduce((a,b)=>a+b,0)+moves().filter(m=>!m.move.from).reduce((a,m)=>a+m.move.amount,0);
+      const total=Object.values(bal).reduce((a,b)=>a+b,0);
+      return box(where(bal)+`<ol>${Object.entries(bal).filter(([,v])=>v>0).map(([k,v])=>`<li>Withdraw <b>${money(v)}</b> from ${k}.</li>`).join('')}</ol><div class="fc-p">That is ${money(total)} back for ${money(mine)} of your own money: <b>${money(total-mine)}</b> profit.</div>`);
+    }
+    return '';
+  }
+  function turnBars(){
+    return '<div class="fc-calc"><div class="slabel">Turnover</div>'+Object.entries(books()).map(([bk,need])=>{
+      const have=entries().reduce((t,e)=>t+((e.turnover&&e.turnover[bk])||0),0),left=need-have;
+      return `<div class="flex" style="justify-content:space-between;font-size:12px;margin-top:8px"><span>${bk}</span><span>${money(have)} of ${money(need)} · ${left>0.005?money(left)+' to go':'done'}</span></div><div style="height:5px;background:var(--bdr)"><div style="height:100%;width:${Math.min(100,have/need*100)}%;background:${left>0.005?'var(--ev)':'var(--up)'}"></div></div>`;
+    }).join('')+'<div class="fc-small">Counts only the bets you log here, at the exact stakes shown.</div></div>';
+  }
+  function calcHtml(c){
+    const cash=c.kind==='cash';
+    return `<div class="fc-calc fc-live"><div class="slabel">${cash?'Two-way calculator':'Bonus bet calculator'}</div><div class="fc-grid">
+      <div class="fg"><label class="lbl">${cash?'Stake':'Bonus bet'} at ${c.labelA} ($)</label><input class="fc-s" type="number" inputmode="decimal" value="${c.stake}" oninput="fcCalc()"></div>
+      <div class="fg"><label class="lbl">${c.labelA} odds (${cash?'favourite':'team A'})</label><input class="fc-oa" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintA}" oninput="fcCalc()"></div>
+      <div class="fg"><label class="lbl">${c.labelB} odds (${cash?'non-favourite':'team B'})</label><input class="fc-ob" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintB}" oninput="fcCalc()"></div>
+    </div><div class="fc-out">Type the prices you can see right now.</div></div>`;
+  }
+  let pending=null;
+  window.fcCalc=function(){
+    const c=C.steps[step].calc,box=document.querySelector('#tab-course .fc-live'),out=box.querySelector('.fc-out');
+    const s=+box.querySelector('.fc-s').value,oa=+box.querySelector('.fc-oa').value,ob=+box.querySelector('.fc-ob').value;
+    pending=null;
+    if(!(s>0&&oa>1&&ob>1)){out.textContent='Type the prices you can see right now.';return;}
+    const bonus=c.kind==='bonus';
+    // The cash pair always bets the whole of the second deposit; the bonus pair balances the two results
+    const hedge=bonus?r2(s*(oa-1)/ob):C.books.b.deposit;
+    const ifA=r2((bonus?s*(oa-1):s*oa-s)-hedge),ifB=r2(hedge*(ob-1)-(bonus?0:s));
+    const worst=Math.min(ifA,ifB),pct=bonus?worst/s*100:-worst/(s+hedge)*100;
+    const good=bonus?pct>=50:pct<=6.5;
+    const label=bonus?`You keep <b>${pct.toFixed(0)}%</b> of the bonus (aim for 50% or more)`:(worst>=0?'<b>No loss</b> on this pair':`You lose <b>${pct.toFixed(1)}%</b> of the money staked (aim for 6.5% or less)`);
+    let note=`<div class="${good?'g':'am'}">${label} · ${good?'good to go':'look for better odds'}</div>`;
+    if(!good)note+=`<div class="fc-warn">${c.tip}</div>`;
+    if(bonus&&(oa<2.2||oa>3.2))note+='<div class="fc-warn">Aim for about $2.50 on the bonus team.</div>';
+    if(bonus&&entries().length){const have=balances()[c.labelB];if(hedge>have)note+=`<div class="fc-warn">${c.labelB} only has ${money(have)} and this bet needs ${money(hedge)}. Get ${money(Math.ceil(hedge-have))} more in there <b>before placing either bet</b>.</div>`;}
+    const nameA=bonus?'Team A':'Favourite',nameB=bonus?'Team B':'Non-favourite';
+    pending={bonus,c,s,hedge,ifA,ifB,oa,ob};
+    out.innerHTML=`Bet <b>${money(hedge)}</b> on ${bonus?'team B':'the non-favourite'} at ${c.labelB}.<br>If ${bonus?'A':'the favourite'} wins: <b>${money(ifA)}</b> · If ${bonus?'B':'the non-favourite'} wins: <b>${money(ifB)}</b>${note}
+      <div class="flex gap-2 fw" style="margin-top:10px"><button class="btn btn-s btn-sm" onclick="fcLog('a')">${nameA} won (${c.labelA} pays)</button><button class="btn btn-s btn-sm" onclick="fcLog('b')">${nameB} won (${c.labelB} pays)</button></div>`;
+  };
+  window.fcLog=function(side){
+    if(!pending||!_syncUser)return;
+    const {bonus,c,s,hedge,ifA,ifB,oa,ob}=pending,st=C.steps[step];
+    const delta={[c.labelA]:r2(side==='a'?s*(oa-1):(bonus?0:-s)),[c.labelB]:r2(side==='b'?hedge*(ob-1):-hedge)};
+    const who=bonus?'team '+side.toUpperCase():(side==='a'?'favourite':'non-favourite');
+    addRecord({amount:side==='a'?ifA:ifB,step:st.id,delta,turnover:bonus?null:{[c.labelA]:s,[c.labelB]:hedge},note:`${st.title} (${who} won)`});
+    toast('Logged','ok');render();
+  };
+  window.fcMoved=(from,to,amount)=>{addRecord({amount:0,move:{from:from||null,to,amount},note:'Moved money to '+to});toast('Balances updated','ok');render();};
+  window.fcUndoMove=()=>{const m=moves();if(m.length){dropRecord(m[m.length-1].id);render();}};
+  window.fcUndo=id=>{dropRecord(id);render();};
+  window.fcGo=i=>{step=Math.max(0,Math.min(C.steps.length-1,i));render();window.scrollTo(0,0);};
+  window.fcPremium=()=>document.getElementById('fc-modal').classList.add('open');
+  window.fcContact=()=>{const u=C&&C.cta.url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener');else toast(C?C.cta.message:'Booking opens soon.','info');};
+
+  function render(){
+    const el=document.getElementById('tab-course');if(!el||!C)return;
+    const list=entries(),total=list.reduce((t,a)=>t+a.amount,0),s=C.steps[step];
+    const body=s.body.replace('__RULE__',`<div class="fc-warn">${C.rule}</div>`).replace('__TURN__',turnBars());
+    el.innerHTML=`<div class="fc-wrap">
+      <div class="fc-profit"><span class="slabel">Your profit so far</span><b class="${total<0?'r':'g'}">${money(total)}</b></div>
+      <div class="fc-steps">${C.steps.map((_,i)=>`<i class="${i<=step?'on':''}" onclick="fcGo(${i})"></i>`).join('')}</div>
+      <div class="slabel">Section ${step+1} of ${C.steps.length}</div><div class="fc-h">${s.title}</div>
+      ${step===0?`<div class="fc-warn"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>`:''}
+      ${moneyPanel(s)}${body}${s.calc?calcHtml(s.calc):''}
+      <div class="fc-up"><span>${s.sell}</span><button class="btn btn-p btn-sm" onclick="fcContact()">${C.cta.label}</button></div>
+      <div class="fc-nav"><button class="btn btn-s" ${step?'':'style="visibility:hidden"'} onclick="fcGo(${step-1})">Back</button>${step<C.steps.length-1?`<button class="btn btn-p" onclick="fcGo(${step+1})">Next section</button>`:''}</div>
+      <div class="slabel">Your logged results</div>
+      <div class="fc-log">${list.length?list.map(a=>`<div><span>${a.note}</span><span><b class="${a.amount<0?'r':'g'}">${money(a.amount)}</b> <a onclick="fcUndo('${a.id}')" style="cursor:pointer;color:var(--tx5);margin-left:10px">undo</a></span></div>`).join(''):'<div><span>Nothing yet</span></div>'}</div>
+      <div class="fc-small">18+ only. Gambling Help Online is free, 24/7: 1800 858 858.</div>
+    </div>`;
+  }
+
+  function lock(){
+    if(document.getElementById('tab-course'))return;
+    document.head.insertAdjacentHTML('beforeend',`<style>${CSS}</style>`);
+    const tabs=document.querySelector('.nav-tabs');
+    tabs.querySelectorAll('.nav-tab').forEach(t=>t.classList.add('locked'));
+    tabs.insertAdjacentHTML('afterbegin','<div class="nav-tab" data-free="course">Free course</div>');
+    document.querySelector('.content').insertAdjacentHTML('afterbegin','<div class="tab-pane" id="tab-course"><div class="empty">Loading…</div></div>');
+    tabs.addEventListener('click',e=>{const t=e.target.closest('.nav-tab');if(!t)return;e.stopPropagation();if(!t.dataset.free)window.fcPremium();},true);
+    document.body.insertAdjacentHTML('beforeend','<div class="modal" id="fc-modal"><div class="modal-box"><h3>Premium</h3><div class="fc-p">The rest of the tracker unlocks when you join the course. Everything you have logged stays.</div><div class="flex gap-2"><button class="btn btn-p btn-sm" onclick="fcContact()">Book a call</button><button class="btn btn-s btn-sm" onclick="document.getElementById(\'fc-modal\').classList.remove(\'open\')">Not yet</button></div></div></div>');
+  }
+  function show(){
+    document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+    document.getElementById('tab-course').classList.add('active');
+    document.querySelector('.nav-tab[data-free]').classList.add('active');
+  }
+  window.startFreeCourse=async function(){
+    lock();show();
+    if(!C){
+      const{data,error}=await supa.from('free_course').select('content').eq('id','main').single();
+      if(error||!data){document.getElementById('tab-course').innerHTML='<div class="empty">The course could not load. Check your connection and reload.</div>';return;}
+      C=data.content;
+    }
+    render();
+  };
+})();

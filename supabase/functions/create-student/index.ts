@@ -37,6 +37,12 @@ function esc(s: string) {
 
 const SUBJECT = "You're in: here's your login";
 
+function freeEmail(name: string, email: string, password: string) {
+  const text = `Hi ${name},\n\nYour free access is ready.\n\nWebsite: matchedbtracker.com\nEmail: ${email}\nPassword: ${password}\n\nSign in and the free walkthrough opens. Keep your login to yourself.\n\nWant the full course? Use the Book a call button inside the app. Please do not reply to this email, it is not monitored.\n\n18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D">${esc(text).replace(/\n/g, "<br>")}</div>`;
+  return { subject: "Your free access", text, html };
+}
+
 function welcomeHtml(name: string, email: string, password: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#EEF1F5;font-family:Arial,Helvetica,sans-serif;color:#14213D">
@@ -126,6 +132,7 @@ Deno.serve(async (req) => {
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
+    const free = body.free === true;
     if (!name || name.length > 80) return json({ error: "Enter a name (up to 80 characters)" }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
       return json({ error: "Enter a valid email address" }, 400);
@@ -140,6 +147,8 @@ Deno.serve(async (req) => {
       password,
       email_confirm: true,
       user_metadata: { display_name: name, full_name: name },
+      // only the server can set app_metadata, so a student cannot change their own plan
+      app_metadata: free ? { plan: "free" } : {},
     });
     if (createErr || !created?.user) {
       const msg = createErr?.message || "Could not create the user";
@@ -149,10 +158,13 @@ Deno.serve(async (req) => {
     const userId = created.user.id;
 
     // 4. Give them AI coach access, with their name. If this fails, undo the login so nothing is half-made.
-    const { error: accessErr } = await admin.from("ai_access").insert({ user_id: userId, name, granted_at: new Date().toISOString() });
+    // Free accounts get no AI coach; they are listed in free_users so the dashboard keeps them apart.
+    const { error: accessErr } = free
+      ? await admin.from("free_users").insert({ user_id: userId })
+      : await admin.from("ai_access").insert({ user_id: userId, name, granted_at: new Date().toISOString() });
     if (accessErr) {
       await admin.auth.admin.deleteUser(userId);
-      return json({ error: "Could not give AI coach access: " + accessErr.message }, 500);
+      return json({ error: "Could not set up the account: " + accessErr.message }, 500);
     }
 
     // 5. Send the welcome email.
@@ -169,9 +181,11 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from,
           to: [email],
-          subject: SUBJECT,
-          html: welcomeHtml(name, email, password),
-          text: welcomeText(name, email, password),
+          ...(free ? freeEmail(name, email, password) : {
+            subject: SUBJECT,
+            html: welcomeHtml(name, email, password),
+            text: welcomeText(name, email, password),
+          }),
         }),
       });
       if (resp.ok) {
