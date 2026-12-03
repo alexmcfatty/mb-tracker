@@ -25,6 +25,7 @@
 .fc-up{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--bdr);border-left:3px solid var(--red);padding:12px 14px;margin:18px 0;font-size:13px}
 .fc-nav{display:flex;justify-content:space-between;margin:18px 0}
 .fc-log div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--bdr2);font-size:12px}
+.fc-list{list-style:none;margin:0 0 14px;padding:0}.fc-list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bdr2);font-size:13px;color:var(--tx)}.fc-list li i{width:3px;height:14px;background:var(--red);flex:none}
 .nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
 
   // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
@@ -143,7 +144,7 @@
     tabs.insertAdjacentHTML('afterbegin','<div class="nav-tab" data-free="course">Free course</div>');
     document.querySelector('.content').insertAdjacentHTML('afterbegin','<div class="tab-pane" id="tab-course"><div class="empty">Loading…</div></div>');
     tabs.addEventListener('click',e=>{const t=e.target.closest('.nav-tab');if(!t)return;e.stopPropagation();if(!t.dataset.free)window.fcPremium();},true);
-    document.body.insertAdjacentHTML('beforeend','<div class="modal" id="fc-modal"><div class="modal-box"><h3>Premium</h3><div class="fc-p">The rest of the tracker unlocks when you join the course. Everything you have logged stays.</div><div class="flex gap-2"><button class="btn btn-p btn-sm" onclick="fcContact()">Book a call</button><button class="btn btn-s btn-sm" onclick="document.getElementById(\'fc-modal\').classList.remove(\'open\')">Not yet</button></div></div></div>');
+    document.body.insertAdjacentHTML('beforeend','<div class="modal" id="fc-modal"><div class="modal-box"><h3>Unlock Premium</h3><div class="fc-p">Premium gets you:</div><ul class="fc-list"><li><i></i>Promo and non-promo bet tracking</li><li><i></i>The lay calculator for bonus bets</li><li><i></i>Balances for every bookie</li><li><i></i>Video lessons</li><li><i></i>The AI coach, any time you are stuck</li><li><i></i>A coach checking your progress</li></ul><div class="fc-p">Everything you have logged stays.</div><div class="flex gap-2"><button class="btn btn-p btn-sm" onclick="fcContact()">Book a call</button><button class="btn btn-s btn-sm" onclick="document.getElementById(\'fc-modal\').classList.remove(\'open\')">Not yet</button></div></div></div>');
   }
   function show(){
     document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
