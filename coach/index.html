@@ -17,10 +17,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;font-size:14px}
 .header{background:var(--surf);border-bottom:1px solid var(--bdr);padding:14px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100}
-.logo{font-weight:700;font-size:16px;color:#3b82f6}
+.logo{font-weight:700;font-size:16px;color:#2f86ff}
 .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
 .btn{padding:7px 14px;border-radius:7px;border:none;cursor:pointer;font-weight:600;font-size:12px;transition:all .15s}
-.btn-p{background:#3b82f6;color:#fff}.btn-p:hover{background:#2563eb}
+.btn-p{background:#2f86ff;color:#fff}.btn-p:hover{background:#1463ff}
 .btn-s{background:var(--bdr);color:var(--tx)}.btn-s:hover{background:var(--tx5)}
 .btn-sm{padding:5px 10px;font-size:11px}.btn-xs{padding:3px 8px;font-size:10px;border-radius:5px}
 .content{max-width:1400px;margin:0 auto;padding:20px}
@@ -29,11 +29,11 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 #auth-wrap p{color:var(--tx4);font-size:13px;margin-bottom:22px}
 .auth-box{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:24px}
 input[type=email],input[type=password],input[type=text]{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:10px 12px;color:var(--tx);font-size:13px;width:100%;margin-bottom:10px}
-input:focus{outline:none;border-color:#3b82f6}
+input:focus{outline:none;border-color:#2f86ff}
 .auth-err{color:var(--r);font-size:12px;margin-top:6px;min-height:18px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .sc{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px;cursor:pointer;transition:border-color .15s}
-.sc:hover{border-color:#3b82f6}
+.sc:hover{border-color:#2f86ff}
 .sc-name{font-weight:700;font-size:14px;color:var(--tx);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc-sub{font-size:10px;color:var(--tx5);margin-bottom:10px}
 .sc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
@@ -41,7 +41,7 @@ input:focus{outline:none;border-color:#3b82f6}
 .ss-lbl{font-size:8px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 .ss-val{font-size:13px;font-weight:700}
 .sc-foot{display:flex;align-items:center;justify-content:space-between}
-.cp-badge{background:#2563eb22;color:#60a5fa;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700}
+.cp-badge{background:#1463ff22;color:#60a5fa;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700}
 .sc-flags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
 .flag-chip{font-size:9px;font-weight:600;padding:2px 7px;border-radius:10px;background:#ef444420;color:#ef4444}
 .flag-chip.warn{background:#f59e0b20;color:#f59e0b}
@@ -51,7 +51,7 @@ input:focus{outline:none;border-color:#3b82f6}
 .attn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--bdr)}
 .attn-row:first-of-type{border-top:none}
 .attn-who{font-weight:700;font-size:13px;min-width:160px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.attn-who:hover{color:#3b82f6}
+.attn-who:hover{color:#2f86ff}
 .attn-why{flex:1;min-width:200px;display:flex;flex-wrap:wrap;gap:4px}
 .attn-last{font-size:10px;color:var(--tx5)}
 .modal{display:none;position:fixed;inset:0;background:#00000099;z-index:200;overflow-y:auto;padding:16px}
@@ -106,7 +106,7 @@ canvas{max-height:220px}
 .agent-msg{display:flex;gap:8px;align-items:flex-start}
 .agent-msg.user{flex-direction:row-reverse}
 .agent-bubble{max-width:80%;padding:9px 12px;border-radius:12px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.agent-msg.user .agent-bubble{background:#2563eb;color:#fff;border-radius:12px 12px 3px 12px}
+.agent-msg.user .agent-bubble{background:#1463ff;color:#fff;border-radius:12px 12px 3px 12px}
 .agent-msg.assistant .agent-bubble{background:var(--bdr2);color:var(--tx2);border-radius:12px 12px 12px 3px}
 .agent-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tx5);margin-bottom:2px;flex-shrink:0;padding-top:11px;min-width:32px}
 .agent-label.user-lbl{text-align:right}
@@ -159,6 +159,54 @@ canvas{max-height:220px}
 .pchk input{width:16px;height:16px;margin:0;accent-color:#22c55e}
 .lform input[type=number]{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit;width:100%;margin-bottom:10px}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── CARBON THEME ── */
+:root{--bg:#0b0c0e;--surf:#111316;--bdr:#272a30;--bdr2:#1a1d21;--tx:#f5f6f7;--tx2:#d7dadd;--tx3:#9ea3aa;--tx4:#7f858d;--tx5:#6c727a;--inp:#0e1013;--g:#7ee0a8;--r:#ff5a4e;--am:#e8b84a;--bl:#4da6ff;color-scheme:dark}
+body{font-family:'Manrope',sans-serif;background:linear-gradient(180deg,#15171a 0,var(--bg) 380px) fixed}
+input,select,textarea,button{font-family:'Manrope',sans-serif}
+.logo{font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;font-style:italic;text-transform:uppercase;color:var(--tx);border-left:3px solid #ff3b2f;padding:2px 0 2px 10px}
+.vtabs{overflow-x:auto;scrollbar-width:none}
+.vtab{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;white-space:nowrap;border-bottom-width:1px;padding:12px 14px}
+.vtab.active{color:var(--tx);border-bottom-color:#ff3b2f}
+.tab.active{color:var(--tx);border-bottom-color:#ff3b2f}
+.btn,input,select,textarea,.sc,.ss,.ds,.mbox,.attn,.lstat,.lwrap,.auth-box,.cp-badge,.flag-chip,.flag-item,.toast{border-radius:0!important}
+.btn-p,.btn-p:hover{background:#e8eaed;color:#0b0c0e}.btn-p:hover{opacity:.85}
+.cp-badge{background:transparent;color:var(--tx);border:1px solid var(--bdr);letter-spacing:.1em}
+.lstat-v,.ds-val{font-family:'Unbounded',sans-serif;font-weight:500}
+.emp-hero{border-top:2px solid #ff3b2f;border-bottom:1px solid var(--bdr);padding:34px 4px 28px;text-align:center}
+.emp-big{font-family:'Unbounded',sans-serif;font-size:clamp(38px,9vw,84px);font-weight:500;letter-spacing:-.04em;color:var(--g);margin:12px 0 10px}
+.emp-lbl{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--tx4)}
+.emp-sub{font-size:11px;color:var(--tx5);margin-top:4px}
+.emp-sub a{color:var(--bl);cursor:pointer}
+.emp-tiles{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--bdr)}
+.emp-tile{padding:20px 16px;border-left:1px solid var(--bdr)}.emp-tile:first-child{border-left:0}
+.emp-val{font-family:'Unbounded',sans-serif;font-size:24px;font-weight:500;margin-top:8px}
+.emp-sec{margin-top:30px;min-width:0}
+.emp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--tx3);border-bottom:1px solid var(--bdr);padding-bottom:10px;margin-bottom:6px}
+.emp-h span{color:var(--tx5);letter-spacing:.04em;text-transform:none;font-size:11px}
+.emp-h .btn{letter-spacing:0;text-transform:none}
+.emp-goal{padding:12px 0}
+.emp-goal-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}.emp-goal-h span:last-child{color:var(--tx4)}
+.emp-bar{height:6px;background:var(--bdr2)}.emp-bar i{display:block;height:100%;background:var(--bl)}
+.emp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:0 34px}
+.emp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bdr2);font-size:12px;cursor:pointer}
+.emp-row>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.emp-row>span{color:var(--tx4);white-space:nowrap}
+.emp-row em{font-style:normal;color:var(--tx5);display:inline-block;width:24px}
+.emp-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px;padding:16px 4px;border-bottom:1px solid var(--bdr)}
+.emp-picker label{font-size:12px;display:flex;gap:8px;align-items:center;cursor:pointer;min-width:0}.emp-picker span{color:var(--tx5)}
+
+.emp-add{display:flex;gap:8px;flex-wrap:wrap;padding:12px 0}
+.emp-add select,.emp-add input{background:var(--inp);border:1px solid var(--bdr);padding:8px 10px;color:var(--tx);font-size:12px;margin:0}
+.emp-add select{flex:1;min-width:200px}.emp-add input{width:120px}
+.emp-goal-h .btn{margin-left:8px}
+body.light{--bg:#f4f5f6;--surf:#ffffff;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e;--tx2:#22252a;--tx3:#4b5057;--tx4:#656b73;--tx5:#7d838b;--inp:#eef0f2;--g:#0f8a4f;--r:#e02b1f;--am:#8a5a00;--bl:#1463ff;color-scheme:light;background:linear-gradient(180deg,#ffffff 0,var(--bg) 380px) fixed}
+body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
+body.light .debug-box{background:var(--inp)}
+.emp-note{font-size:12px;color:var(--am);margin-bottom:12px}
+.vtab{margin-bottom:0}
+@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap}}
+</style>
 </head>
 <body>
 
@@ -181,6 +229,7 @@ canvas{max-height:220px}
       <button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button>
       <button class="btn btn-s btn-sm" onclick="loadStudents()">↻ Refresh</button>
       <span onclick="toggleNotifs()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Notifications <span class="ndot" id="ndot" style="display:none"></span></span>
+      <button class="btn btn-s btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
       <button class="btn btn-s btn-sm" onclick="doSignOut()">Sign Out</button>
     </div>
   </div>
@@ -190,12 +239,14 @@ canvas{max-height:220px}
   </div>
   <div class="content">
     <div class="vtabs">
+      <div class="vtab" id="vtab-empire" onclick="showView('empire')">Empire</div>
       <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
       <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
       <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
       <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
       <div class="vtab" id="vtab-bookies" onclick="showView('bookies')">Bookies &amp; promos</div>
     </div>
+    <div id="view-empire" style="display:none"><div id="empire"></div></div>
     <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <div style="font-size:18px;font-weight:700">Students</div>
@@ -607,7 +658,7 @@ async function doSignOut(){
   document.getElementById('auth-wrap').style.display='block';
 }
 supa.auth.onAuthStateChange(async(event,session)=>{if(session?.user&&!_user){const coach=await isCoach(session.user.email);if(coach){_user=session.user;showMain();}}});
-function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents();setupRealtime();}
+function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents().then(()=>showView('empire'));setupRealtime();}
 
 async function loadStudents(){
   document.getElementById('sloading').style.display='block';document.getElementById('sgrid').innerHTML='';
@@ -632,6 +683,7 @@ async function loadStudents(){
   if(lErr)console.warn('Labels:',lErr.message);
   _labels={};(lRows||[]).forEach(r=>{_labels[r.user_id]=r;});
   fillLabelFilters();
+  if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
   renderGrid();
@@ -862,6 +914,139 @@ const fmt$0=v=>{const abs=Math.abs(v).toLocaleString('en-AU',{maximumFractionDig
 const fmtK=v=>v.toLocaleString('en-AU',{maximumFractionDigits:0});
 const fmtC=v=>v>=0?'var(--g)':'var(--r)';
 const fmtP=v=>v.toFixed(1)+'%';
+
+// ── EMPIRE (headline numbers, goals, milestones, leaderboard) ──────────────
+let _emp={goals:[],notCounted:[]},_empPaid=[],_empLeads=[],_empEditGoals=false,_empReady=true,_empBoard='month',_empPicker=false;
+const money0=v=>(v<0?'-$':'$')+Math.round(Math.abs(v)).toLocaleString('en-AU');
+const MONEY_MARKS=[1000,2500,5000,10000,20000,30000,50000,75000,100000],BET_MARKS=[100,500,1000,2500,5000];
+async function loadEmpire(){
+  const{data,error}=await supa.from('coach_settings').select('key,value');
+  _empReady=!error;
+  if(error)console.warn('Settings:',error.message);
+  else{const m={};(data||[]).forEach(r=>{m[r.key]=r.value;});_emp={goals:Array.isArray(m.goals)?m.goals:[],notCounted:m.not_counted||[]};}
+  const{data:pRows,error:pErr}=await supa.from('pipeline').select('paid,paid_amount,paid_date');
+  if(pErr)console.warn('Pipeline:',pErr.message);
+  _empPaid=(pRows||[]).filter(p=>p.paid);
+  const{data:ldRows,error:ldErr}=await supa.from('leads').select('lead_date,status,date_joined');
+  if(ldErr)console.warn('Leads:',ldErr.message);
+  _empLeads=ldRows||[];
+  renderEmpire();
+}
+async function saveEmpire(key,value){
+  const{error}=await supa.from('coach_settings').upsert({key,value,updated_at:new Date().toISOString(),updated_by:_user&&_user.email||null},{onConflict:'key'});
+  if(error){toast('Could not save: '+error.message+'. If this is the first time, run supabase/coach_settings.sql in Supabase.','err');return false;}
+  return true;
+}
+function empCounted(){return _students.filter(s=>!labelOf(s.userId).is_test&&!_emp.notCounted.includes(s.userId));}
+async function toggleCounted(userId,on){
+  // Re-read first, so a change the other coach just made isn't overwritten
+  const{data}=await supa.from('coach_settings').select('key,value');
+  const cur=((data||[]).find(r=>r.key==='not_counted')||{}).value||_emp.notCounted;
+  const next=cur.filter(x=>x!==userId);if(!on)next.push(userId);
+  if(await saveEmpire('not_counted',next))_emp.notCounted=next;
+  renderEmpire();
+}
+function toggleEmpPicker(){_empPicker=!_empPicker;renderEmpire();}
+function setEmpBoard(v){_empBoard=v;renderEmpire();}
+// Everything a goal can be set against. [label, kind, how to work it out]
+const _inMonth=d=>String(d||'').slice(0,7)===todayISO().slice(0,7);
+const _sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+const EMP_METRICS={
+  students:['Students coached','num',c=>c.length],
+  active:['Students who bet in the last 7 days','num',c=>c.filter(s=>s.bets.some(b=>b.date&&Date.now()-new Date(b.date)<7*86400000)).length],
+  made:['Made by students (all time)','money',c=>_sum(c,s=>s.stats.totalPnl)],
+  made_month:['Made by students (this month)','money',c=>_sum(c,s=>monthRow(s,0).total)],
+  over1k:['Students over $1,000 profit','num',c=>c.filter(s=>s.stats.totalPnl>=1000).length],
+  over5k:['Students over $5,000 profit','num',c=>c.filter(s=>s.stats.totalPnl>=5000).length],
+  done:['Students marked Done','num',c=>c.filter(s=>s.settings.cpDone).length],
+  bets:['Bets logged by students (all time)','num',c=>_sum(c,s=>s.bets.length)],
+  bets_month:['Bets logged by students (this month)','num',c=>_sum(c,s=>monthRow(s,0).bets)],
+  extraction:['Average bonus extraction rate','pct',c=>{const x=c.filter(s=>s.stats.extraction!=null);return x.length?_sum(x,s=>s.stats.extraction)/x.length:0;}],
+  revenue:['Revenue collected (all time)','money',()=>_sum(_empPaid,p=>Number(p.paid_amount)||0)],
+  revenue_month:['Revenue collected (this month)','money',()=>_sum(_empPaid.filter(p=>_inMonth(p.paid_date)),p=>Number(p.paid_amount)||0)],
+  paid_month:['Payments received (this month)','num',()=>_empPaid.filter(p=>_inMonth(p.paid_date)).length],
+  leads_month:['New leads (this month)','num',()=>_empLeads.filter(l=>_inMonth(l.lead_date)).length],
+  joined_month:['Leads who joined (this month)','num',()=>_empLeads.filter(l=>l.status==='Joined'&&_inMonth(l.date_joined)).length],
+};
+const empFmt=(kind,v)=>kind==='money'?money0(v):kind==='pct'?(Math.round(v*10)/10)+'%':Math.round(v).toLocaleString('en-AU');
+function toggleGoalEdit(){_empEditGoals=!_empEditGoals;renderEmpire();}
+async function addGoal(){
+  const metric=document.getElementById('emp-metric').value;
+  const target=Number(document.getElementById('emp-target').value.replace(/[$,%\s]/g,''));
+  if(!EMP_METRICS[metric])return;
+  if(!isFinite(target)||target<=0){toast('Enter a target above zero','err');return;}
+  const next=_emp.goals.filter(g=>g.metric!==metric).concat({metric,target});
+  if(await saveEmpire('goals',next)){_emp.goals=next;renderEmpire();}
+}
+async function removeGoal(metric){
+  const next=_emp.goals.filter(g=>g.metric!==metric);
+  if(await saveEmpire('goals',next)){_emp.goals=next;renderEmpire();}
+}
+function empGoalsHtml(counted){
+  const rows=_emp.goals.filter(g=>EMP_METRICS[g.metric]).map(g=>{
+    const[label,kind,calc]=EMP_METRICS[g.metric],val=calc(counted),pct=Math.max(0,Math.min(100,val/g.target*100));
+    return`<div class="emp-goal"><div class="emp-goal-h"><span>${label}</span><span>${empFmt(kind,val)} of ${empFmt(kind,g.target)} · ${Math.floor(pct)}%${_empEditGoals?` <button class="btn btn-s btn-xs" onclick="removeGoal('${g.metric}')">Remove</button>`:''}</span></div><div class="emp-bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join('')||'<div class="empty">No goals yet</div>';
+  const add=_empEditGoals?`<div class="emp-add"><select id="emp-metric">${Object.entries(EMP_METRICS).map(([k,m])=>`<option value="${k}">${m[0]}</option>`).join('')}</select>
+    <input id="emp-target" type="text" inputmode="decimal" placeholder="Target" onkeydown="if(event.key==='Enter')addGoal()">
+    <button class="btn btn-p btn-sm" onclick="addGoal()">Add goal</button></div>`:'';
+  return`<div class="emp-sec"><div class="emp-h">Goals <button class="btn btn-s btn-xs" onclick="toggleGoalEdit()">${_empEditGoals?'Done':'Edit goals'}</button></div>${rows}${add}</div>`;
+}
+const monthLbl=back=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-back,1).toLocaleDateString('en-AU',{month:'short',year:'numeric'});};
+const monthRow=(s,back)=>s.monthly.find(m=>m.lbl===monthLbl(back))||{total:0,bets:0};
+function studentMilestones(s){
+  const out=[],add=(date,text)=>out.push({date,text,s});
+  const bets=s.bets.filter(b=>b.date).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(bets.length)add(new Date(bets[0].date),'logged their first bet');
+  BET_MARKS.forEach(n=>{if(bets.length>=n)add(new Date(bets[n-1].date),'hit '+n.toLocaleString('en-AU')+' bets');});
+  const ev=bets.map(b=>({d:new Date(b.date),v:_betPnl(b)}))
+    .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(b.createdAt),v:_bonPnl(b)})))
+    .concat((s.data.adj||[]).filter(a=>a.date).map(a=>({d:new Date(a.date),v:parseFloat(a.amount)||0})))
+    .sort((a,b)=>a.d-b.d);
+  let cum=0,i=0;
+  ev.forEach(e=>{cum+=e.v;while(i<MONEY_MARKS.length&&cum>=MONEY_MARKS[i]){add(e.d,'passed '+money0(MONEY_MARKS[i])+' profit');i++;}});
+  return out;
+}
+function renderEmpire(){
+  const el=document.getElementById('empire');
+  if(!el)return;
+  const list=empCounted(),now=Date.now();
+  const made=list.reduce((a,s)=>a+s.stats.totalPnl,0);
+  const thisM=list.reduce((a,s)=>a+monthRow(s,0).total,0),lastM=list.reduce((a,s)=>a+monthRow(s,1).total,0);
+  const active=list.filter(s=>s.bets.some(b=>b.date&&now-new Date(b.date)<7*86400000)).length;
+  const revenue=_empPaid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const ym=todayISO().slice(0,7);
+  const revMonth=_empPaid.filter(p=>(p.paid_date||'').slice(0,7)===ym).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const tile=(label,value,sub)=>`<div class="emp-tile"><div class="emp-lbl">${label}</div><div class="emp-val">${value}</div><div class="emp-sub">${sub}</div></div>`;
+  let out='';
+  if(!_empReady)out+=`<div class="emp-note">Goals and who counts can't be saved yet: run supabase/coach_settings.sql in Supabase.</div>`;
+  out+=`<div class="emp-hero"><div class="emp-lbl">Made by your students</div><div class="emp-big">${money0(made)}</div>
+    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a></div></div>`;
+  if(_empPicker){
+    out+=`<div class="emp-picker">${_students.map(s=>{const test=labelOf(s.userId).is_test;
+      return`<label><input type="checkbox" ${!test&&!_emp.notCounted.includes(s.userId)?'checked':''} ${test?'disabled':''} onchange="toggleCounted('${s.userId}',this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}${test?' · test account':''}</span></label>`;}).join('')}</div>`;
+  }
+  out+=`<div class="emp-tiles">
+    ${tile('Students coached',list.length,active+' bet in the last 7 days')}
+    ${tile('Students made · this month',money0(thisM),'Last month '+money0(lastM))}
+    ${tile('Revenue · this month',money0(revMonth),'From Pipeline payments')}
+    ${tile('Revenue · all time',money0(revenue),_empPaid.length+' payment'+(_empPaid.length===1?'':'s'))}
+  </div>`;
+  out+=empGoalsHtml(list);
+  const cutoff=now-30*86400000;
+  const miles=list.flatMap(studentMilestones).filter(m=>m.date>=cutoff&&m.date<=now+86400000).sort((a,b)=>b.date-a.date).slice(0,12);
+  const val=s=>_empBoard==='all'?s.stats.totalPnl:monthRow(s,_empBoard==='last'?1:0).total;
+  const cnt=s=>_empBoard==='all'?s.bets.length:monthRow(s,_empBoard==='last'?1:0).bets;
+  const board=list.filter(s=>cnt(s)||val(s)).sort((a,b)=>val(b)-val(a)).slice(0,10);
+  const pick=(k,l)=>`<button class="btn btn-xs ${_empBoard===k?'btn-p':'btn-s'}" onclick="setEmpBoard('${k}')">${l}</button>`;
+  out+=`<div class="emp-cols">
+    <div class="emp-sec"><div class="emp-h">Milestones <span>Last 30 days</span></div>
+      ${miles.length?miles.map(m=>`<div class="emp-row" onclick="openDetail(${_students.indexOf(m.s)})"><div><b>${escL(m.s.displayName)}</b> ${m.text}</div><span>${m.date.toLocaleDateString('en-AU',{day:'numeric',month:'short'})}</span></div>`).join(''):'<div class="empty">No milestones in the last 30 days</div>'}</div>
+    <div class="emp-sec"><div class="emp-h">Leaderboard <span style="display:flex;gap:4px">${pick('month','This month')}${pick('last','Last month')}${pick('all','All time')}</span></div>
+      ${board.length?board.map((s,i)=>`<div class="emp-row" onclick="openDetail(${_students.indexOf(s)})"><div><em>${i+1}</em><b>${escL(s.displayName)}</b></div><span>${cnt(s).toLocaleString('en-AU')} bets · <strong class="${val(s)>=0?'g':'r'}">${money0(val(s))}</strong></span></div>`).join(''):'<div class="empty">Nothing logged yet</div>'}</div>
+  </div>`;
+  el.innerHTML=out;
+}
 
 // ── NEEDS ATTENTION ────────────────────────────────────────────────────────
 function daysAgoText(iso){
@@ -1759,7 +1944,20 @@ const escL=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 const fmtLD=d=>{if(!d)return'';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):d;};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 
+function applyTheme(light){
+  document.body.classList.toggle('light',light);
+  const b=document.getElementById('theme-btn');if(b)b.textContent=light?'Dark mode':'Light mode';
+}
+function toggleTheme(){
+  const light=!document.body.classList.contains('light');
+  applyTheme(light);
+  try{localStorage.setItem('coach_theme',light?'light':'dark');}catch(e){}
+}
+try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
 function showView(v){
+  document.getElementById('view-empire').style.display=v==='empire'?'block':'none';
+  document.getElementById('vtab-empire').classList.toggle('active',v==='empire');
+  if(v==='empire')loadEmpire();
   document.getElementById('view-students').style.display=v==='students'?'block':'none';
   document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
   document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
