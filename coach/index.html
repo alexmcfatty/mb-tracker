@@ -518,28 +518,76 @@ function suggestPromoEV(name){const n=(name||'').toLowerCase().trim();if(PROMO_E
 let _user=null,_students=[],_detail=null,_notifs=[],_ch=null,_rtActive=false,_dChart=null;
 // Needs attention: days without a bet before a student turns amber / red, days idle with no bets at all
 // before they turn red, and how long "Contacted" hides them from the Needs attention list.
-const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3;
+const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3,ATTN_STALE_DAYS=30;
 let _contacts={};
 // A student marked Done has finished the checkpoints, so show "Done" wherever their CP would show.
 // (Their stored checkpoint number is left alone, so un-marking Done puts them back where they were.)
 const cpLabel=s=>s&&s.settings&&s.settings.cpDone?'Done':'CP '+(s?s.checkpoint:'');
 
-// ── RESOLVED FLAGS (persisted per student in localStorage) ─────────────────
+// ── RESOLVED FLAGS (shared between coaches in coach_resolved; this browser only if that table is missing) ──
 function _resolvedKey(userId){return'coach_resolved_'+userId;}
-function getResolved(userId){try{return new Set(JSON.parse(localStorage.getItem(_resolvedKey(userId))||'[]'));}catch{return new Set();}}
-function saveResolved(userId,set){localStorage.setItem(_resolvedKey(userId),JSON.stringify([...set]));}
+let _sharedResolved=null; // {userId:Set of flag keys}, or null when the shared table isn't available
+function _localResolved(userId){try{return new Set(JSON.parse(localStorage.getItem(_resolvedKey(userId))||'[]'));}catch{return new Set();}}
+function getResolved(userId){return _sharedResolved?new Set(_sharedResolved[userId]||[]):_localResolved(userId);}
+function saveResolved(userId,set){
+  const before=getResolved(userId);
+  try{localStorage.setItem(_resolvedKey(userId),JSON.stringify([...set]));}catch(e){}
+  if(!_sharedResolved)return;
+  _sharedResolved[userId]=new Set(set);
+  const added=[...set].filter(k=>!before.has(k)),removed=[...before].filter(k=>!set.has(k));
+  const failed=({error})=>{if(error)toast('Could not share that with the other coach: '+error.message,'err');};
+  if(added.length)supa.from('coach_resolved').upsert(added.map(k=>({user_id:userId,flag_key:k,resolved_by:_user&&_user.email||null})),{onConflict:'user_id,flag_key'}).then(failed);
+  if(removed.length)supa.from('coach_resolved').delete().eq('user_id',userId).in('flag_key',removed).then(failed);
+}
+async function loadResolved(){
+  const{data,error}=await supa.from('coach_resolved').select('user_id,flag_key');
+  if(error){console.warn('Resolved flags:',error.message);_sharedResolved=null;return;}
+  const map={};(data||[]).forEach(r=>{(map[r.user_id]=map[r.user_id]||new Set()).add(r.flag_key);});
+  // First time only: copy the marks already saved in this browser, so they don't need redoing
+  try{
+    if(!localStorage.getItem('coach_resolved_shared')){
+      const rows=[];
+      _students.forEach(st=>_localResolved(st.userId).forEach(k=>{
+        if(map[st.userId]&&map[st.userId].has(k))return;
+        rows.push({user_id:st.userId,flag_key:k,resolved_by:_user&&_user.email||null});
+      }));
+      const res=rows.length?await supa.from('coach_resolved').upsert(rows,{onConflict:'user_id,flag_key'}):{};
+      if(!res.error){
+        rows.forEach(r=>{(map[r.user_id]=map[r.user_id]||new Set()).add(r.flag_key);});
+        localStorage.setItem('coach_resolved_shared','1');
+      }
+    }
+  }catch(e){console.warn('Resolved flags copy:',e.message);}
+  _sharedResolved=map;
+}
+const _OLD_IDLE=/^🕐_(?:Inactive for (\d+) days|No bets in (\d+) days|No bets logged yet)/;
+function resolvedFor(st){
+  const set=getResolved(st.userId);
+  const f=(st.flags||[]).find(x=>x.idle);
+  if(f&&!set.has(f.key)){
+    // A mark made under an old title counts if it was made during this same quiet spell
+    const old=[...set].some(k=>{const m=_OLD_IDLE.exec(k);if(!m)return false;const n=m[1]||m[2];return n?Number(n)<=f.days:!f.since;});
+    if(old)set.add(f.key);
+  }
+  return set;
+}
 function toggleResolved(userId,flagKey){
   const s=getResolved(userId);
-  s.has(flagKey)?s.delete(flagKey):s.add(flagKey);
+  const st=_students.find(x=>x.userId===userId);
+  const isOn=st?resolvedFor(st).has(flagKey):s.has(flagKey);
+  if(isOn){s.delete(flagKey);if(flagKey.startsWith('idle_'))[...s].forEach(k=>{if(_OLD_IDLE.test(k))s.delete(k);});}
+  else s.add(flagKey);
   saveResolved(userId,s);
   renderFlags(_detail);
   renderGrid();
+  renderAttention();
 }
 function clearAllResolved(){
   if(!_detail)return;
-  localStorage.removeItem(_resolvedKey(_detail.userId));
+  saveResolved(_detail.userId,new Set());
   renderFlags(_detail);
   renderGrid();
+  renderAttention();
   toast('All resolved flags cleared','ok');
 }
 
@@ -574,6 +622,7 @@ async function loadStudents(){
   const{data,error}=await supa.from('user_data').select('user_id,data,updated_at').order('updated_at',{ascending:false});
   if(error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+error.message+'</div>';return;}
   _students=(data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
+  await loadResolved();
   // When each student was last contacted (shared between coaches). Fine if the table isn't created yet.
   const{data:cRows,error:cErr}=await supa.from('coach_contacts').select('user_id,contacted_at,contacted_by');
   if(cErr)console.warn('Contacts:',cErr.message);
@@ -638,16 +687,21 @@ function computeFlags(s){
     flags.push({sev:'warn',icon:'🎯',title:`${prMissingExplicit} promo bets using estimated EV%`,desc:`More than half of promo bets have no EV% set. EV is estimated via name lookup or the global default — ask student to set rates per promo type.`});
   }
 
+  // Inactivity flags carry a key tied to the last bet, not the day count, so "Mark resolved" sticks until they bet again.
   const lastBet=s.bets.filter(b=>b.date).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
   if(lastBet){
     const daysSince=Math.floor((now-new Date(lastBet.date))/86400000);
-    if(daysSince>ATTN_RED_DAYS)flags.push({sev:'red',icon:'🕐',title:`Inactive for ${daysSince} days`,desc:`No bets logged in over ${ATTN_RED_DAYS} days. Student may be stuck or dropping off. Message them.`});
-    else if(daysSince>ATTN_WARN_DAYS)flags.push({sev:'warn',icon:'🕐',title:`No bets in ${daysSince} days`,desc:`Student has been quiet for over ${ATTN_WARN_DAYS} days. Could be a natural lull or disengagement.`});
+    const idle={icon:'🕐',idle:true,days:daysSince,since:lastBet.date,key:'idle_'+lastBet.date};
+    if(daysSince>ATTN_STALE_DAYS)flags.push({...idle,sev:'warn',title:`Not using the tracker (${daysSince} days)`,desc:`No bets logged in over ${ATTN_STALE_DAYS} days, so they are left off Needs attention.`});
+    else if(daysSince>=ATTN_RED_DAYS)flags.push({...idle,sev:'red',title:`Inactive for ${daysSince} days`,desc:`No bets logged in ${ATTN_RED_DAYS} days or more. Student may be stuck or dropping off. Message them.`});
+    else if(daysSince>ATTN_WARN_DAYS)flags.push({...idle,sev:'warn',title:`No bets in ${daysSince} days`,desc:`Student has been quiet for over ${ATTN_WARN_DAYS} days. Could be a natural lull or disengagement.`});
   } else {
     // No bets at all: use their last sync as a proxy for when they last did anything in the app
     const idleDays=s.updatedAt?Math.floor((now-new Date(s.updatedAt))/86400000):null;
-    if(idleDays!==null&&idleDays>=ATTN_NOBET_DAYS)flags.push({sev:'red',icon:'🕐',title:'No bets logged yet',desc:`No bets logged and nothing new in the app for ${idleDays} days. They may not have started. Message them.`});
-    else flags.push({sev:'warn',icon:'🕐',title:'No bets logged yet',desc:'Student has no bet history — may not have started, or not logging bets.'});
+    const idle={icon:'🕐',idle:true,days:idleDays,since:null,key:'idle_nobets',title:'No bets logged yet'};
+    if(idleDays!==null&&idleDays>ATTN_STALE_DAYS)flags.push({...idle,sev:'warn',desc:`No bets and nothing new in the app for ${idleDays} days, so they are left off Needs attention.`});
+    else if(idleDays!==null&&idleDays>=ATTN_NOBET_DAYS)flags.push({...idle,sev:'red',desc:`No bets logged and nothing new in the app for ${idleDays} days. They may not have started. Message them.`});
+    else flags.push({...idle,sev:'warn',desc:'Student has no bet history — may not have started, or not logging bets.'});
   }
 
   const mon=s.monthly;
@@ -679,13 +733,13 @@ function computeFlags(s){
   if(!flags.length)flags.push({sev:'ok',icon:'✅',title:'No major issues detected',desc:`Extraction rate, activity, EV data, and P&L trend all look good.`});
 
   // Assign a stable key to each flag for resolved tracking
-  flags.forEach((f,i)=>{f.key=f.icon+'_'+f.title.slice(0,40);});
+  flags.forEach((f,i)=>{if(!f.key)f.key=f.icon+'_'+f.title.slice(0,40);});
   return flags;
 }
 
 function renderFlags(s){
   if(!s)return;
-  const resolved=getResolved(s.userId);
+  const resolved=resolvedFor(s);
   const unresolved=s.flags.filter(f=>!resolved.has(f.key));
   const resolvedFlags=s.flags.filter(f=>resolved.has(f.key));
   const all=[...unresolved,...resolvedFlags];
@@ -821,17 +875,20 @@ function renderAttention(){
   _students.forEach((s,i)=>{
     const lb=labelOf(s.userId);
     if(lb.is_test||lb.status!=='Active')return; // test accounts and paused / refunded / dropped students don't nag
-    const resolved=getResolved(s.userId);
-    const reds=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key));
-    if(!reds.length)return;
+    // Not used the tracker in over a month: they have most likely stopped, so don't nag
+    if(s.flags.some(f=>f.idle&&f.days>ATTN_STALE_DAYS))return;
+    const resolved=resolvedFor(s);
     const c=_contacts[s.userId];
+    // Contacted since their last bet: the inactivity has been dealt with until they bet again
+    const reds=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key)&&!(f.idle&&c&&(!f.since||new Date(c.contacted_at)>=new Date(f.since))));
+    if(!reds.length)return;
     // Snoozed: contacted recently, so leave them off the list for a few days
     if(c&&(Date.now()-new Date(c.contacted_at))<ATTN_SNOOZE_DAYS*86400000)return;
     rows.push({s,i,reds,c});
   });
   if(!rows.length){el.innerHTML='';return;}
   rows.sort((a,b)=>b.reds.length-a.reds.length);
-  el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Tap Contacted to hide someone for ${ATTN_SNOOZE_DAYS} days.</span></div>`
+  el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Contacted clears inactivity until they bet again; other flags come back after ${ATTN_SNOOZE_DAYS} days.</span></div>`
     +rows.map(r=>`<div class="attn-row">
       <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)}${labelOf(r.s.userId).coach_email?` <span style="font-weight:500;font-size:10px;color:var(--tx5)">· ${escL(ownerName(labelOf(r.s.userId).coach_email))}</span>`:''}</div>
       <span class="cp-badge">${cpLabel(r.s)}</span>
@@ -996,7 +1053,7 @@ function renderGrid(){
     const lastActive=s.updatedAt?new Date(s.updatedAt).toLocaleDateString('en-AU'):'—';
     const extStr=st.extraction!=null?fmtP(st.extraction):'—';
     const extC=st.extraction!=null&&st.extraction>=70?'var(--g)':'var(--am)';
-    const resolved=getResolved(s.userId);
+    const resolved=resolvedFor(s);
     const unresolvedRed=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key));
     const unresolvedWarn=s.flags.filter(f=>f.sev==='warn'&&!resolved.has(f.key));
     const flagChips=unresolvedRed.map(f=>`<span class="flag-chip">${f.icon} ${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('')
