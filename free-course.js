@@ -102,11 +102,12 @@
   }
   function calcHtml(c){
     const cash=c.kind==='cash';
+    const field=(cls,team,book,hint)=>`<div class="fg"><label class="lbl">Team ${team} price on ${book}</label><input class="${cls}" type="number" inputmode="decimal" step="0.01" placeholder="${hint}" oninput="fcCalc()"></div>`;
+    const first=cash?field('fc-oa','A',c.labelA,c.hintA):field('fc-ob','A',c.labelB,c.hintB);
+    const second=cash?field('fc-ob','B',c.labelB,c.hintB):field('fc-oa','B',c.labelA,c.hintA);
     return `<div class="fc-calc fc-live"><div class="slabel">${cash?'Type the two prices':'Type the two prices for your bonus bet'}</div><div class="fc-grid">
-      <input class="fc-s" type="hidden" value="${c.stake}">
-      <div class="fg"><label class="lbl">Team A price on ${c.labelA}</label><input class="fc-oa" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintA}" oninput="fcCalc()"></div>
-      <div class="fg"><label class="lbl">Team B price on ${c.labelB}</label><input class="fc-ob" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintB}" oninput="fcCalc()"></div>
-    </div><div class="fc-out">Team A is the one more likely to win on the first pair. On a bonus, Team A is the side getting the bonus bet.</div></div>`;
+      <input class="fc-s" type="hidden" value="${c.stake}">${first}${second}
+    </div><div class="fc-out">Team A is the one more likely to win (the lower price).</div></div>`;
   }
   let pending=null;
   const priceKey=()=>'mb_fc_prices_'+(_syncUser?_syncUser.id:'');
@@ -130,22 +131,24 @@
     const good=bonus?worst/s>=0.5:-worst/(s+hedge)<=0.065;
     const have=bonus&&entries().length?balances()[c.labelB]:null;
     pending={bonus,c,s,hedge,ifA,ifB,oa,ob};
-    const won=`<div class="fc-small" style="margin:14px 0 6px">When the match has finished, tap who won:</div><div class="flex gap-2 fw"><button class="btn btn-s btn-sm" onclick="fcLog('a')">Team A won</button><button class="btn btn-s btn-sm" onclick="fcLog('b')">Team B won</button></div>`;
+    // which maths side each on-screen team is
+    const sideA=bonus?'b':'a',sideB=bonus?'a':'b';
+    const won=`<div class="fc-small" style="margin:14px 0 6px">When the match has finished, tap who won:</div><div class="flex gap-2 fw"><button class="btn btn-s btn-sm" onclick="fcLog('${sideA}')">Team A won</button><button class="btn btn-s btn-sm" onclick="fcLog('${sideB}')">Team B won</button></div>`;
     if(!good){
       out.innerHTML=`<div class="fc-orders bad"><b>\u2717 Try a different match</b><div class="fc-small">${c.tip}</div><details class="fc-small"><summary>I already placed these bets</summary>${won}</details></div>`;
       return;
     }
     const move=have!==null&&hedge>have?`<div class="fc-warn">Put ${money(Math.ceil(hedge-have))} more into ${c.labelB} <b>before placing either bet</b>.</div>`:'';
     out.innerHTML=`<div class="fc-orders"><b>\u2713 Good to go</b>${move}<ol>
-      <li>In <b>${c.labelA}</b>, bet <b>${money(s)}</b>${bonus?' <b>bonus bet</b>':''} on <b>Team A</b></li>
+      <li>In <b>${c.labelA}</b>, bet <b>${money(s)}</b>${bonus?' <b>bonus bet</b>':''} on <b>Team ${bonus?'B':'A'}</b></li>
       <li>Check it went through</li>
-      <li>In <b>${c.labelB}</b>, bet <b>${money(hedge)}</b> on <b>Team B</b></li></ol>${won}</div>`;
+      <li>In <b>${c.labelB}</b>, bet <b>${money(hedge)}</b> on <b>Team ${bonus?'A':'B'}</b></li></ol>${won}</div>`;
   };
   window.fcLog=function(side){
     if(!pending||!_syncUser)return;
     const {bonus,c,s,hedge,ifA,ifB,oa,ob}=pending,st=C.steps[step];
     const delta={[c.labelA]:r2(side==='a'?s*(oa-1):(bonus?0:-s)),[c.labelB]:r2(side==='b'?hedge*(ob-1):-hedge)};
-    const who='team '+side.toUpperCase();
+    const who='team '+((side==='a')!==bonus?'A':'B');
     addRecord({amount:side==='a'?ifA:ifB,step:st.id,delta,turnover:bonus?null:{[c.labelA]:s,[c.labelB]:hedge},note:`${st.title} (${who} won)`});
     toast('Logged','ok');render();
   };
