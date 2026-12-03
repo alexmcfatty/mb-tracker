@@ -49,6 +49,7 @@
 .fc-why{font-size:13px;color:var(--tx2);margin-top:10px;line-height:1.6}
 .fc-win{border:1px solid var(--bdr);border-top:2px solid var(--up);text-align:center;padding:24px 14px;margin:14px 0}
 .fc-win b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:44px;color:var(--up);margin:6px 0 8px}
+.fc-theme{display:flex;justify-content:flex-end;margin-bottom:10px}
 .nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
 
   // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
@@ -145,7 +146,7 @@
   function finishHtml(s,total,list){
     const P=s.page,bets=list.filter(a=>a.delta).length,won=total>0&&done(C.steps.filter(x=>x.calc).slice(-1)[0].id);
     const btn=`<button class="fx-btn" onclick="fcContact()">${P.button}</button><div class="fx-note">${P.under}</div>`;
-    return `<div class="fc-wrap">
+    return `<div class="fc-wrap">${themeSwitch()}
       <div class="fc-steps">${C.steps.map((_,i)=>`<i class="on" onclick="fcGo(${i})"></i>`).join('')}</div>
       <div class="fx-hero">
         <div class="fx-kicker">${won?P.kicker:'Your profit so far'}</div>
@@ -194,12 +195,18 @@
     const e=entries().filter(a=>a.step===st.id).pop();
     return e&&e.amount>0?`<div class="fc-win"><span class="slabel">That bonus just paid</span><b>+${money(e.amount)}</b><div class="fc-p" style="margin:0">${st.win||''}</div></div>`:'';
   }
+  const themeSwitch=()=>`<div class="fc-theme"><button class="btn btn-s btn-xs" onclick="fcTheme()">${document.body.classList.contains('light')?'Dark mode':'Light mode'}</button></div>`;
+  window.fcTheme=()=>{
+    const light=!document.body.classList.contains('light');
+    setTheme(light);
+    document.querySelectorAll('#tab-course .fc-theme button').forEach(b=>b.textContent=light?'Dark mode':'Light mode');
+  };
   function render(){
     const el=document.getElementById('tab-course');if(!el||!C)return;
     const list=entries(),total=list.reduce((t,a)=>t+a.amount,0),s=C.steps[step];
     if(s.finish&&s.page){el.innerHTML=finishHtml(s,total,list);return;}
     const body=s.body.replace('__RULE__',`<div class="fc-warn">${C.rule}</div>`).replace('__TURN__',turnBars());
-    el.innerHTML=`<div class="fc-wrap">
+    el.innerHTML=`<div class="fc-wrap">${themeSwitch()}
       <div class="fc-profit"><span class="slabel">Your profit so far</span><b class="${total<0?(expectedLoss(total)?'':'r'):'g'}">${money(total)}</b>${expectedLoss(total)?`<div class="fc-why">${expectedLoss(total)}</div>`:''}</div>
       <div class="fc-steps">${C.steps.map((_,i)=>`<i class="${i<=step?'on':''}" onclick="fcGo(${i})"></i>`).join('')}</div>
       <div class="slabel">Section ${step+1} of ${C.steps.length}</div><div class="fc-h">${s.title}</div>
