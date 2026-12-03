@@ -41,6 +41,14 @@
 .fx-note{font-size:12px;color:var(--tx4);text-align:center;line-height:1.6}
 .fx-bar{position:sticky;bottom:0;z-index:50;background:var(--surf);border-top:1px solid var(--bdr);padding:10px 12px calc(10px + env(safe-area-inset-bottom));margin:0 -14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12px}
 .fx-bar button{background:var(--acc);color:var(--on);border:0;padding:12px 18px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
+.fc-wrap ol.fc-do{list-style:none;margin:6px 0 16px;padding:0}
+.fc-do li{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--bdr2);cursor:pointer;line-height:1.55}
+.fc-do li:before{content:'';width:22px;height:22px;border:1px solid var(--tx5);flex:none;display:flex;align-items:center;justify-content:center;font-size:13px}
+.fc-do li.on{color:var(--tx5)}.fc-do li.on b{color:var(--tx4)}.fc-do li.on:before{content:'\\2713';border-color:var(--up);color:var(--up)}
+.fc-count{font-size:11px;color:var(--tx4);margin-top:4px}
+.fc-why{font-size:13px;color:var(--tx2);margin-top:10px;line-height:1.6}
+.fc-win{border:1px solid var(--bdr);border-top:2px solid var(--up);text-align:center;padding:24px 14px;margin:14px 0}
+.fc-win b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:44px;color:var(--up);margin:6px 0 8px}
 .nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
 
   // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
@@ -159,23 +167,51 @@
     </div>`;
   }
 
+  const tickKey=()=>'mb_fc_ticks_'+(_syncUser?_syncUser.id:'');
+  const ticks=()=>{try{return JSON.parse(localStorage.getItem(tickKey())||'{}');}catch(e){return{};}};
+  function wireTicks(el,id){
+    const items=[...el.querySelectorAll('.fc-do li')];if(!items.length)return;
+    const saved=ticks()[id]||[];
+    const count=document.createElement('div');count.className='fc-count';
+    items[0].parentElement.before(count);
+    const show=()=>{count.textContent=items.filter(li=>li.classList.contains('on')).length+' of '+items.length+' ticked';};
+    items.forEach((li,i)=>{
+      li.innerHTML='<span>'+li.innerHTML+'</span>';
+      if(saved.includes(i))li.classList.add('on');
+      li.onclick=()=>{li.classList.toggle('on');const all=ticks();all[id]=items.map((x,j)=>x.classList.contains('on')?j:null).filter(j=>j!==null);try{localStorage.setItem(tickKey(),JSON.stringify(all));}catch(e){}show();};
+    });
+    show();
+  }
+  // A loss right after the first pair is expected, so say so instead of just showing red
+  function expectedLoss(total){
+    const first=C.steps.find(x=>x.calc&&x.calc.kind==='cash');
+    const anyBonus=C.steps.some(x=>x.calc&&x.calc.kind==='bonus'&&done(x.id));
+    return total<0&&first&&first.expected&&done(first.id)&&!anyBonus?first.expected:'';
+  }
+  // Celebrate a bonus that has just paid
+  function winCard(st){
+    if(!st.calc||st.calc.kind!=='bonus')return '';
+    const e=entries().filter(a=>a.step===st.id).pop();
+    return e&&e.amount>0?`<div class="fc-win"><span class="slabel">That bonus just paid</span><b>+${money(e.amount)}</b><div class="fc-p" style="margin:0">${st.win||''}</div></div>`:'';
+  }
   function render(){
     const el=document.getElementById('tab-course');if(!el||!C)return;
     const list=entries(),total=list.reduce((t,a)=>t+a.amount,0),s=C.steps[step];
     if(s.finish&&s.page){el.innerHTML=finishHtml(s,total,list);return;}
     const body=s.body.replace('__RULE__',`<div class="fc-warn">${C.rule}</div>`).replace('__TURN__',turnBars());
     el.innerHTML=`<div class="fc-wrap">
-      <div class="fc-profit"><span class="slabel">Your profit so far</span><b class="${total<0?'r':'g'}">${money(total)}</b></div>
+      <div class="fc-profit"><span class="slabel">Your profit so far</span><b class="${total<0?(expectedLoss(total)?'':'r'):'g'}">${money(total)}</b>${expectedLoss(total)?`<div class="fc-why">${expectedLoss(total)}</div>`:''}</div>
       <div class="fc-steps">${C.steps.map((_,i)=>`<i class="${i<=step?'on':''}" onclick="fcGo(${i})"></i>`).join('')}</div>
       <div class="slabel">Section ${step+1} of ${C.steps.length}</div><div class="fc-h">${s.title}</div>
       ${step===0?`<div class="fc-warn"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>`:''}
-      ${moneyPanel(s)}${body}${s.calc?calcHtml(s.calc):''}
+      ${winCard(s)}${moneyPanel(s)}${body}${s.calc?calcHtml(s.calc):''}
       <div class="fc-up"><span>${s.sell}</span><button class="btn btn-p btn-sm" onclick="fcContact()">${C.cta.label}</button></div>
       <div class="fc-nav"><button class="btn btn-s" ${step?'':'style="visibility:hidden"'} onclick="fcGo(${step-1})">Back</button>${step<C.steps.length-1?`<button class="btn btn-p" onclick="fcGo(${step+1})">Next section</button>`:''}</div>
       <div class="slabel">Your logged results</div>
       <div class="fc-log">${list.length?list.map(a=>`<div><span>${a.note}</span><span><b class="${a.amount<0?'r':'g'}">${money(a.amount)}</b> <a onclick="fcUndo('${a.id}')" style="cursor:pointer;color:var(--tx5);margin-left:10px">undo</a></span></div>`).join(''):'<div><span>Nothing yet</span></div>'}</div>
       <div class="fc-small">18+ only. Gambling Help Online is free, 24/7: 1800 858 858.</div>
     </div>`;
+    wireTicks(el,s.id);
   }
 
   function lock(){
