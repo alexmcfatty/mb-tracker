@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MB Tracker: sign up</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Manrope',sans-serif;background:linear-gradient(180deg,#15171a 0,#0b0c0e 380px) fixed;color:#f5f6f7;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:32px 18px}
+main{width:100%;max-width:440px}
+.brand{font-family:'Unbounded',sans-serif;font-size:14px;font-style:italic;font-weight:600;border-left:3px solid #ff3b2f;padding:2px 0 2px 10px}
+h1{font-family:'Unbounded',sans-serif;font-weight:500;font-size:28px;margin:28px 0 12px;letter-spacing:-.02em}
+p{color:#9ea3aa;line-height:1.7;margin-bottom:18px;font-size:14px}
+label{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#7f858d;margin:14px 0 6px}
+input[type=text],input[type=email],input[type=tel]{width:100%;background:#0e1013;border:1px solid #272a30;color:#f5f6f7;padding:12px;font-size:16px;font-family:inherit}
+.check{display:flex;gap:10px;align-items:center;margin:18px 0;font-size:14px;letter-spacing:0;text-transform:none;color:#d7dadd}
+button{width:100%;background:#e8eaed;color:#0b0c0e;border:0;padding:14px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+.notice{border-left:3px solid #e8b84a;padding:10px 12px;font-size:13px;line-height:1.7;color:#d7dadd;margin-bottom:6px}
+.err{color:#ff5a4e;font-size:13px;min-height:20px;margin-top:10px}
+.small{font-size:11px;color:#6c727a;margin-top:22px}
+.hp{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">MB TRACKER</div>
+  <div id="form-view">
+    <h1>Make your first profit</h1>
+    <p>A free step-by-step walkthrough inside our tracker. Leave your details. We check each person before opening an account, then email your login.</p>
+    <div class="notice"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>
+    <form id="f" novalidate>
+      <label for="name">Name</label><input id="name" type="text" autocomplete="name" maxlength="80">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="200">
+      <label for="phone">Phone (optional)</label><input id="phone" type="tel" autocomplete="tel" maxlength="30">
+      <label for="heard">How did you hear about us? (optional)</label><input id="heard" type="text" maxlength="80">
+      <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="check"><input id="over18" type="checkbox"> I am 18 or over</label>
+      <button id="btn" type="submit">Send</button>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+  </div>
+  <div id="done-view" style="display:none">
+    <h1>Waiting for verification</h1>
+    <p>Thanks, we have your details. We check each person before opening an account.</p>
+    <p>We will email your login, usually within a day or two. Check your spam folder, and there is no need to sign up again.</p>
+  </div>
+  </main>
+<script>
+const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
+const $=id=>document.getElementById(id);
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const body={name:$('name').value.trim(),email:$('email').value.trim(),phone:$('phone').value.trim(),heard:$('heard').value.trim(),website:$('website').value,over18:$('over18').checked};
+  const err=$('err');err.textContent='';
+  if(!body.name||!body.email){err.textContent='Enter your name and email.';return;}
+  if(!body.over18){err.textContent='You need to be 18 or over.';return;}
+  $('btn').disabled=true;$('btn').textContent='Sending…';
+  try{
+    const r=await fetch(URL_+'/functions/v1/free-signup',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok)throw new Error(j.error||'Could not send. Try again.');
+    $('form-view').style.display='none';$('done-view').style.display='block';
+  }catch(ex){
+    err.textContent=ex.message==='Failed to fetch'?'Could not send. Check your connection and try again.':ex.message;
+    $('btn').disabled=false;$('btn').textContent='Send';
+  }
+});
+</script>
+</body>
+</html>

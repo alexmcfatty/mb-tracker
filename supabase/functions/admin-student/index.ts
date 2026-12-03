@@ -4,6 +4,7 @@
 //   set_ai_access   { enabled }   turn the AI coach on or off for them
 //   set_disabled    { disabled }  block or allow their login (their data is kept)
 //   reset_password  { password, email_it }  set a new password, optionally email it to them
+//   upgrade         turn a free account into a full one (same login, same data, AI coach on)
 //
 // Secrets (only needed for emailing a new password; the same two create-student uses):
 //   RESEND_API_KEY, WELCOME_FROM
@@ -131,6 +132,18 @@ Deno.serve(async (req) => {
         if (error) return json({ error: "Could not turn the AI coach off: " + error.message }, 500);
       }
       return json({ ok: true, ai_access: body.enabled });
+    }
+
+    if (action === "upgrade") {
+      const { error } = await admin.auth.admin.updateUserById(userId, { app_metadata: { plan: "full" } });
+      if (error) return json({ error: "Could not upgrade: " + error.message }, 500);
+      await admin.from("free_users").delete().eq("user_id", userId);
+      const { data: existing } = await admin.from("ai_access").select("user_id").eq("user_id", userId).maybeSingle();
+      if (!existing) {
+        const { error: aiErr } = await admin.from("ai_access").insert({ user_id: userId, name: displayName, granted_at: new Date().toISOString() });
+        if (aiErr) return json({ error: "Upgraded, but could not turn the AI coach on: " + aiErr.message }, 500);
+      }
+      return json({ ok: true });
     }
 
     if (action === "set_disabled") {

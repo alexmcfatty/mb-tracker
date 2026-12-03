@@ -206,6 +206,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 <div class="tab-pane active" id="tab-dashboard">
   <!-- Onboarding — shown only when no data -->
   <div id="onboarding" style="display:none">
+    <div id="free-invite" class="card" style="max-width:560px;margin:0 auto 16px;text-align:center"><div style="font-weight:700;margin-bottom:4px">New to matched betting?</div><div style="font-size:12px;color:var(--tx3);margin-bottom:12px">A free step-by-step walkthrough inside our tracker.</div><a class="btn btn-p" href="join/" style="text-decoration:none;display:inline-block">Make your first profit</a></div>
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
       <div style="font-size:32px;margin-bottom:12px">🎯</div>
       <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Matched Betting Tracker</div>
@@ -783,7 +784,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
       <button class="btn btn-s" onclick="closeAuthModal()">Cancel</button>
     </div>
-    <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? Ask your coach.</div>
+    <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? <a href="join/" style="color:var(--ev)">Make your first profit</a></div>
   </div>
 </div>
 
@@ -962,6 +963,7 @@ async function supaLoad(){
 }
 
 function updateAuthUI(user){
+  const inv=document.getElementById('free-invite');if(inv)inv.style.display=user?'none':'';
   const el=document.getElementById('auth-nav');
   if(!el)return;
   if(user){
@@ -997,20 +999,33 @@ async function submitAuth(){
     closeAuthModal();
   }catch(e){errEl.style.color='#ff4d40';errEl.textContent=e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
-async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info')}
+async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
+// Free accounts: the marker is set by the server only. Accounts without it are not affected.
+async function maybeFreeMode(){
+  if(!_syncUser)return;
+  let user=_syncUser;
+  try{const{data}=await supa.auth.getUser();if(data&&data.user)user=data.user;}catch(e){}
+  const free=user.app_metadata&&user.app_metadata.plan==='free';
+  if(!free){if(document.getElementById('tab-course'))location.reload();return;} // upgraded, or someone else signed in
+  if(window.startFreeCourse){window.startFreeCourse();return;}
+  if(document.getElementById('free-js'))return;
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js';
+  el.onload=()=>window.startFreeCourse();
+  document.body.appendChild(el);
+}
 supa.auth.onAuthStateChange(async(event,session)=>{
   _syncUser=session?.user||null;
   updateAuthUI(_syncUser);
   if(event==='USER_UPDATED'){
     document.getElementById('invite-modal').classList.remove('open');
     toast('Account activated — welcome!','ok');
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();setupRealtimeSync();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();setupRealtimeSync();
   }else if(event==='INITIAL_SESSION'&&_syncUser){
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();setupRealtimeSync();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();setupRealtimeSync();
   }else if(event==='SIGNED_IN'){
     toast('Syncing your data…','info');
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();
     toast('Data loaded','ok');
     setupRealtimeSync();
   }
