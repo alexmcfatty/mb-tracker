@@ -50,6 +50,9 @@
 .fc-win{border:1px solid var(--bdr);border-top:2px solid var(--up);text-align:center;padding:24px 14px;margin:14px 0}
 .fc-win b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:44px;color:var(--up);margin:6px 0 8px}
 .fc-theme{display:flex;justify-content:flex-end;margin-bottom:10px}
+.fc-orders summary{cursor:pointer;padding:8px 0 2px;color:var(--tx2);font-size:13px}.fc-orders summary::marker{color:var(--red);font-size:17px}.fc-orders summary::-webkit-details-marker{color:var(--red);font-size:17px}
+.fc-orders{border:1px solid var(--bdr);border-top:3px solid var(--up);padding:14px}.fc-orders.bad{border-top-color:var(--warn)}
+.fc-orders>b{font-size:16px}.fc-wrap .fc-orders ol{margin:10px 0 0 20px;font-size:15px;line-height:2}
 .nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
 
   // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
@@ -99,39 +102,50 @@
   }
   function calcHtml(c){
     const cash=c.kind==='cash';
-    return `<div class="fc-calc fc-live"><div class="slabel">${cash?'Two-way calculator':'Bonus bet calculator'}</div><div class="fc-grid">
-      <div class="fg"><label class="lbl">${cash?'Stake':'Bonus bet'} at ${c.labelA} ($)</label><input class="fc-s" type="number" inputmode="decimal" value="${c.stake}" oninput="fcCalc()"></div>
-      <div class="fg"><label class="lbl">${c.labelA} odds (${cash?'favourite':'team A'})</label><input class="fc-oa" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintA}" oninput="fcCalc()"></div>
-      <div class="fg"><label class="lbl">${c.labelB} odds (${cash?'non-favourite':'team B'})</label><input class="fc-ob" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintB}" oninput="fcCalc()"></div>
-    </div><div class="fc-out">Type the prices you can see right now.</div></div>`;
+    return `<div class="fc-calc fc-live"><div class="slabel">${cash?'Type the two prices':'Type the two prices for your bonus bet'}</div><div class="fc-grid">
+      <input class="fc-s" type="hidden" value="${c.stake}">
+      <div class="fg"><label class="lbl">Team A price on ${c.labelA}</label><input class="fc-oa" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintA}" oninput="fcCalc()"></div>
+      <div class="fg"><label class="lbl">Team B price on ${c.labelB}</label><input class="fc-ob" type="number" inputmode="decimal" step="0.01" placeholder="${c.hintB}" oninput="fcCalc()"></div>
+    </div><div class="fc-out">Team A is the one more likely to win on the first pair. On a bonus, Team A is the side getting the bonus bet.</div></div>`;
   }
   let pending=null;
+  const priceKey=()=>'mb_fc_prices_'+(_syncUser?_syncUser.id:'');
+  const prices=()=>{try{return JSON.parse(localStorage.getItem(priceKey())||'{}');}catch(e){return{};}};
+  // The prices are kept, so they are still there when the match has finished
+  function restorePrices(el,st){
+    const saved=st.calc&&prices()[st.id];if(!saved)return;
+    el.querySelector('.fc-oa').value=saved[0];el.querySelector('.fc-ob').value=saved[1];window.fcCalc();
+  }
   window.fcCalc=function(){
-    const c=C.steps[step].calc,box=document.querySelector('#tab-course .fc-live'),out=box.querySelector('.fc-out');
+    const st=C.steps[step],c=st.calc,box=document.querySelector('#tab-course .fc-live'),out=box.querySelector('.fc-out');
     const s=+box.querySelector('.fc-s').value,oa=+box.querySelector('.fc-oa').value,ob=+box.querySelector('.fc-ob').value;
     pending=null;
-    if(!(s>0&&oa>1&&ob>1)){out.textContent='Type the prices you can see right now.';return;}
+    if(!(oa>1&&ob>1)){out.textContent='Type both prices you can see right now.';return;}
+    const all=prices();all[st.id]=[oa,ob];try{localStorage.setItem(priceKey(),JSON.stringify(all));}catch(e){}
     const bonus=c.kind==='bonus';
-    // The cash pair always bets the whole of the second deposit; the bonus pair balances the two results
+    // The first pair always bets the whole of the second deposit; a bonus pair balances the two results
     const hedge=bonus?r2(s*(oa-1)/ob):C.books.b.deposit;
     const ifA=r2((bonus?s*(oa-1):s*oa-s)-hedge),ifB=r2(hedge*(ob-1)-(bonus?0:s));
-    const worst=Math.min(ifA,ifB),pct=bonus?worst/s*100:-worst/(s+hedge)*100;
-    const good=bonus?pct>=50:pct<=6.5;
-    const label=bonus?`You keep <b>${pct.toFixed(0)}%</b> of the bonus (aim for 50% or more)`:(worst>=0?'<b>No loss</b> on this pair':`You lose <b>${pct.toFixed(1)}%</b> of the money staked (aim for 6.5% or less)`);
-    let note=`<div class="${good?'g':'am'}">${label} · ${good?'good to go':'look for better odds'}</div>`;
-    if(!good)note+=`<div class="fc-warn">${c.tip}</div>`;
-    if(bonus&&(oa<2.2||oa>3.2))note+='<div class="fc-warn">Aim for about $2.50 on the bonus team.</div>';
-    if(bonus&&entries().length){const have=balances()[c.labelB];if(hedge>have)note+=`<div class="fc-warn">${c.labelB} only has ${money(have)} and this bet needs ${money(hedge)}. Get ${money(Math.ceil(hedge-have))} more in there <b>before placing either bet</b>.</div>`;}
-    const nameA=bonus?'Team A':'Favourite',nameB=bonus?'Team B':'Non-favourite';
+    const worst=Math.min(ifA,ifB);
+    const good=bonus?worst/s>=0.5:-worst/(s+hedge)<=0.065;
+    const have=bonus&&entries().length?balances()[c.labelB]:null;
     pending={bonus,c,s,hedge,ifA,ifB,oa,ob};
-    out.innerHTML=`Bet <b>${money(hedge)}</b> on ${bonus?'team B':'the non-favourite'} at ${c.labelB}.<br>If ${bonus?'A':'the favourite'} wins: <b>${money(ifA)}</b> · If ${bonus?'B':'the non-favourite'} wins: <b>${money(ifB)}</b>${note}
-      <div class="flex gap-2 fw" style="margin-top:10px"><button class="btn btn-s btn-sm" onclick="fcLog('a')">${nameA} won (${c.labelA} pays)</button><button class="btn btn-s btn-sm" onclick="fcLog('b')">${nameB} won (${c.labelB} pays)</button></div>`;
+    const won=`<div class="fc-small" style="margin:14px 0 6px">When the match has finished, tap who won:</div><div class="flex gap-2 fw"><button class="btn btn-s btn-sm" onclick="fcLog('a')">Team A won</button><button class="btn btn-s btn-sm" onclick="fcLog('b')">Team B won</button></div>`;
+    if(!good){
+      out.innerHTML=`<div class="fc-orders bad"><b>\u2717 Try a different match</b><div class="fc-small">${c.tip}</div><details class="fc-small"><summary>I already placed these bets</summary>${won}</details></div>`;
+      return;
+    }
+    const move=have!==null&&hedge>have?`<div class="fc-warn">Put ${money(Math.ceil(hedge-have))} more into ${c.labelB} <b>before placing either bet</b>.</div>`:'';
+    out.innerHTML=`<div class="fc-orders"><b>\u2713 Good to go</b>${move}<ol>
+      <li>In <b>${c.labelA}</b>, bet <b>${money(s)}</b>${bonus?' <b>bonus bet</b>':''} on <b>Team A</b></li>
+      <li>Check it went through</li>
+      <li>In <b>${c.labelB}</b>, bet <b>${money(hedge)}</b> on <b>Team B</b></li></ol>${won}</div>`;
   };
   window.fcLog=function(side){
     if(!pending||!_syncUser)return;
     const {bonus,c,s,hedge,ifA,ifB,oa,ob}=pending,st=C.steps[step];
     const delta={[c.labelA]:r2(side==='a'?s*(oa-1):(bonus?0:-s)),[c.labelB]:r2(side==='b'?hedge*(ob-1):-hedge)};
-    const who=bonus?'team '+side.toUpperCase():(side==='a'?'favourite':'non-favourite');
+    const who='team '+side.toUpperCase();
     addRecord({amount:side==='a'?ifA:ifB,step:st.id,delta,turnover:bonus?null:{[c.labelA]:s,[c.labelB]:hedge},note:`${st.title} (${who} won)`});
     toast('Logged','ok');render();
   };
@@ -219,6 +233,7 @@
       <div class="fc-small">18+ only. Gambling Help Online is free, 24/7: 1800 858 858.</div>
     </div>`;
     wireTicks(el,s.id);
+    restorePrices(el,s);
   }
 
   function lock(){
