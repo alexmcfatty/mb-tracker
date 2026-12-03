@@ -255,7 +255,7 @@ body.light .debug-box{background:var(--inp)}
     <div class="lbar">
       <select id="sfowner" onchange="renderGrid()"></select>
       <select id="sfstatus" onchange="renderGrid()"></select>
-      <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show test accounts</label>
+      <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed people</label>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
     <div id="attn"></div>
@@ -429,7 +429,7 @@ body.light .debug-box{background:var(--inp)}
     </div>
     <div class="cp-row" style="margin-top:-4px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="d-lb-test" onchange="saveLabel(_detail.userId,{is_test:this.checked})"> Test account (left out of Stats)</label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="d-lb-test" onchange="setRemoved(_detail.userId,this.checked)"> Not my student (left out of all data)</label>
         <span>Status <select id="d-lb-status" class="lstat-sel" onchange="saveLabel(_detail.userId,{status:this.value})"></select></span>
         <span>Coach <select id="d-lb-owner" class="lstat-sel" onchange="saveLabel(_detail.userId,{coach_email:this.value||null})"></select></span>
       </div>
@@ -570,6 +570,7 @@ let _user=null,_students=[],_detail=null,_notifs=[],_ch=null,_rtActive=false,_dC
 // Needs attention: days without a bet before a student turns amber / red, days idle with no bets at all
 // before they turn red, and how long "Contacted" hides them from the Needs attention list.
 const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3,ATTN_STALE_DAYS=30;
+const ODDS_MIN=1.7,ODDS_MAX=4.5,ODDS_WAY_OUT=10,BONUS_ODDS_MIN=7;
 let _contacts={};
 // A student marked Done has finished the checkpoints, so show "Done" wherever their CP would show.
 // (Their stored checkpoint number is left alone, so un-marking Done puts them back where they were.)
@@ -682,6 +683,8 @@ async function loadStudents(){
   const{data:lRows,error:lErr}=await supa.from('student_labels').select('*');
   if(lErr)console.warn('Labels:',lErr.message);
   _labels={};(lRows||[]).forEach(r=>{_labels[r.user_id]=r;});
+  const{data:sRows}=await supa.from('coach_settings').select('key,value');
+  const nc=(sRows||[]).find(r=>r.key==='not_counted');if(nc)_emp.notCounted=nc.value||[];
   fillLabelFilters();
   if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
@@ -755,6 +758,16 @@ function computeFlags(s){
     else if(idleDays!==null&&idleDays>=ATTN_NOBET_DAYS)flags.push({...idle,sev:'red',desc:`No bets logged and nothing new in the app for ${idleDays} days. They may not have started. Message them.`});
     else flags.push({...idle,sev:'warn',desc:'Student has no bet history — may not have started, or not logging bets.'});
   }
+
+  // Bets outside the course price rules in the last 14 days (promo and non-promo $1.70-$4.50, bonus bets $7+)
+  const recent=d=>d&&now-new Date(d)<14*86400000;
+  const newest=a=>a.slice().sort((x,y)=>new Date(y.date||y.createdAt)-new Date(x.date||x.createdAt))[0];
+  const rb=s.bets.filter(b=>recent(b.date)&&b.result!=='Void'&&b.betCategory!=='bonus'&&b.fixedOdds);
+  const way=rb.filter(b=>b.fixedOdds>=ODDS_WAY_OUT),outR=rb.filter(b=>b.fixedOdds<ODDS_MIN||b.fixedOdds>ODDS_MAX);
+  if(way.length)flags.push({sev:'red',icon:'⚠️',key:'odds_way_'+newest(way).id,title:`Way outside criteria: ${way.length} bet${way.length>1?'s':''} at $${ODDS_WAY_OUT}+`,desc:`Highest was $${Math.max(...way.map(b=>+b.fixedOdds))} in the last 14 days. Promo and non-promo bets should be $${ODDS_MIN.toFixed(2)} to $${ODDS_MAX.toFixed(2)}.`});
+  else if(outR.length>=3&&outR.length/rb.length>0.25)flags.push({sev:'warn',icon:'⚠️',key:'odds_out_'+newest(outR).id,title:`Odds outside criteria: ${outR.length} of ${rb.length} bets`,desc:`In the last 14 days. Promo and non-promo bets should be $${ODDS_MIN.toFixed(2)} to $${ODDS_MAX.toFixed(2)}.`});
+  const low=s.bonuses.filter(b=>recent(b.createdAt)&&b.layStake&&b.fixedOdds&&b.fixedOdds<BONUS_ODDS_MIN&&b.sourceType!=='deposit_match');
+  if(low.length)flags.push({sev:'warn',icon:'⚠️',key:'odds_bonus_'+newest(low).id,title:`${low.length} bonus bet${low.length>1?'s':''} under $${BONUS_ODDS_MIN} odds`,desc:'Bonus bets should be backed at $7 or more.'});
 
   const mon=s.monthly;
   if(mon.length>=6){
@@ -937,15 +950,7 @@ async function saveEmpire(key,value){
   if(error){toast('Could not save: '+error.message+'. If this is the first time, run supabase/coach_settings.sql in Supabase.','err');return false;}
   return true;
 }
-function empCounted(){return _students.filter(s=>!labelOf(s.userId).is_test&&!_emp.notCounted.includes(s.userId));}
-async function toggleCounted(userId,on){
-  // Re-read first, so a change the other coach just made isn't overwritten
-  const{data}=await supa.from('coach_settings').select('key,value');
-  const cur=((data||[]).find(r=>r.key==='not_counted')||{}).value||_emp.notCounted;
-  const next=cur.filter(x=>x!==userId);if(!on)next.push(userId);
-  if(await saveEmpire('not_counted',next))_emp.notCounted=next;
-  renderEmpire();
-}
+function empCounted(){return _students.filter(s=>!isRemoved(s.userId));}
 function toggleEmpPicker(){_empPicker=!_empPicker;renderEmpire();}
 function setEmpBoard(v){_empBoard=v;renderEmpire();}
 // Everything a goal can be set against. [label, kind, how to work it out]
@@ -1021,10 +1026,9 @@ function renderEmpire(){
   let out='';
   if(!_empReady)out+=`<div class="emp-note">Goals and who counts can't be saved yet: run supabase/coach_settings.sql in Supabase.</div>`;
   out+=`<div class="emp-hero"><div class="emp-lbl">Made by your students</div><div class="emp-big">${money0(made)}</div>
-    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a></div></div>`;
+    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> · unticked people are left out of everything</div></div>`;
   if(_empPicker){
-    out+=`<div class="emp-picker">${_students.map(s=>{const test=labelOf(s.userId).is_test;
-      return`<label><input type="checkbox" ${!test&&!_emp.notCounted.includes(s.userId)?'checked':''} ${test?'disabled':''} onchange="toggleCounted('${s.userId}',this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}${test?' · test account':''}</span></label>`;}).join('')}</div>`;
+    out+=`<div class="emp-picker">${_students.map(s=>`<label><input type="checkbox" ${isRemoved(s.userId)?'':'checked'} onchange="setRemoved('${s.userId}',!this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}</span></label>`).join('')}</div>`;
   }
   out+=`<div class="emp-tiles">
     ${tile('Students coached',list.length,active+' bet in the last 7 days')}
@@ -1059,7 +1063,7 @@ function renderAttention(){
   const rows=[];
   _students.forEach((s,i)=>{
     const lb=labelOf(s.userId);
-    if(lb.is_test||lb.status!=='Active')return; // test accounts and paused / refunded / dropped students don't nag
+    if(isRemoved(s.userId)||lb.status!=='Active')return; // removed people and paused / refunded / dropped students don't nag
     // Not used the tracker in over a month: they have most likely stopped, so don't nag
     if(s.flags.some(f=>f.idle&&f.days>ATTN_STALE_DAYS))return;
     const resolved=resolvedFor(s);
@@ -1105,6 +1109,20 @@ function _refreshContactedBtn(s){
 const LABEL_STATUSES=['Active','Paused','Refunded','Dropped'];
 let _labels={},_coachList=[];
 const labelOf=id=>_labels[id]||{user_id:id,is_test:false,status:'Active',coach_email:null};
+// "Not my student": left out of every figure and list. Covers the older "test account" tick too.
+const isRemoved=id=>!!labelOf(id).is_test||_emp.notCounted.includes(id);
+async function setRemoved(userId,removed){
+  // Re-read first, so a change the other coach just made isn't overwritten
+  const{data}=await supa.from('coach_settings').select('key,value');
+  const cur=((data||[]).find(r=>r.key==='not_counted')||{}).value||_emp.notCounted;
+  const next=cur.filter(x=>x!==userId);if(removed)next.push(userId);
+  if(await saveEmpire('not_counted',next)){
+    _emp.notCounted=next;
+    if(!removed&&labelOf(userId).is_test)await saveLabel(userId,{is_test:false});
+  }
+  if(_detail&&_detail.userId===userId)document.getElementById('d-lb-test').checked=isRemoved(userId);
+  renderGrid();renderEmpire();
+}
 const ownerName=e=>e?String(e).split('@')[0]:'';
 const coachOptLabel=e=>ownerName(e)+(_user&&_user.email&&e===_user.email.toLowerCase()?' (you)':'');
 function fillLabelFilters(){
@@ -1116,7 +1134,7 @@ function fillLabelFilters(){
 }
 function _refreshLabelControls(s){
   const l=labelOf(s.userId);
-  document.getElementById('d-lb-test').checked=!!l.is_test;
+  document.getElementById('d-lb-test').checked=isRemoved(s.userId);
   const st=document.getElementById('d-lb-status');
   st.innerHTML=LABEL_STATUSES.map(x=>`<option>${x}</option>`).join('');st.value=l.status||'Active';
   const ow=document.getElementById('d-lb-owner');
@@ -1135,7 +1153,7 @@ async function saveLabel(userId,patch){
 }
 function studentHidden(s){
   const l=labelOf(s.userId);
-  if(l.is_test&&!document.getElementById('sftest').checked)return true;
+  if(isRemoved(s.userId)&&!document.getElementById('sftest').checked)return true;
   const fs=document.getElementById('sfstatus').value;if(fs&&l.status!==fs)return true;
   const fo=document.getElementById('sfowner').value;
   if(fo==='none')return!!l.coach_email;
@@ -1233,7 +1251,7 @@ function renderGrid(){
   grid.innerHTML=_students.map((s,i)=>{
     if(studentHidden(s))return'';
     const lb=labelOf(s.userId);
-    const lbChips=(lb.is_test?'<span class="flag-chip warn">TEST</span> ':'')+(lb.status!=='Active'?`<span class="flag-chip">${escL(lb.status)}</span> `:'');
+    const lbChips=(isRemoved(s.userId)?'<span class="flag-chip warn">REMOVED</span> ':'')+(lb.status!=='Active'?`<span class="flag-chip">${escL(lb.status)}</span> `:'');
     const st=s.stats;
     const lastActive=s.updatedAt?new Date(s.updatedAt).toLocaleDateString('en-AU'):'—';
     const extStr=st.extraction!=null?fmtP(st.extraction):'—';
@@ -1245,7 +1263,7 @@ function renderGrid(){
       +unresolvedWarn.slice(0,2).map(f=>`<span class="flag-chip warn">${f.icon} ${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('');
     const resolvedCount=[...resolved].filter(k=>s.flags.some(f=>f.key===k)).length;
     const hasAgentChat=s.agentHistory&&s.agentHistory.length>0;
-    return`<div class="sc" onclick="openDetail(${i})" style="${lb.is_test?'opacity:.6':''}">
+    return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
       <div class="sc-name">${lbChips}${s.displayName}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
       <div class="sc-sub">Last active: ${lastActive} · ${cpLabel(s)}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
       <div class="sc-stats">
@@ -2264,7 +2282,7 @@ function setStatsFrom(v){
 // Rebuilds each student from only their bets and bonuses since the start date (using the same maths as
 // their profile), and drops anyone with nothing since then. Adjustments and the profit offset are left out.
 function windowStudents(studs){
-  studs=studs.filter(s=>!labelOf(s.userId).is_test); // accounts labelled "test account" are never counted
+  studs=studs.filter(s=>!isRemoved(s.userId)); // people marked "not my student" are never counted
   const from=getStatsFrom();
   if(!from)return studs;
   const t0=new Date(from+'T00:00:00').getTime();
