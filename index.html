@@ -783,7 +783,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
       <button class="btn btn-s" onclick="closeAuthModal()">Cancel</button>
     </div>
-    <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? <a href="#" onclick="setAuthMode('signup');return false" style="color:var(--acc)">Sign up</a></div>
+    <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? Ask your coach.</div>
   </div>
 </div>
 
@@ -975,9 +975,6 @@ function closeAuthModal(){document.getElementById('auth-modal').classList.remove
 function setAuthMode(mode){
   document.getElementById('auth-mode').value=mode;
   document.getElementById('auth-btn').textContent=mode==='signin'?'Sign In':'Create Account';
-  document.getElementById('auth-toggle').innerHTML=mode==='signin'
-    ?'No account? <a href="#" onclick="setAuthMode(\'signup\');return false" style="color:var(--acc)">Sign up</a>'
-    :'Have an account? <a href="#" onclick="setAuthMode(\'signin\');return false" style="color:var(--acc)">Sign in</a>';
   document.getElementById('auth-error').textContent='';
 }
 async function submitAuth(){
