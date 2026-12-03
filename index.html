@@ -3353,6 +3353,20 @@ function setTheme(light){
   localStorage.setItem('mb_theme',light?'light':'dark');
   const t=document.getElementById('theme-toggle');if(t)t.checked=light;
 }
+// ── SIGN IN REQUIRED TO LOG ─────────────────────────────────────────────
+// Wraps the actions a person takes to add or change records. Sync, merge and loading are not touched.
+['saveBet','saveEditedBet','deleteBet','saveBatchBets','settleBet','saveBSP','addDepositMatch','resolveBonus',
+ 'resolveLayBonus','resolveNoLay','saveLayDetails','deleteBonus','editCompletedBonus','deleteCompletedBonus','saveBonusType',
+ 'confirmCustomSplit','confirmEqualSplit','addAdj','removeAdj','clearAllPending','runCSVImport','importData',
+ 'balConfirmTxn','balConfirmSet','deleteTxn'].forEach(name=>{
+  const original=window[name];
+  if(typeof original!=='function'){console.warn('Sign-in gate: no function',name);return;}
+  window[name]=function(...args){
+    if(!_syncUser){toast('Sign in to log bets','warn');openAuthModal();return;}
+    return original.apply(this,args);
+  };
+});
+
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
 updateAuthUI(null);
