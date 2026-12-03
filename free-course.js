@@ -26,6 +26,21 @@
 .fc-nav{display:flex;justify-content:space-between;margin:18px 0}
 .fc-log div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--bdr2);font-size:12px}
 .fc-list{list-style:none;margin:0 0 14px;padding:0}.fc-list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bdr2);font-size:13px;color:var(--tx)}.fc-list li i{width:3px;align-self:stretch;min-height:14px;background:var(--red);flex:none}.fc-list li div{line-height:1.5;color:var(--tx2)}.fc-list li b{color:var(--tx)}#fc-modal .modal-box{max-height:90vh;overflow-y:auto}
+.fx-hero{text-align:center;padding:38px 8px 30px;border-top:2px solid var(--red);border-bottom:1px solid var(--bdr)}
+.fx-kicker{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--tx4)}
+.fx-num{font-family:'Unbounded',sans-serif;font-weight:500;font-size:clamp(52px,16vw,96px);letter-spacing:-.045em;color:var(--up);margin:10px 0 6px}
+.fx-title{font-family:'Unbounded',sans-serif;font-weight:500;font-size:clamp(21px,5.6vw,32px);letter-spacing:-.025em;line-height:1.25;margin:0 0 12px}
+.fx-sec{margin:38px 0}.fx-sec>.fx-kicker{margin-bottom:14px;display:block}
+.fx-path div{display:flex;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--bdr2);font-size:14px}
+.fx-path i{font-style:normal;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid var(--bdr);font-size:12px;flex:none}
+.fx-path .done i{border-color:var(--up);color:var(--up)}.fx-path .next{border-left:3px solid var(--red);padding-left:12px;font-weight:700}.fx-path .lock{color:var(--tx5)}
+.fx-gets div{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--bdr2);line-height:1.55;color:var(--tx2)}.fx-gets i{width:3px;align-self:stretch;background:var(--red);flex:none}.fx-gets b{color:var(--tx)}
+.fx-call{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--bdr)}.fx-call div{background:var(--bg);padding:16px;font-size:13px;line-height:1.6;color:var(--tx3)}.fx-call b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;color:var(--tx);margin-bottom:6px}
+.fx-faq details{border-bottom:1px solid var(--bdr2);padding:13px 0}.fx-faq summary{cursor:pointer;font-weight:700;font-size:14px}.fx-faq p{margin-top:8px;line-height:1.65;color:var(--tx3);font-size:13px}
+.fx-btn{display:block;width:100%;max-width:420px;margin:20px auto 8px;background:var(--acc);color:var(--on);border:0;padding:18px;font-family:'Unbounded',sans-serif;font-size:15px;cursor:pointer}
+.fx-note{font-size:12px;color:var(--tx4);text-align:center;line-height:1.6}
+.fx-bar{position:sticky;bottom:0;z-index:50;background:var(--surf);border-top:1px solid var(--bdr);padding:10px 12px calc(10px + env(safe-area-inset-bottom));margin:0 -14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12px}
+.fx-bar button{background:var(--acc);color:var(--on);border:0;padding:12px 18px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
 .nav-tab.locked{opacity:.45}.nav-tab.locked::after{content:' \\1F512';font-size:9px}`;
 
   // books: {a:{name,deposit}, b:{name,deposit}}. 'a' takes the favourite in the deposit pair.
@@ -118,9 +133,36 @@
   window.fcPremium=()=>document.getElementById('fc-modal').classList.add('open');
   window.fcContact=()=>{const u=C&&C.cta.url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener');else toast(C?C.cta.message:'Booking opens soon.','info');};
 
+  // The last page. All wording comes from the course content (s.page); the figures are the person's own.
+  function finishHtml(s,total,list){
+    const P=s.page,bets=list.filter(a=>a.delta).length,won=total>0&&done(C.steps.filter(x=>x.calc).slice(-1)[0].id);
+    const btn=`<button class="fx-btn" onclick="fcContact()">${P.button}</button><div class="fx-note">${P.under}</div>`;
+    return `<div class="fc-wrap">
+      <div class="fc-steps">${C.steps.map((_,i)=>`<i class="on" onclick="fcGo(${i})"></i>`).join('')}</div>
+      <div class="fx-hero">
+        <div class="fx-kicker">${won?P.kicker:'Your profit so far'}</div>
+        <div class="fx-num ${total<0?'r':''}">${money(total)}</div>
+        <div class="fx-title">${won?P.title:P.notYet}</div>
+        ${won?`<div class="fc-p">${P.lead.replace('{bets}',bets)}</div>${btn}`:''}
+      </div>
+      ${moneyPanel(s)}
+      <div class="fx-sec"><span class="fx-kicker">${P.pathTitle}</span><div class="fx-path">${P.path.map(x=>`<div class="${x.state}"><i>${x.state==='done'?'✓':x.state==='next'?'→':'🔒'}</i><span>${x.text}</span></div>`).join('')}</div></div>
+      <div class="fx-sec"><div class="fx-title">${P.turnTitle}</div><div class="fc-p">${P.turn}</div><div class="fx-gets">${P.gets.map(g=>`<div><i></i><span>${g}</span></div>`).join('')}</div></div>
+      <div class="fx-sec"><span class="fx-kicker">${P.callTitle}</span><div class="fx-call">${P.call.map((c,i)=>`<div><b>0${i+1}</b>${c}</div>`).join('')}</div></div>
+      <div class="fx-sec fx-faq"><span class="fx-kicker">${P.faqTitle}</span>${P.faq.map(f=>`<details><summary>${f.q}</summary><p>${f.a}</p></details>`).join('')}</div>
+      <div class="fx-sec" style="text-align:center"><div class="fx-title">${P.closeTitle}</div><div class="fc-p">${P.close}</div>${btn}</div>
+      <div class="fc-small">${P.legal}</div>
+      <div class="fc-nav"><button class="btn btn-s" onclick="fcGo(${step-1})">Back</button></div>
+      <div class="slabel">Your logged results</div>
+      <div class="fc-log">${list.length?list.map(a=>`<div><span>${a.note}</span><b class="${a.amount<0?'r':'g'}">${money(a.amount)}</b></div>`).join(''):'<div><span>Nothing yet</span></div>'}</div>
+      <div class="fx-bar"><span>${P.bar}</span><button onclick="fcContact()">${P.button}</button></div>
+    </div>`;
+  }
+
   function render(){
     const el=document.getElementById('tab-course');if(!el||!C)return;
     const list=entries(),total=list.reduce((t,a)=>t+a.amount,0),s=C.steps[step];
+    if(s.finish&&s.page){el.innerHTML=finishHtml(s,total,list);return;}
     const body=s.body.replace('__RULE__',`<div class="fc-warn">${C.rule}</div>`).replace('__TURN__',turnBars());
     el.innerHTML=`<div class="fc-wrap">
       <div class="fc-profit"><span class="slabel">Your profit so far</span><b class="${total<0?'r':'g'}">${money(total)}</b></div>
