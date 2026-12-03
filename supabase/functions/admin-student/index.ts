@@ -70,6 +70,24 @@ async function sendPasswordEmail(name: string, email: string, password: string) 
   return { emailSent: false, emailError: detail?.message || `Email provider error ${resp.status}` };
 }
 
+async function sendApprovedEmail(name: string, email: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("WELCOME_FROM");
+  if (!resendKey || !from) return { emailSent: false, emailError: "Email is not set up yet" };
+  const link = "https://matchedbtracker.com/?signin=" + encodeURIComponent(email);
+  const note = "18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.";
+  const text = `Hi ${name},\n\nYou're approved. Sign in with this email and the password you chose:\n${link}\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p>You're approved. Sign in with this email and the password you chose.</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">Sign in to start</a></p><p style="font-size:12px;color:#4A5A75">Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
+  const resp = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [email], subject: "You're approved", text, html }),
+  });
+  if (resp.ok) return { emailSent: true, emailError: null };
+  const detail = await resp.json().catch(() => ({}));
+  return { emailSent: false, emailError: detail?.message || `Email provider error ${resp.status}` };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -88,6 +106,18 @@ Deno.serve(async (req) => {
     // 2. Which student, and what to do?
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    // Approving a free sign-up is looked up by email, from the Leads tab
+    if (action === "approve") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const { data: row } = await admin.from("free_users").select("user_id").eq("email", email).limit(1).maybeSingle();
+      if (!row) return json({ error: "NO_ACCOUNT" }, 404);
+      const { data: found } = await admin.auth.admin.getUserById(row.user_id);
+      if (!found?.user || found.user.app_metadata?.plan !== "free") return json({ error: "NO_ACCOUNT" }, 404);
+      const { error } = await admin.auth.admin.updateUserById(row.user_id, { ban_duration: "none", app_metadata: { plan: "free", pending: false } });
+      if (error) return json({ error: "Could not approve: " + error.message }, 500);
+      const { emailSent, emailError } = await sendApprovedEmail(String(found.user.user_metadata?.display_name || "there"), email);
+      return json({ ok: true, emailSent, emailError });
+    }
     const userId = String(body.user_id || "");
     if (!UUID.test(userId)) return json({ error: "Bad student id" }, 400);
 

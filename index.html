@@ -778,7 +778,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
     <h3>Sign In</h3>
     <input type="hidden" id="auth-mode" value="signin">
     <div class="fg mb-3"><label class="lbl">Email</label><input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"></div>
-    <div class="fg mb-3"><label class="lbl">Password</label><input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth()"></div>
+    <div class="fg mb-3"><label class="lbl">Password</label><input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth()"><label style="display:flex;gap:7px;align-items:center;font-size:12px;color:var(--tx3);margin-top:6px;cursor:pointer"><input type="checkbox" style="width:auto" onchange="document.getElementById('auth-password').type=this.checked?'text':'password'"> Show password</label></div>
     <div id="auth-error" style="font-size:11px;margin-bottom:10px;min-height:16px"></div>
     <div class="flex gap-2">
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
@@ -997,7 +997,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1030,6 +1030,17 @@ supa.auth.onAuthStateChange(async(event,session)=>{
     setupRealtimeSync();
   }
 });
+// "Sign in to start" link from the approval email: ?signin=their@email
+(async function(){
+  const q=new URLSearchParams(location.search);
+  if(!q.has('signin'))return;
+  const email=q.get('signin');
+  history.replaceState(null,'',location.pathname);
+  const{data}=await supa.auth.getSession();
+  if(data&&data.session)return; // already signed in
+  openAuthModal();
+  if(email&&email.includes('@'))document.getElementById('auth-email').value=email;
+})();
 // detect invite link on page load
 (function(){
   const hash=Object.fromEntries(location.hash.slice(1).split('&').map(p=>p.split('=')));
