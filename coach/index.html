@@ -2375,6 +2375,39 @@ async function loadBookieStats(){
   if(_stPipe===null){const{data,error}=await supa.from('pipeline').select('email');if(!error)_stPipe=data||[];}
   renderBookieStats();
 }
+// Bookie names are typed by students: "Bet365 - AM", "KL Bet365", "bet365", "OW 365" are all one bookie.
+// This only changes how Bookies & promos adds them up; nothing stored is touched.
+const BOOKIE_ALIASES={'365':'bet365',sb:'sportsbet',betdelux:'betdeluxe',dashbet:'betdash',
+  ballerbet:'ballrbet',ladsbroke:'ladbrokes',rwaterhouse:'robwaterhouse',betrr:'betr'};
+const BOOKIE_NAMES={tab:'TAB',tabtouch:'TabTouch',bet365:'Bet365',sportsbet:'Sportsbet',palmerbet:'PalmerBet',bearbet:'BearBet',pointsbet:'Pointsbet'};
+function stripBookieName(raw){
+  let words=String(raw||'').replace(/[-–—_()\[\].,/|]+/g,' ').trim().split(/\s+/).filter(Boolean);
+  words=words.filter((w,i)=>!(i&&/^(turnover|turn)$/i.test(w)));
+  // Initials are a separate two-letter word at the start or end
+  const initials=w=>/^[a-z]{2}$/i.test(w);
+  if(words.length>1&&initials(words[0]))words.shift();
+  if(words.length>1&&initials(words[words.length-1]))words.pop();
+  return words.join(' ');
+}
+function bookieGroups(names){
+  const base=n=>{const k=stripBookieName(n).toLowerCase().replace(/[^a-z0-9]/g,'');return BOOKIE_ALIASES[k]||k;};
+  const keys=new Set(names.map(base));
+  const keyOf=n=>{
+    let k=base(n);
+    if(!k.endsWith('bet')&&keys.has(k+'bet'))k+='bet';       // "Baggy" -> "BaggyBet"
+    if(k.endsWith('s')&&keys.has(k.slice(0,-1)))k=k.slice(0,-1); // "All bets" -> "All bet"
+    return k;
+  };
+  // Show each group under its most common spelling, preferring mixed case over ALL CAPS or all lower
+  const seen={};
+  names.forEach(n=>{const k=keyOf(n),d=stripBookieName(n);(seen[k]=seen[k]||{})[d]=(seen[k][d]||0)+1;});
+  const label={};
+  Object.entries(seen).forEach(([k,v])=>{
+    const score=([d,c])=>c+(/[a-z]/.test(d)&&/[A-Z]/.test(d)?1000:0)+(stripBookieName(d).toLowerCase().replace(/[^a-z0-9]/g,'')===k?10000:0);
+    label[k]=Object.entries(v).sort((a,b)=>score(b)-score(a))[0][0];
+  });
+  return{keyOf,labelOf:n=>BOOKIE_NAMES[keyOf(n)]||label[keyOf(n)]||n};
+}
 function renderBookieStats(){
   const el=document.getElementById('bkbody');
   document.getElementById('bkfrom').value=getStatsFrom();
@@ -2391,7 +2424,8 @@ function renderBookieStats(){
 
   // By bookie
   const bk={};
-  const getB=n=>{const k=n.toLowerCase().trim();return bk[k]||(bk[k]={name:n,users:new Set(),bets:0,turnover:0,cash:0,bonus:0,face:0,extPnl:0,open:0,notActive:0});};
+  const grp=bookieGroups(studs.flatMap(s=>s.bookies.map(b=>b.name||b.alias).filter(Boolean)));
+  const getB=n=>{const k=grp.keyOf(n);const r=bk[k]||(bk[k]={name:grp.labelOf(n),spellings:new Set(),users:new Set(),bets:0,turnover:0,cash:0,bonus:0,face:0,extPnl:0,open:0,notActive:0});r.spellings.add(n);return r;};
   studs.forEach(s=>{
     const nameOf=id=>{const b=s.bookies.find(x=>x.id===id);return b&&(b.name||b.alias)||null;};
     s.bookies.forEach(b=>{const n=b.name||b.alias;if(!n)return;const r=getB(n);if(b.active)r.open++;else r.notActive++;});
@@ -2407,9 +2441,9 @@ function renderBookieStats(){
   });
   const bkRows=Object.values(bk).sort((a,b)=>(b.cash+b.bonus)-(a.cash+a.bonus)).map(r=>{
     const tot=r.cash+r.bonus,n=r.users.size;
-    return tr([escL(r.name),n,r.open+(r.notActive?' <span style="color:var(--tx5)">(+'+r.notActive+' not active)</span>':''),r.bets,'$'+fmtK(r.turnover),pc(r.cash),pc(r.bonus),pc(tot),n?pc(tot/n):'—',r.face>0?fmtP(r.extPnl/r.face*100):'—']);
+    return tr([`<span title="${escL([...r.spellings].sort().join(', '))}">${escL(r.name)}</span>`,n,r.open+(r.notActive?' <span style="color:var(--tx5)">(+'+r.notActive+' not active)</span>':''),r.bets,'$'+fmtK(r.turnover),pc(r.cash),pc(r.bonus),pc(tot),n?pc(tot/n):'—',r.face>0?fmtP(r.extPnl/r.face*100):'—']);
   });
-  let out=sec('By bookie','Students using it (settled bets or bonuses), accounts marked active, volume and profit. Extraction is bonus profit as a share of bonus value turned over.',
+  let out=sec('By bookie','Different spellings and initials are added together (hover a name to see them). Students using it (settled bets or bonuses), accounts marked active, volume and profit. Extraction is bonus profit as a share of bonus value turned over.',
     tbl(['Bookie','Students','Active accounts','Bets','Turnover','Bet P&L','Bonus P&L','Total P&L','Per student','Extraction'],bkRows,'No bookie data yet.'));
 
   // By promo type
