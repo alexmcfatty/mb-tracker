@@ -21,11 +21,22 @@ button{width:100%;background:#e8eaed;color:#0b0c0e;border:0;padding:14px;font-we
 .err{color:#ff5a4e;font-size:13px;min-height:20px;margin-top:10px}
 .small{font-size:11px;color:#6c727a;margin-top:22px}
 .hp{position:absolute;left:-9999px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top button{width:auto;padding:7px 12px;font-size:11px;background:#272a30;color:#f5f6f7}
+body.light{background:linear-gradient(180deg,#ffffff 0,#f4f5f6 380px) fixed;color:#0b0c0e}
+body.light p,body.light .small{color:#4b5057}
+body.light label{color:#656b73}
+body.light .check,body.light .notice{color:#22252a}
+body.light input[type=text],body.light input[type=email],body.light input[type=tel]{background:#ffffff;border-color:#d3d6da;color:#0b0c0e}
+body.light form button{background:#0b0c0e;color:#ffffff}
+body.light .top button{background:#e2e4e8;color:#0b0c0e}
+body.light .notice{border-left-color:#8a5a00}
+body.light .err{color:#e02b1f}
 </style>
 </head>
 <body>
 <main>
-  <div class="brand">MB TRACKER</div>
+  <div class="top"><div class="brand">MB TRACKER</div><button type="button" id="theme">Light mode</button></div>
   <div id="form-view">
     <h1>Make your first profit</h1>
     <p>A free step-by-step walkthrough inside our tracker. Leave your details. We check each person before opening an account, then email your login.</p>
@@ -50,6 +61,9 @@ button{width:100%;background:#e8eaed;color:#0b0c0e;border:0;padding:14px;font-we
 <script>
 const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
 const $=id=>document.getElementById(id);
+function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
+try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
+$('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const body={name:$('name').value.trim(),email:$('email').value.trim(),phone:$('phone').value.trim(),heard:$('heard').value.trim(),website:$('website').value,over18:$('over18').checked};
