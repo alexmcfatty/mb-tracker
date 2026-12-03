@@ -1961,10 +1961,12 @@ async function submitAddStudent(){
   if(error){
     let msg=error.message;
     try{const j=await error.context.json();if(j&&j.error)msg=j.error;}catch(e){}
+    if(free&&/already has an account/i.test(msg))markLeadAccess(email);
     errEl.textContent=msg;btn.disabled=false;btn.textContent='Create and send email';return;
   }
   closeAddStudent();
   if(!free)pipeFromNewStudent(name,email,!!(data&&data.emailSent)); // free accounts have not joined yet
+  else markLeadAccess(email);
   if(data&&data.emailSent){toast('Student created and email sent to '+email,'ok');}
   else{toast('Student created, but the email did not send: '+((data&&data.emailError)||'unknown error')+'. Send their details yourself.','err');}
 }
@@ -2023,6 +2025,56 @@ async function loadLeads(){
     return;
   }
   _leads=data||[];_leadsLoaded=true;renderLeads();
+  await loadFreeProgress();renderLeads();
+}
+
+// ── FREE WALKTHROUGH PROGRESS ─────────────────────────────────────────────
+// How far each free sign-up has got, worked out from the results they have logged.
+let _freeProg={}; // email (lower case) -> {opened,done:[step ids],profit,lastActive}
+async function loadFreeProgress(){
+  const{data:rows,error}=await supa.from('free_users').select('user_id,email');
+  if(error){console.warn('Free progress:',error.message);return;}
+  const list=(rows||[]).filter(r=>r.email);
+  const ids=list.map(r=>r.user_id);
+  let saved=[];
+  if(ids.length){
+    const r=await supa.from('user_data').select('user_id,data,updated_at').in('user_id',ids);
+    if(r.error){console.warn('Free progress:',r.error.message);return;}
+    saved=r.data||[];
+  }
+  _freeProg={};
+  list.forEach(r=>{
+    const row=saved.find(x=>x.user_id===r.user_id);
+    const logged=((row&&row.data&&row.data.adj)||[]).filter(a=>a.source==='free-course'&&a.delta);
+    _freeProg[r.email.toLowerCase()]={opened:!!row,done:[...new Set(logged.map(a=>a.step))],
+      profit:logged.reduce((t,a)=>t+(Number(a.amount)||0),0),lastActive:row?row.updated_at:null};
+  });
+}
+// stage, and the message to send if they have gone quiet there
+function freeStage(l){
+  const p=_freeProg[(l.email||'').trim().toLowerCase()];
+  if(!p)return null;
+  const has=id=>p.done.includes(id);
+  if(has('bonus1')&&has('bonus2'))return{label:'Finished',n:4,p,msg:'you finished the walkthrough, nice work. Want to jump on a quick call about what comes next?'};
+  if(has('bonus1')||has('bonus2'))return{label:'1 bonus done',n:3,p,msg:'you are one bonus down. Need a hand finding a match for the second one?'};
+  if(has('deposits'))return{label:'Deposits done',n:2,p,msg:'your deposits are done. Have your bonus bets shown up? Happy to help with the next step.'};
+  if(p.opened)return{label:'Signed in, not started',n:1,p,msg:'saw you got in. Anything stopping you from starting? Happy to answer questions.'};
+  return{label:'Not signed in yet',n:0,p,msg:'your account is ready. Sign in at matchedbtracker.com with the email you signed up with.'};
+}
+function freeStageHtml(l){
+  const st=freeStage(l);
+  if(!st)return'';
+  const days=st.p.lastActive?Math.floor((Date.now()-new Date(st.p.lastActive))/86400000):null;
+  const seen=days===null?'':days<=0?'active today':days===1?'active yesterday':'quiet '+days+' days';
+  const bar=[1,2,3,4].map(i=>`<i style="display:inline-block;width:14px;height:5px;margin-right:2px;background:${i<=st.n?'var(--g)':'var(--bdr)'}"></i>`).join('');
+  return`<div style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${st.label}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
+    <br><button class="btn btn-s btn-xs" onclick="event.stopPropagation();copyNudge('${l.id}')">Copy message</button></div>`;
+}
+async function copyNudge(id){
+  const l=_leads.find(x=>x.id===id),st=l&&freeStage(l);if(!st)return;
+  const text='Hey '+String(l.name||'').trim().split(' ')[0]+', '+st.msg;
+  try{await navigator.clipboard.writeText(text);toast('Message copied','ok');}
+  catch(e){prompt('Copy this message:',text);}
 }
 function renderLeads(){
   const q=(document.getElementById('lsearch').value||'').toLowerCase().trim();
@@ -2038,11 +2090,11 @@ function renderLeads(){
   const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo)&&
     (!q||[l.name,l.phone,l.email,l.notes].some(x=>(x||'').toLowerCase().includes(q))));
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
-    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
+    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
     <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
-    <td class="lnotes">${l.source==='Free sign-up'&&l.status==='New'&&l.email&&!/Approved/.test(l.notes||'')?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
+    <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?'<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> ':l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
     `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
 }
 function freeFromLead(id){
@@ -2054,15 +2106,22 @@ function freeFromLead(id){
   genStudentPassword();
 }
 // Unlocks the account they made on the sign-up form. Older sign-ups have none, so offer to create one.
+async function markLeadAccess(email){
+  const e=String(email||'').trim().toLowerCase();
+  for(const l of _leads.filter(x=>(x.email||'').trim().toLowerCase()===e&&x.source==='Free sign-up'&&!/Approved/.test(x.notes||''))){
+    const notes=((l.notes||'')+' Approved.').trim();
+    const{error}=await supa.from('leads').update({notes}).eq('id',l.id);
+    if(!error)l.notes=notes;
+  }
+  renderLeads();
+}
 async function approveLead(id){
   const l=_leads.find(x=>x.id===id);if(!l)return;
   if(!confirm('Approve '+l.name+'? They can then sign in to the free course.'))return;
   const r=await adminCall({action:'approve',email:l.email});
   if(r.error==='NO_ACCOUNT'){toast('No account from the form yet, so create one for them','err');freeFromLead(id);return;}
   if(r.error){toast('Error: '+r.error,'err');return;}
-  const{error}=await supa.from('leads').update({notes:((l.notes||'')+' Approved.').trim()}).eq('id',id);
-  if(!error)l.notes=((l.notes||'')+' Approved.').trim();
-  renderLeads();
+  await markLeadAccess(l.email);
   if(r.emailSent)toast('Approved, and they have been emailed','ok');
   else toast('Approved, but the email did not send: '+(r.emailError||'unknown error')+'. Tell them yourself.','err');
 }
