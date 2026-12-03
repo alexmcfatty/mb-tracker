@@ -1,5 +1,7 @@
 // Supabase Edge Function: free-signup
-// Public. The form on /join posts here. It saves a lead and emails the coaches. It never creates a login.
+// Public. The form on /join posts here. It creates a LOCKED free account with the password the person chose,
+// saves a lead and emails the coaches. The account cannot be used until a coach approves it (admin-student).
+// An email that already has an account is left completely alone. Passwords are never stored here or logged.
 //
 // Secrets: RESEND_API_KEY and WELCOME_FROM (already used by create-student).
 //   SIGNUP_NOTIFY_TO  optional, who gets told about new sign-ups. Defaults to everyone in coach_users.
@@ -62,8 +64,10 @@ Deno.serve(async (req) => {
     const email = clean(body.email, 200).toLowerCase();
     const phone = clean(body.phone, 30);
     const heard = clean(body.heard, 80);
+    const password = String(body.password || "");
     if (!name) return json({ error: "Enter your name" }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address" }, 400);
+    if (password.length < 8 || password.length > 72) return json({ error: "Choose a password of 8 to 72 characters" }, 400);
     if (body.over18 !== true) return json({ error: "You need to be 18 or over" }, 400);
 
     const since = new Date(Date.now() - 3600_000).toISOString();
@@ -71,9 +75,28 @@ Deno.serve(async (req) => {
       .eq("source", SOURCE).gte("created_at", since);
     if ((count || 0) >= MAX_PER_HOUR) return json({ error: "Too many sign-ups right now. Try again later." }, 429);
 
-    // Signing up twice gets the same answer and no second lead
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { display_name: name, full_name: name },
+      app_metadata: { plan: "free", pending: true },
+    });
+    if (createErr || !created?.user) {
+      // Same answer either way, so the form can't be used to find out who has an account
+      if (/already|registered|exists/i.test(createErr?.message || "")) return json({ ok: true });
+      return json({ error: "Could not sign you up. Try a different password." }, 400);
+    }
+    const userId = created.user.id;
+    const { error: banErr } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+    const { error: freeErr } = banErr ? { error: banErr } : await admin.from("free_users").insert({ user_id: userId, email });
+    if (banErr || freeErr) {
+      await admin.auth.admin.deleteUser(userId); // never leave an unlocked or untracked account behind
+      return json({ error: "Could not sign you up. Try again." }, 500);
+    }
+
     const { data: already } = await admin.from("leads").select("id").eq("email", email).limit(1).maybeSingle();
-    if (already) return json({ ok: true });
+    if (already) await admin.from("leads").delete().eq("email", email).eq("source", SOURCE).eq("status", "New");
 
     const { error } = await admin.from("leads").insert({
       name,
@@ -92,7 +115,7 @@ Deno.serve(async (req) => {
       "Email: " + email,
       "Phone: " + (phone || "not given"),
       "Heard of us: " + (heard || "not given"),
-      "Open the coach dashboard, Leads tab, to create their free account.",
+      "Open the coach dashboard, Leads tab, and press Approve.",
     ]).catch(() => {});
     return json({ ok: true });
   } catch (_e) {

@@ -18,6 +18,11 @@ input[type=text],input[type=email],input[type=tel]{width:100%;background:#0e1013
 .check{display:flex;gap:10px;align-items:center;margin:18px 0;font-size:14px;letter-spacing:0;text-transform:none;color:#d7dadd}
 button{width:100%;background:#e8eaed;color:#0b0c0e;border:0;padding:14px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
 .notice{border-left:3px solid #e8b84a;padding:10px 12px;font-size:13px;line-height:1.7;color:#d7dadd;margin-bottom:6px}
+.pw{display:flex;gap:8px}.pw input{flex:1;min-width:0}
+input[type=password]{width:100%;background:#0e1013;border:1px solid #272a30;color:#f5f6f7;padding:12px;font-size:16px;font-family:inherit}
+body.light input[type=password]{background:#ffffff;border-color:#d3d6da;color:#0b0c0e}
+form .pw button{width:auto;padding:0 14px;font-size:12px;background:#272a30;color:#f5f6f7}
+body.light form .pw button{background:#e2e4e8;color:#0b0c0e}
 .err{color:#ff5a4e;font-size:13px;min-height:20px;margin-top:10px}
 .small{font-size:11px;color:#6c727a;margin-top:22px}
 .hp{position:absolute;left:-9999px}
@@ -39,11 +44,13 @@ body.light .err{color:#e02b1f}
   <div class="top"><div class="brand">MB TRACKER</div><button type="button" id="theme">Light mode</button></div>
   <div id="form-view">
     <h1>Make your first profit</h1>
-    <p>A free step-by-step walkthrough inside our tracker. Leave your details. We check each person before opening an account, then email your login.</p>
+    <p>A free step-by-step walkthrough inside our tracker. Leave your details and choose a password. We check each person before opening the account.</p>
     <div class="notice"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>
     <form id="f" novalidate>
       <label for="name">Name</label><input id="name" type="text" autocomplete="name" maxlength="80">
       <label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="200">
+      <label for="password">Create a password (8 or more characters)</label>
+      <div class="pw"><input id="password" type="password" autocomplete="new-password" maxlength="72"><button type="button" id="show">Show</button></div>
       <label for="phone">Phone (optional)</label><input id="phone" type="tel" autocomplete="tel" maxlength="30">
       <label for="heard">How did you hear about us? (optional)</label><input id="heard" type="text" maxlength="80">
       <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -55,7 +62,7 @@ body.light .err{color:#e02b1f}
   <div id="done-view" style="display:none">
     <h1>Waiting for verification</h1>
     <p>Thanks, we have your details. We check each person before opening an account.</p>
-    <p>We will email your login, usually within a day or two. Check your spam folder, and there is no need to sign up again.</p>
+    <p>We will email you once you are approved, usually within a day or two. Then sign in with this email and the password you just chose. Check your spam folder, and there is no need to sign up again.</p>
   </div>
   </main>
 <script>
@@ -64,11 +71,13 @@ const $=id=>document.getElementById(id);
 function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
 try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
 $('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
+$('show').addEventListener('click',()=>{const p=$('password'),hide=p.type==='text';p.type=hide?'password':'text';$('show').textContent=hide?'Show':'Hide';});
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
-  const body={name:$('name').value.trim(),email:$('email').value.trim(),phone:$('phone').value.trim(),heard:$('heard').value.trim(),website:$('website').value,over18:$('over18').checked};
+  const body={name:$('name').value.trim(),email:$('email').value.trim(),phone:$('phone').value.trim(),heard:$('heard').value.trim(),website:$('website').value,over18:$('over18').checked,password:$('password').value};
   const err=$('err');err.textContent='';
   if(!body.name||!body.email){err.textContent='Enter your name and email.';return;}
+  if(body.password.length<8){err.textContent='Choose a password of at least 8 characters.';return;}
   if(!body.over18){err.textContent='You need to be 18 or over.';return;}
   $('btn').disabled=true;$('btn').textContent='Sending…';
   try{

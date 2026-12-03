@@ -2042,7 +2042,7 @@ function renderLeads(){
     <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
-    <td class="lnotes">${l.source==='Free sign-up'&&l.status==='New'&&l.email?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();freeFromLead('${l.id}')">Create free account</button> `:''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
+    <td class="lnotes">${l.source==='Free sign-up'&&l.status==='New'&&l.email&&!/Approved/.test(l.notes||'')?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
     `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
 }
 function freeFromLead(id){
@@ -2052,6 +2052,19 @@ function freeFromLead(id){
   document.getElementById('as-email').value=l.email||'';
   document.getElementById('as-free').checked=true;
   genStudentPassword();
+}
+// Unlocks the account they made on the sign-up form. Older sign-ups have none, so offer to create one.
+async function approveLead(id){
+  const l=_leads.find(x=>x.id===id);if(!l)return;
+  if(!confirm('Approve '+l.name+'? They can then sign in to the free course.'))return;
+  const r=await adminCall({action:'approve',email:l.email});
+  if(r.error==='NO_ACCOUNT'){toast('No account from the form yet, so create one for them','err');freeFromLead(id);return;}
+  if(r.error){toast('Error: '+r.error,'err');return;}
+  const{error}=await supa.from('leads').update({notes:((l.notes||'')+' Approved.').trim()}).eq('id',id);
+  if(!error)l.notes=((l.notes||'')+' Approved.').trim();
+  renderLeads();
+  if(r.emailSent)toast('Approved, and they have been emailed','ok');
+  else toast('Approved, but the email did not send: '+(r.emailError||'unknown error')+'. Tell them yourself.','err');
 }
 function openLead(id){
   fillLeadSelects();

@@ -26,4 +26,7 @@ drop policy if exists "coaches read free users" on public.free_users;
 create policy "coaches read free users" on public.free_users
   for select to authenticated using (public.is_coach());
 
+-- Email of each free account, so a coach can approve a sign-up from the Leads tab
+alter table public.free_users add column if not exists email text;
+
 select (select count(*) from public.free_course) as course_rows, (select count(*) from public.free_users) as free_accounts;
