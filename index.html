@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>MB Tracker</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#3b82f6">
+<meta name="theme-color" content="#0b0c0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MB Tracker">
@@ -20,10 +20,10 @@ body.light{--bg:#f1f5f9;--surf:#ffffff;--surf2:#f1f5f9;--bdr:#e2e8f0;--bdr2:#f1f
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;font-size:14px;transition:background .2s,color .2s}
 .nav{background:var(--surf);border-bottom:1px solid var(--bdr);padding:0 16px;padding-top:env(safe-area-inset-top);display:flex;align-items:center;position:sticky;top:0;z-index:100}
-.nav-brand{font-weight:700;font-size:14px;color:#3b82f6;padding:14px 0;margin-right:14px;white-space:nowrap}
+.nav-brand{font-weight:700;font-size:14px;color:var(--acc);padding:14px 0;margin-right:14px;white-space:nowrap}
 .nav-tabs{display:flex;gap:0;overflow-x:auto}
 .nav-tab{padding:14px 13px;cursor:pointer;color:var(--tx4);font-size:12px;font-weight:600;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s;text-transform:uppercase;letter-spacing:.04em}
-.nav-tab:hover{color:var(--tx)}.nav-tab.active{color:#3b82f6;border-bottom-color:#3b82f6}
+.nav-tab:hover{color:var(--tx)}.nav-tab.active{color:var(--acc);border-bottom-color:var(--acc)}
 .content{max-width:1300px;margin:0 auto;padding:18px 14px}
 .tab-pane{display:none}.tab-pane.active{display:block}
 .card{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px}
@@ -35,7 +35,7 @@ h2{font-size:15px;font-weight:600;color:var(--tx);margin-bottom:12px}
 .stat-lbl{font-size:10px;color:var(--tx5);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
 .stat-val{font-size:21px;font-weight:700;color:var(--tx);line-height:1}
 .stat-sub{font-size:10px;color:var(--tx5);margin-top:4px}
-.g{color:#22c55e}.r{color:#ef4444}.am{color:#f59e0b}.bl{color:#60a5fa}.mu{color:var(--tx4)}
+.g{color:var(--up)}.r{color:var(--down)}.am{color:var(--ev)}.bl{color:var(--acc)}.mu{color:var(--tx4)}
 .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
 @media(max-width:680px){.charts-grid{grid-template-columns:1fr}}
 .tw{overflow-x:auto}
@@ -45,42 +45,42 @@ td{padding:7px 9px;border-bottom:1px solid var(--bdr2);color:var(--tx2);white-sp
 tr:last-child td{border-bottom:none}
 tfoot td{border-top:1px solid var(--bdr);font-weight:700;color:var(--tx);border-bottom:none}
 .badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700}
-.bw{background:#16a34a22;color:#22c55e}.bl2{background:#dc262622;color:#ef4444}
-.bb{background:#2563eb22;color:#60a5fa}.bv{background:#47556922;color:#94a3b8}.bp{background:#d9770622;color:#f59e0b}
-.bd{background:#7c3aed22;color:#a78bfa}
+.bw{background:color-mix(in srgb,var(--up) 13%,transparent);color:var(--up)}.bl2{background:color-mix(in srgb,var(--down) 13%,transparent);color:var(--down)}
+.bb{background:color-mix(in srgb,var(--acc) 13%,transparent);color:var(--acc)}.bv{background:color-mix(in srgb,var(--tx5) 13%,transparent);color:var(--tx3)}.bp{background:color-mix(in srgb,var(--ev) 13%,transparent);color:var(--ev)}
+.bd{background:color-mix(in srgb,var(--tx3) 13%,transparent);color:var(--tx2)}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:11px;margin-bottom:12px}
 .fg{display:flex;flex-direction:column;gap:4px}
 label.lbl{font-size:10px;color:var(--tx4);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 input,select,textarea{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:7px 10px;color:var(--tx);font-size:13px;width:100%;transition:border-color .15s}
-input:focus,select:focus,textarea:focus{outline:none;border-color:#3b82f6}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}input[type=number]{-moz-appearance:textfield}
 select option{background:var(--sel-opt)}
 .rbtns{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
 .rbtn{padding:10px 4px;border:2px solid var(--bdr);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;text-align:center;color:var(--tx4);background:transparent;transition:all .15s;user-select:none}
 .rbtn:hover{border-color:var(--tx5);color:var(--tx)}
-.rbtn.sW{border-color:#22c55e;color:#22c55e;background:#16a34a15}
-.rbtn.sL{border-color:#ef4444;color:#ef4444;background:#dc262615}
-.rbtn.sB{border-color:#60a5fa;color:#60a5fa;background:#2563eb15}
-.rbtn.sV{border-color:#94a3b8;color:#94a3b8;background:#47556915}
-.rbtn.sP{border-color:#f59e0b;color:#f59e0b;background:#d9770615}
-#rb-Win:active{border-color:#22c55e;color:#22c55e;background:#16a34a22}
-#rb-Loss:active{border-color:#ef4444;color:#ef4444;background:#dc262622}
-#rb-Bonus:active{border-color:#60a5fa;color:#60a5fa;background:#2563eb22}
-#rb-Void:active{border-color:#94a3b8;color:#94a3b8;background:#47556922}
-#rb-Pending:active{border-color:#f59e0b;color:#f59e0b;background:#d9770622}
+.rbtn.sW{border-color:var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)}
+.rbtn.sL{border-color:var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)}
+.rbtn.sB{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.rbtn.sV{border-color:var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx5) 8%,transparent)}
+.rbtn.sP{border-color:var(--ev);color:var(--ev);background:color-mix(in srgb,var(--ev) 8%,transparent)}
+#rb-Win:active{border-color:var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 13%,transparent)}
+#rb-Loss:active{border-color:var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
+#rb-Bonus:active{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}
+#rb-Void:active{border-color:var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx5) 13%,transparent)}
+#rb-Pending:active{border-color:var(--ev);color:var(--ev);background:color-mix(in srgb,var(--ev) 13%,transparent)}
 .profit-col{border-left:2px solid var(--bdr);font-size:14px;font-weight:700;padding-left:14px}
 .btn{padding:7px 14px;border-radius:7px;border:none;cursor:pointer;font-weight:600;font-size:12px;transition:all .15s}
-.btn-p{background:#3b82f6;color:#fff}.btn-p:hover{background:#2563eb}
+.btn-p{background:var(--acc);color:#fff}.btn-p:hover{background:var(--acc)}
 .btn-s{background:var(--bdr);color:var(--tx)}.btn-s:hover{background:var(--tx5)}
-.btn-d{background:transparent;color:#ef4444;border:1px solid #ef444433}.btn-d:hover{background:#ef444415}
-.btn-purple{background:#7c3aed22;color:#a78bfa;border:1px solid #7c3aed33}.btn-purple:hover{background:#7c3aed33}
+.btn-d{background:transparent;color:var(--down);border:1px solid color-mix(in srgb,var(--down) 20%,transparent)}.btn-d:hover{background:color-mix(in srgb,var(--down) 8%,transparent)}
+.btn-purple{background:color-mix(in srgb,var(--tx3) 13%,transparent);color:var(--tx2);border:1px solid color-mix(in srgb,var(--tx3) 20%,transparent)}.btn-purple:hover{background:color-mix(in srgb,var(--tx3) 20%,transparent)}
 .btn-sm{padding:5px 10px;font-size:11px}.btn-xs{padding:3px 7px;font-size:10px;border-radius:5px}
 .pcard{background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:11px 13px;display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:7px}
 .pinfo{min-width:130px}
 .pname{font-weight:700;font-size:13px;color:var(--tx)}
-.pamount{font-size:12px;color:#f59e0b;margin-top:1px}
+.pamount{font-size:12px;color:var(--ev);margin-top:1px}
 .pdate{font-size:10px;color:var(--tx5);margin-top:1px}
-.ptype{font-size:9px;color:#7c3aed;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+.ptype{font-size:9px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
 .pinputs{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-left:auto}
 .pinputs input{width:85px}
 .srow{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--bdr)}
@@ -90,11 +90,11 @@ select option{background:var(--sel-opt)}
 .toggle input{opacity:0;width:0;height:0}
 .ts{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--bdr);border-radius:17px;transition:.2s}
 .ts:before{position:absolute;content:'';height:11px;width:11px;left:3px;bottom:3px;background:var(--tx4);border-radius:50%;transition:.2s}
-.toggle input:checked+.ts{background:#3b82f6}
+.toggle input:checked+.ts{background:var(--acc)}
 .toggle input:checked+.ts:before{transform:translateX(15px);background:#fff}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--surf);border:1px solid var(--bdr);border-radius:8px;padding:9px 14px;font-size:12px;color:var(--tx);z-index:9999;transform:translateY(70px);opacity:0;transition:all .22s;max-width:260px}
 .toast.show{transform:translateY(0);opacity:1}
-.toast.ok{border-left:3px solid #22c55e}.toast.info{border-left:3px solid #3b82f6}.toast.warn{border-left:3px solid #f59e0b}
+.toast.ok{border-left:3px solid var(--up)}.toast.info{border-left:3px solid var(--acc)}.toast.warn{border-left:3px solid var(--ev)}
 .empty{text-align:center;padding:28px;color:var(--tx5);font-size:12px}
 #auth-nav{margin-left:auto;display:flex;align-items:center;padding:0 4px;flex-shrink:0}
 .auth-user{font-size:11px;color:var(--tx4);margin-right:8px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -102,7 +102,7 @@ select option{background:var(--sel-opt)}
 .acc-hdr{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;cursor:pointer;font-weight:600;font-size:14px;color:var(--tx);user-select:none;transition:background .15s}
 .dsec-hdr{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;padding:2px 0;margin-bottom:2px}
 .dsec-hdr h3{margin:0}
-.dsec-chev{font-size:11px;color:#64748b;flex-shrink:0}
+.dsec-chev{font-size:11px;color:var(--tx4);flex-shrink:0}
 .acc-hdr:hover{background:var(--hover)}
 .acc-body{padding:14px 16px;border-top:1px solid var(--bdr)}
 .acc-chev{font-size:10px;color:var(--tx5);transition:transform .2s}
@@ -123,7 +123,7 @@ select option{background:var(--sel-opt)}
 .filter-bar .lbl{font-size:10px;color:var(--tx5);white-space:nowrap}
 .preset-btn{padding:4px 9px;border-radius:5px;border:1px solid var(--bdr);background:transparent;color:var(--tx4);font-size:10px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s}
 .preset-btn:hover{border-color:var(--tx5);color:var(--tx)}
-.preset-btn.active{background:#3b82f622;border-color:#3b82f6;color:#60a5fa}
+.preset-btn.active{background:color-mix(in srgb,var(--acc) 13%,transparent);border-color:var(--acc);color:var(--acc)}
 .custom-range{display:none;align-items:center;gap:6px;flex-wrap:wrap}
 .custom-range.show{display:flex}
 .custom-range input{width:120px;padding:4px 8px;font-size:11px}
@@ -132,34 +132,73 @@ select option{background:var(--sel-opt)}
 .import-preview table{font-size:10px}
 .import-preview th,.import-preview td{padding:4px 7px}
 .ac-wrap{position:relative;display:block}
-.ac-drop{position:absolute;top:100%;left:0;right:0;background:var(--surf);border:1px solid #3b82f6;border-top:none;border-radius:0 0 8px 8px;z-index:500;max-height:180px;overflow-y:auto;display:none;box-shadow:0 8px 24px #000a;-webkit-overflow-scrolling:touch}
+.ac-drop{position:absolute;top:100%;left:0;right:0;background:var(--surf);border:1px solid var(--acc);border-top:none;border-radius:0 0 8px 8px;z-index:500;max-height:180px;overflow-y:auto;display:none;box-shadow:0 8px 24px #000a;-webkit-overflow-scrolling:touch}
 .ac-drop.open{display:block}
 .ac-item{padding:12px 10px;color:var(--tx);font-size:14px;cursor:pointer;border-bottom:1px solid var(--bdr);user-select:none;-webkit-tap-highlight-color:transparent}
 .ac-item:last-child{border-bottom:none}
 .ac-item:active{background:var(--bdr)}
-.ac-item.ac-active{background:#1e40af;color:#fff}
+.ac-item.ac-active{background:var(--surf);color:#fff}
 @media(max-width:680px){.auth-user{display:none}.nav-brand{margin-right:6px}}
 @media(max-width:580px){.form-grid{grid-template-columns:1fr 1fr}.rbtns{grid-template-columns:1fr 1fr}.stats-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:380px){.nav-tab{padding:14px 9px;font-size:11px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── CARBON THEME: appearance only ── */
+:root{--bg:#0b0c0e;--surf:#111316;--surf2:#111316;--bdr:#272a30;--bdr2:#1a1d21;--tx:#f5f6f7;--tx2:#d7dadd;--tx3:#9ea3aa;--tx4:#7f858d;--tx5:#6c727a;--hover:#16191d;--inp:#0e1013;--sel-opt:#111316;--row-alt:#16191d;--acc:#e8eaed;--on:#0b0c0e;--up:#7ee0a8;--down:#ff5a4e;--ev:#4da6ff;--warn:#e8b84a;--red:#ff3b2f;color-scheme:dark}
+body.light{--bg:#f4f5f6;--surf:#ffffff;--surf2:#eceef0;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e;--tx2:#22252a;--tx3:#4b5057;--tx4:#656b73;--tx5:#7d838b;--hover:#e9ebee;--inp:#ffffff;--sel-opt:#ffffff;--row-alt:#e9ebee;--acc:#0b0c0e;--on:#ffffff;--up:#0f8a4f;--down:#e02b1f;--ev:#1463ff;--warn:#8a5a00;color-scheme:light}
+body{font-family:'Manrope',sans-serif;background:linear-gradient(180deg,#15171a 0,var(--bg) 380px) fixed}
+body.light{background:linear-gradient(180deg,#ffffff 0,var(--bg) 380px) fixed}
+input,select,textarea,button{font-family:'Manrope',sans-serif}
+.g{color:var(--up)}.r{color:var(--down)}.am{color:var(--ev)}.bl{color:var(--tx)}
+.nav{background:var(--surf)}
+.nav-brand{font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;font-style:italic;color:var(--tx);border-left:3px solid var(--red);padding:2px 0 2px 10px;margin-right:18px}
+.nav-tabs{flex:1;min-width:0;scrollbar-width:none}.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{font-size:10.5px;letter-spacing:.2em;font-weight:500;border-bottom-width:1px;padding:19px 12px}
+.nav-tab.active{color:var(--tx);border-bottom-color:var(--red)}
+.card,.stat,.filter-bar,.acc-card,.modal-box,.pcard,.dm-form,.totals,.toast{border-radius:0;box-shadow:none}
+.btn,.preset-btn,input,select,textarea,.rbtn,.badge,.pill{border-radius:0!important}
+.stat{background:transparent;border-width:0 0 0 1px;padding:16px}
+.stat:first-child{border-left:2px solid var(--red)}
+.stats-grid{border-top:1px solid var(--bdr);border-bottom:1px solid var(--bdr);gap:0;padding:6px 0}
+.stat-val{font-family:'Unbounded',sans-serif;font-size:23px;font-weight:500;letter-spacing:-.03em}
+.card{background:color-mix(in srgb,var(--surf) 55%,transparent)}
+.stat-lbl,.slabel{font-size:10px;letter-spacing:.2em;font-weight:500;color:var(--tx4)}
+.badge{background:transparent;padding:2px 0;text-transform:uppercase;letter-spacing:.14em}
+th{background:transparent}
+.btn-p,.btn-p:hover{background:var(--acc);color:var(--on)}
+.btn-p:hover{opacity:.85}
+.preset-btn.active{background:var(--acc);border-color:var(--acc);color:var(--on)}
+input:focus,select:focus,textarea:focus{border-color:var(--tx)}
+.ac-item.ac-active{background:var(--acc);color:var(--on)}
+.toggle input:checked+.ts{background:var(--acc)}.toggle input:checked+.ts:before{background:var(--on)}
+@media(max-width:680px){
+  .nav{padding-left:12px;padding-right:6px}
+  .nav-brand{font-size:11px;margin-right:4px;padding-left:7px}
+  .nav-tab{letter-spacing:.04em;padding:14px 8px}
+  .stat{padding:11px 12px}
+  .stat-val{font-size:19px}
+  .stat-lbl,.slabel{letter-spacing:.1em}
+}
 </style>
 </head>
 <body>
 
 <nav class="nav">
-  <div class="nav-brand">⚡ MB</div>
+  <div class="nav-brand">MB TRACKER</div>
   <div class="nav-tabs">
     <div class="nav-tab active" data-tab="dashboard">Dashboard</div>
     <div class="nav-tab" data-tab="logbet">Log Bet</div>
     <div class="nav-tab" data-tab="bonuses">Bonuses</div>
     <div class="nav-tab" data-tab="data">Data</div>
     <div class="nav-tab" data-tab="balances">Balances</div>
-    <div class="nav-tab" data-tab="agent">📚 Learn</div>
+    <div class="nav-tab" data-tab="agent">Learn</div>
     <div class="nav-tab" data-tab="settings">Settings</div>
   </div>
   <div id="auth-nav"></div>
 </nav>
 
-<div id="share-banner" style="display:none;background:#1e40af;color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600">👁️ Viewing <span id="share-email"></span>'s results — read only</div>
+<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600">👁️ Viewing <span id="share-email"></span>'s results — read only</div>
 
 <div class="content">
 
@@ -169,35 +208,35 @@ select option{background:var(--sel-opt)}
   <div id="onboarding" style="display:none">
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
       <div style="font-size:32px;margin-bottom:12px">🎯</div>
-      <div style="font-size:20px;font-weight:700;color:#e2e8f0;margin-bottom:8px">Matched Betting Tracker</div>
-      <div style="font-size:13px;color:#94a3b8;margin-bottom:28px;line-height:1.6">Track your promo bets, bonus bets, and non-promo bets in one place. See your real P&amp;L, extraction rate, and EV over time.</div>
+      <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Matched Betting Tracker</div>
+      <div style="font-size:13px;color:var(--tx3);margin-bottom:28px;line-height:1.6">Track your promo bets, bonus bets, and non-promo bets in one place. See your real P&amp;L, extraction rate, and EV over time.</div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:28px;text-align:left">
-        <div style="background:#1e293b;border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px">📥</div>
           <div>
-            <div style="font-weight:600;color:#e2e8f0;margin-bottom:3px">Have existing data?</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Import a JSON export from this app or ask whoever shared this with you for a data file.</div>
+            <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Have existing data?</div>
+            <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Import a JSON export from this app or ask whoever shared this with you for a data file.</div>
             <label class="btn btn-p btn-sm" style="cursor:pointer;display:inline-block">Import JSON<input type="file" accept=".json" onchange="importData(event)" style="display:none"></label>
           </div>
         </div>
-        <div style="background:#1e293b;border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px">⚙️</div>
           <div>
-            <div style="font-weight:600;color:#e2e8f0;margin-bottom:3px">Starting fresh?</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Set up your bookies and promo types in Settings, then start logging bets.</div>
+            <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Starting fresh?</div>
+            <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Set up your bookies and promo types in Settings, then start logging bets.</div>
             <button class="btn btn-s btn-sm" onclick="showTab('settings')">Go to Settings</button>
           </div>
         </div>
-        <div style="background:#1e293b;border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px">📝</div>
           <div>
-            <div style="font-weight:600;color:#e2e8f0;margin-bottom:3px">Log your first bet</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Head to the Log Bet tab to record a promo or non-promo bet.</div>
+            <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Log your first bet</div>
+            <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Head to the Log Bet tab to record a promo or non-promo bet.</div>
             <button class="btn btn-s btn-sm" onclick="showTab('logbet')">Log a Bet</button>
           </div>
         </div>
       </div>
-      <div style="font-size:11px;color:#475569">Sign in to sync your data to the cloud and access it from any device.</div>
+      <div style="font-size:11px;color:var(--tx5)">Sign in to sync your data to the cloud and access it from any device.</div>
     </div>
   </div>
   <!-- Main dashboard — shown when data exists -->
@@ -241,9 +280,9 @@ select option{background:var(--sel-opt)}
       <div class="fg" id="fg-nonpromo" style="display:none"><label class="lbl">Non-Promo Type</label><input type="text" id="f-nonpromo-type" placeholder="Type to search…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="_acFieldKey(event,'f-nonpromo-type')"><datalist id="nonpromo-list"></datalist></div>
       <div class="fg"><label class="lbl">Stake ($)</label><input type="number" id="f-stake" placeholder="50" step="0.01" min="0" onkeydown="_logFieldNav(event,'f-stake')" oninput="updateEVPreview()"></div>
       <div class="fg"><label class="lbl">Fixed Odds</label><input type="number" id="f-odds" placeholder="3.40" step="0.01" min="1.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-odds')"></div>
-      <div class="fg"><label class="lbl">BSP <span class="mu" id="bsp-opt-label">(optional)</span></label><input type="number" id="f-bsp" placeholder="Post-race" step="0.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-bsp')"><div id="kelly-display" style="display:none;margin-top:5px;font-size:12px;color:#22c55e;font-weight:700"></div></div>
+      <div class="fg"><label class="lbl">BSP <span class="mu" id="bsp-opt-label">(optional)</span></label><input type="number" id="f-bsp" placeholder="Post-race" step="0.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-bsp')"><div id="kelly-display" style="display:none;margin-top:5px;font-size:12px;color:var(--up);font-weight:700"></div></div>
     </div>
-    <div id="ev-preview" style="display:none;font-size:11px;color:#64748b;padding:2px 0 10px;gap:14px;align-items:center">
+    <div id="ev-preview" style="display:none;font-size:11px;color:var(--tx4);padding:2px 0 10px;gap:14px;align-items:center">
       Back/BSP: <strong id="ev-ratio"></strong>&nbsp;&nbsp;EV: <strong id="ev-val"></strong>
     </div>
     <div class="fg mb-4">
@@ -286,10 +325,10 @@ select option{background:var(--sel-opt)}
       </div>
       <div id="lhist-custom-range" style="display:none;align-items:center;gap:4px">
         <input type="date" id="lhist-from" onchange="renderTodayBets()" style="width:130px;padding:3px 7px;font-size:11px">
-        <span style="color:#64748b;font-size:11px">→</span>
+        <span style="color:var(--tx4);font-size:11px">→</span>
         <input type="date" id="lhist-to" onchange="renderTodayBets()" style="width:130px;padding:3px 7px;font-size:11px">
       </div>
-      <span id="lhist-range-lbl" style="font-size:10px;color:#475569"></span>
+      <span id="lhist-range-lbl" style="font-size:10px;color:var(--tx5)"></span>
       <button id="clone-btn" class="btn btn-s btn-xs" onclick="cloneSelected()" style="display:none;margin-left:auto">Clone Selected (0)</button>
     </div>
     <div class="tw" id="today-bets"></div>
@@ -336,25 +375,25 @@ select option{background:var(--sel-opt)}
       </div>
       <div id="calc-results" style="display:none">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;text-align:center">
-            <div style="font-size:10px;color:#16a34a;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Lay Stake</div>
-            <div id="cr-lay-stake" style="font-size:22px;font-weight:800;color:#15803d"></div>
-            <div style="font-size:10px;color:#64748b;margin-top:2px">type into Betfair</div>
+          <div style="background:color-mix(in srgb,var(--up) 10%,transparent);border:1px solid color-mix(in srgb,var(--up) 45%,transparent);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--up);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Lay Stake</div>
+            <div id="cr-lay-stake" style="font-size:22px;font-weight:800;color:var(--up)"></div>
+            <div style="font-size:10px;color:var(--tx4);margin-top:2px">type into Betfair</div>
           </div>
-          <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:12px;text-align:center">
-            <div style="font-size:10px;color:#a16207;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Liability</div>
-            <div id="cr-liability" style="font-size:22px;font-weight:800;color:#92400e"></div>
+          <div style="background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--warn);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Liability</div>
+            <div id="cr-liability" style="font-size:22px;font-weight:800;color:var(--warn)"></div>
           </div>
-          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;text-align:center">
-            <div style="font-size:10px;color:#1d4ed8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Locked Return</div>
-            <div id="cr-locked" style="font-size:22px;font-weight:800;color:#1d40af"></div>
+          <div style="background:color-mix(in srgb,var(--ev) 10%,transparent);border:1px solid color-mix(in srgb,var(--ev) 45%,transparent);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Locked Return</div>
+            <div id="cr-locked" style="font-size:22px;font-weight:800;color:var(--ev)"></div>
           </div>
-          <div id="cr-conv-card" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:12px;text-align:center">
-            <div style="font-size:10px;color:#475569;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Conversion</div>
+          <div id="cr-conv-card" style="background:transparent;border:1px solid var(--bdr);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--tx5);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Conversion</div>
             <div id="cr-conv" style="font-size:22px;font-weight:800"></div>
           </div>
         </div>
-        <div id="cr-warning" style="display:none;font-size:11px;color:#92400e;margin-bottom:10px;padding:8px 10px;background:#fef3c7;border-radius:6px;border:1px solid #fcd34d"></div>
+        <div id="cr-warning" style="display:none;font-size:11px;color:var(--warn);margin-bottom:10px;padding:8px 10px;background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:6px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)"></div>
       </div>
     </div>
     <div id="pending-list"></div>
@@ -369,7 +408,7 @@ select option{background:var(--sel-opt)}
   <div class="section">
     <h2>Adjustments</h2>
     <div class="card" style="margin-bottom:10px">
-      <p style="font-size:11px;color:#64748b;margin-bottom:12px">Manual P&amp;L entries — use for cleared bonuses, corrections, or any amount not tracked elsewhere.</p>
+      <p style="font-size:11px;color:var(--tx4);margin-bottom:12px">Manual P&amp;L entries — use for cleared bonuses, corrections, or any amount not tracked elsewhere.</p>
       <div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(145px,1fr));margin-bottom:10px">
         <div class="fg"><label class="lbl">Date</label><input type="date" id="adj-date"></div>
         <div class="fg"><label class="lbl">Amount ($)</label><input type="number" id="adj-amount" placeholder="+50 or -20" step="0.01"></div>
@@ -398,11 +437,11 @@ select option{background:var(--sel-opt)}
       <span class="mu" style="font-size:11px">→</span>
       <input type="date" id="range-to" onchange="applyCustomRange()">
     </div>
-    <span id="range-label" style="font-size:10px;color:#475569;margin-left:4px"></span>
+    <span id="range-label" style="font-size:10px;color:var(--tx5);margin-left:4px"></span>
   </div>
   <div class="data-section">
     <h3>Monthly Breakdown</h3>
-    <div id="monthly-range-lbl" style="font-size:11px;color:#64748b;margin-top:-6px;margin-bottom:6px"></div>
+    <div id="monthly-range-lbl" style="font-size:11px;color:var(--tx4);margin-top:-6px;margin-bottom:6px"></div>
     <div class="card"><div class="tw" id="data-monthly"></div></div>
   </div>
   <div class="data-section">
@@ -579,7 +618,7 @@ select option{background:var(--sel-opt)}
   <div class="acc-card" id="acc-btypes">
     <div class="acc-hdr" onclick="toggleAcc('btypes')"><span>Bonus Types</span><span class="acc-chev">▼</span></div>
     <div class="acc-body" style="display:none">
-      <p style="font-size:11px;color:#64748b;margin-bottom:10px">Used on bonus cards to categorise your turnover. Default is Horses.</p>
+      <p style="font-size:11px;color:var(--tx4);margin-bottom:10px">Used on bonus cards to categorise your turnover. Default is Horses.</p>
       <div id="btypes-list"></div>
       <div class="flex gap-2 fw" style="margin-top:12px">
         <input type="text" id="new-btype-name" placeholder="e.g. Dogs" style="width:195px">
@@ -598,12 +637,12 @@ select option{background:var(--sel-opt)}
         <button class="btn btn-purple" onclick="openCSVModal()">Import CSV</button>
         <button class="btn btn-d" onclick="clearAll()">Clear All Data</button>
       </div>
-      <p style="font-size:10px;color:#475569;margin-top:8px">Import CSV to bring in your existing spreadsheet data.</p>
+      <p style="font-size:10px;color:var(--tx5);margin-top:8px">Import CSV to bring in your existing spreadsheet data.</p>
       <div style="margin-top:12px;display:flex;align-items:center;gap:10px">
         <label class="lbl" style="margin:0;white-space:nowrap">Profit Offset ($)</label>
         <input type="number" id="s-offset" step="0.01" placeholder="0" style="max-width:120px">
         <button class="btn btn-p btn-sm" onclick="saveSettings()">Save</button>
-        <span style="font-size:10px;color:#475569">Added to Total Profit display only</span>
+        <span style="font-size:10px;color:var(--tx5)">Added to Total Profit display only</span>
       </div>
     </div>
   </div>
@@ -623,9 +662,9 @@ select option{background:var(--sel-opt)}
         </div>
         <button class="btn btn-p btn-sm" onclick="saveSettings()">Save</button>
       </div>
-      <div style="margin-top:10px;font-size:12px;color:#94a3b8">
-        Adjustable bank: <span id="s-kelly-adj" style="color:#22c55e;font-weight:700">—</span>
-        <span style="font-size:10px;color:#475569;margin-left:6px">(Fixed + non-promo P&L)</span>
+      <div style="margin-top:10px;font-size:12px;color:var(--tx3)">
+        Adjustable bank: <span id="s-kelly-adj" style="color:var(--up);font-weight:700">—</span>
+        <span style="font-size:10px;color:var(--tx5);margin-left:6px">(Fixed + non-promo P&L)</span>
       </div>
     </div>
   </div>
@@ -659,13 +698,13 @@ select option{background:var(--sel-opt)}
           <option value="bonuses">Bonus Bets</option>
         </select>
       </div>
-      <div style="background:var(--surf2);border:1px solid #334155;border-radius:8px;padding:13px;margin-bottom:14px">
+      <div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:13px;margin-bottom:14px">
         <div class="slabel" style="margin-bottom:8px">Paste from Google Sheets</div>
-        <p style="font-size:11px;color:#64748b;margin-bottom:10px">In your Google Sheet: select all your data (including header row), press Ctrl+C, then paste below.</p>
+        <p style="font-size:11px;color:var(--tx4);margin-bottom:10px">In your Google Sheet: select all your data (including header row), press Ctrl+C, then paste below.</p>
         <textarea id="csv-paste" rows="6" placeholder="Paste your Google Sheets data here..." style="font-size:11px;font-family:monospace;resize:vertical"></textarea>
         <button class="btn btn-p btn-sm" onclick="loadPasted()" style="margin-top:8px">Import Pasted Data</button>
       </div>
-      <div style="font-size:10px;color:#475569;margin-bottom:8px">— or upload a file —</div>
+      <div style="font-size:10px;color:var(--tx5);margin-bottom:8px">— or upload a file —</div>
       <label class="btn btn-s btn-sm" style="cursor:pointer;display:inline-block">
         Upload file
         <input type="file" accept=".csv,.tsv,.txt" onchange="loadCSV(event)" style="display:none">
@@ -678,7 +717,7 @@ select option{background:var(--sel-opt)}
         <div class="slabel" style="margin-bottom:6px">Preview (first 3 rows)</div>
         <div class="tw" id="csv-preview-table"></div>
       </div>
-      <div id="csv-import-status" style="font-size:11px;color:#64748b;margin-bottom:10px"></div>
+      <div id="csv-import-status" style="font-size:11px;color:var(--tx4);margin-bottom:10px"></div>
       <div class="flex gap-2">
         <button class="btn btn-p" onclick="runCSVImport()">Import</button>
         <button class="btn btn-s" onclick="resetCSVModal()">← Back</button>
@@ -687,7 +726,7 @@ select option{background:var(--sel-opt)}
     </div>
     <div id="csv-step3" style="display:none;text-align:center;padding:20px 0">
       <div style="font-size:32px;margin-bottom:10px">✓</div>
-      <div id="csv-done-msg" style="font-size:13px;color:#22c55e;margin-bottom:16px"></div>
+      <div id="csv-done-msg" style="font-size:13px;color:var(--up);margin-bottom:16px"></div>
       <button class="btn btn-p" onclick="closeCSVModal()">Done</button>
     </div>
   </div>
@@ -697,9 +736,9 @@ select option{background:var(--sel-opt)}
 <div class="modal" id="split-modal">
   <div class="modal-box">
     <h3>Split Bonus Bet</h3>
-    <div id="split-info" style="font-size:12px;color:#94a3b8;margin-bottom:12px"></div>
+    <div id="split-info" style="font-size:12px;color:var(--tx3);margin-bottom:12px"></div>
     <!-- Mode tabs -->
-    <div class="flex gap-2 mb-4" style="border-bottom:1px solid #334155;padding-bottom:10px">
+    <div class="flex gap-2 mb-4" style="border-bottom:1px solid var(--bdr);padding-bottom:10px">
       <button class="btn btn-p btn-sm" id="tab-custom" onclick="setSplitMode('custom')">Use Amount</button>
       <button class="btn btn-s btn-sm" id="tab-equal" onclick="setSplitMode('equal')">Equal Split</button>
     </div>
@@ -709,7 +748,7 @@ select option{background:var(--sel-opt)}
         <label class="lbl">Amount to place now ($)</label>
         <input type="number" id="split-amount" placeholder="e.g. 25.00" step="0.01" min="0.01" style="width:140px" oninput="updateCustomPreview()">
       </div>
-      <div id="split-custom-preview" style="font-size:12px;color:#64748b;margin-bottom:14px"></div>
+      <div id="split-custom-preview" style="font-size:12px;color:var(--tx4);margin-bottom:14px"></div>
       <div class="flex gap-2">
         <button class="btn btn-p" onclick="confirmCustomSplit()">Use Amount</button>
         <button class="btn btn-s" onclick="closeSplitModal()">Cancel</button>
@@ -721,7 +760,7 @@ select option{background:var(--sel-opt)}
         <label class="lbl">Number of equal parts</label>
         <input type="number" id="split-n" value="2" min="2" max="20" style="width:100px" oninput="updateEqualPreview()">
       </div>
-      <div id="split-equal-preview" style="font-size:12px;color:#64748b;margin-bottom:14px"></div>
+      <div id="split-equal-preview" style="font-size:12px;color:var(--tx4);margin-bottom:14px"></div>
       <div class="flex gap-2">
         <button class="btn btn-p" onclick="confirmEqualSplit()">Split</button>
         <button class="btn btn-s" onclick="closeSplitModal()">Cancel</button>
@@ -744,17 +783,17 @@ select option{background:var(--sel-opt)}
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
       <button class="btn btn-s" onclick="closeAuthModal()">Cancel</button>
     </div>
-    <div id="auth-toggle" style="font-size:11px;color:#64748b;margin-top:12px">No account? <a href="#" onclick="setAuthMode('signup');return false" style="color:#3b82f6">Sign up</a></div>
+    <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? <a href="#" onclick="setAuthMode('signup');return false" style="color:var(--acc)">Sign up</a></div>
   </div>
 </div>
 
 <div class="modal" id="invite-modal">
   <div class="modal-box">
     <h3>Set Your Password</h3>
-    <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">You've been invited. Choose a password to activate your account.</p>
+    <p style="font-size:13px;color:var(--tx3);margin-bottom:16px">You've been invited. Choose a password to activate your account.</p>
     <div class="fg mb-3"><label class="lbl">New Password</label><input type="password" id="invite-pw" placeholder="••••••••" autocomplete="new-password"></div>
     <div class="fg mb-3"><label class="lbl">Confirm Password</label><input type="password" id="invite-pw2" placeholder="••••••••" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitInvite()"></div>
-    <div id="invite-error" style="font-size:11px;color:#ef4444;margin-bottom:10px;min-height:16px"></div>
+    <div id="invite-error" style="font-size:11px;color:var(--down);margin-bottom:10px;min-height:16px"></div>
     <button class="btn btn-p" onclick="submitInvite()">Activate Account</button>
   </div>
 </div>
@@ -825,10 +864,10 @@ function updateEVPreview(){
   const edgePct=((ratio-1)*100).toFixed(1);
   const rEl=document.getElementById('ev-ratio');
   rEl.textContent=(ratio>=1?'+':'')+edgePct+'%';
-  rEl.style.color=ratio>=1?'#22c55e':'#ef4444';
+  rEl.style.color=ratio>=1?'#22b573':'#ff4d40';
   const vEl=document.getElementById('ev-val');
-  if(stake&&!isNaN(stake)){const ev=(ratio-1)*stake;vEl.textContent=(ev>=0?'+':'')+ev.toFixed(2);vEl.style.color=ev>=0?'#22c55e':'#ef4444';}
-  else{vEl.textContent='-';vEl.style.color='#64748b';}
+  if(stake&&!isNaN(stake)){const ev=(ratio-1)*stake;vEl.textContent=(ev>=0?'+':'')+ev.toFixed(2);vEl.style.color=ev>=0?'#22b573':'#ff4d40';}
+  else{vEl.textContent='-';vEl.style.color='#7a8088';}
   el.style.display='flex';
 }
 function updateKellyDisplay(){
@@ -937,8 +976,8 @@ function setAuthMode(mode){
   document.getElementById('auth-mode').value=mode;
   document.getElementById('auth-btn').textContent=mode==='signin'?'Sign In':'Create Account';
   document.getElementById('auth-toggle').innerHTML=mode==='signin'
-    ?'No account? <a href="#" onclick="setAuthMode(\'signup\');return false" style="color:#3b82f6">Sign up</a>'
-    :'Have an account? <a href="#" onclick="setAuthMode(\'signin\');return false" style="color:#3b82f6">Sign in</a>';
+    ?'No account? <a href="#" onclick="setAuthMode(\'signup\');return false" style="color:var(--acc)">Sign up</a>'
+    :'Have an account? <a href="#" onclick="setAuthMode(\'signin\');return false" style="color:var(--acc)">Sign in</a>';
   document.getElementById('auth-error').textContent='';
 }
 async function submitAuth(){
@@ -956,10 +995,10 @@ async function submitAuth(){
     }else{
       const{data,error}=await supa.auth.signUp({email,password:pass});
       if(error)throw error;
-      if(data.user&&!data.session){errEl.style.color='#22c55e';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
+      if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ef4444';errEl.textContent=e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info')}
 
@@ -1017,7 +1056,7 @@ function toggleAcc(id){
 }
 
 // ── DASHBOARD ────────────────────────────────────────────────────────────────
-Chart.defaults.color='#94a3b8';
+Chart.defaults.color='#8b9097';
 let cM=null,cT=null;
 function renderChart2(){
   if(cT)cT.destroy();
@@ -1030,23 +1069,23 @@ function renderChart2(){
     cT=new Chart(document.getElementById('chart-trigger'),{
       type:'bar',
       data:{labels:d.map(r=>r.lbl),datasets:[
-        {type:'bar',label:'Profit',data:d.map(r=>r.profit),backgroundColor:d.map(r=>r.profit>=0?'#22c55e33':'#ef444433'),borderColor:d.map(r=>r.profit>=0?'#22c55e':'#ef4444'),borderWidth:1,borderRadius:3,order:2},
-        {type:'line',label:'EV',data:d.map(r=>r.ev),borderColor:'#f59e0b',backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:0.3,order:1}
+        {type:'bar',label:'Profit',data:d.map(r=>r.profit),backgroundColor:d.map(r=>r.profit>=0?'#22b57333':'#ff4d4033'),borderColor:d.map(r=>r.profit>=0?'#22b573':'#ff4d40'),borderWidth:1,borderRadius:3,order:2},
+        {type:'line',label:'EV',data:d.map(r=>r.ev),borderColor:'#2f86ff',backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:0.3,order:1}
       ]},
-      options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#33415533'},ticks:{color:'#64748b',font:{size:9},maxRotation:45}},y:{grid:{color:'#33415533'},ticks:{color:'#64748b',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
+      options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:9},maxRotation:45}},y:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
   } else {
     const d=window._cum||[];
     cT=new Chart(document.getElementById('chart-trigger'),{
       type:'line',
       data:{labels:d.map(r=>r.lbl),datasets:[
-        {label:'Profit',data:d.map(r=>r.profit),borderColor:'#22c55e',backgroundColor:'#22c55e15',borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
-        {label:'EV',data:d.map(r=>r.ev),borderColor:'#f59e0b',backgroundColor:'transparent',borderWidth:2,pointRadius:2,pointStyle:'line',tension:0.3,order:1}
+        {label:'Profit',data:d.map(r=>r.profit),borderColor:'#22b573',backgroundColor:'#22b57315',borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
+        {label:'EV',data:d.map(r=>r.ev),borderColor:'#2f86ff',backgroundColor:'transparent',borderWidth:2,pointRadius:2,pointStyle:'line',tension:0.3,order:1}
       ]},
-      options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#94a3b8',font:{size:13},usePointStyle:true,generateLabels:()=>[
-        {text:'Profit',fillStyle:'#22c55e15',strokeStyle:'#22c55e',lineWidth:2,pointStyle:'rect',fontColor:'#94a3b8',hidden:false,datasetIndex:0},
-        {text:'EV',fillStyle:'transparent',strokeStyle:'#f59e0b',lineWidth:2,pointStyle:'line',fontColor:'#94a3b8',hidden:false,datasetIndex:1}
-      ]}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#33415533'},ticks:{color:'#94a3b8',font:{size:10}}},y:{grid:{color:'#33415533'},ticks:{color:'#94a3b8',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
+      options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#8b9097',font:{size:13},usePointStyle:true,generateLabels:()=>[
+        {text:'Profit',fillStyle:'#22b57315',strokeStyle:'#22b573',lineWidth:2,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
+        {text:'EV',fillStyle:'transparent',strokeStyle:'#2f86ff',lineWidth:2,pointStyle:'line',fontColor:'#8b9097',hidden:false,datasetIndex:1}
+      ]}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10}}},y:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
   }
 }
@@ -1114,15 +1153,15 @@ function renderDashboard(){
     type:'bar',
     data:{labels:mon.map(m=>m.lbl),datasets:[
       {type:'bar',label:'Profit',data:mon.map(m=>m.total),
-        backgroundColor:ctx=>ctx.parsed==null?'#22c55e33':(ctx.parsed.y>=0?'#22c55e33':'#ef444433'),
-        borderColor:ctx=>ctx.parsed==null?'#22c55e':(ctx.parsed.y>=0?'#22c55e':'#ef4444'),
+        backgroundColor:ctx=>ctx.parsed==null?'#22b57333':(ctx.parsed.y>=0?'#22b57333':'#ff4d4033'),
+        borderColor:ctx=>ctx.parsed==null?'#22b573':(ctx.parsed.y>=0?'#22b573':'#ff4d40'),
         borderWidth:1,borderRadius:4,order:2},
-      {type:'line',label:'EV',data:mon.map(m=>m.ev),borderColor:'#f59e0b',backgroundColor:'transparent',borderWidth:2,pointRadius:3,pointBackgroundColor:'#f59e0b',pointStyle:'line',tension:0.3,order:1}
+      {type:'line',label:'EV',data:mon.map(m=>m.ev),borderColor:'#2f86ff',backgroundColor:'transparent',borderWidth:2,pointRadius:3,pointBackgroundColor:'#2f86ff',pointStyle:'line',tension:0.3,order:1}
     ]},
-    options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#94a3b8',font:{size:13},usePointStyle:true,generateLabels:()=>[
-      {text:'Profit',fillStyle:'#22c55e33',strokeStyle:'#22c55e',lineWidth:1,pointStyle:'rect',fontColor:'#94a3b8',hidden:false,datasetIndex:0},
-      {text:'EV',fillStyle:'transparent',strokeStyle:'#f59e0b',lineWidth:2,pointStyle:'line',fontColor:'#94a3b8',hidden:false,datasetIndex:1}
-    ]}}},scales:{x:{grid:{color:'#33415533'},ticks:{color:'#94a3b8',font:{size:10},maxRotation:45}},y:{grid:{color:'#33415533'},ticks:{color:'#94a3b8',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
+    options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#8b9097',font:{size:13},usePointStyle:true,generateLabels:()=>[
+      {text:'Profit',fillStyle:'#22b57333',strokeStyle:'#22b573',lineWidth:1,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
+      {text:'EV',fillStyle:'transparent',strokeStyle:'#2f86ff',lineWidth:2,pointStyle:'line',fontColor:'#8b9097',hidden:false,datasetIndex:1}
+    ]}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},maxRotation:45}},y:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
   });
 
   // Build chart2 data and store on window for toggle
@@ -1362,8 +1401,8 @@ function editBet(id){
   const bkVal=bk?(bk.alias||bk.name):'';
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
-  const rColors={Win:'#22c55e',Loss:'#ef4444',Bonus:'#60a5fa',Void:'#94a3b8',Pending:'#f59e0b'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${id}-${r}" onclick="selEditR('${id}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#64748b'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${id}-${r}" onclick="selEditR('${id}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
   tr.innerHTML=`
     <td></td>
@@ -1378,12 +1417,12 @@ function editBet(id){
 }
 function selEditR(id,r){
   window._editR[id]=r;
-  const rColors={Win:'#22c55e',Loss:'#ef4444',Bonus:'#60a5fa',Void:'#94a3b8',Pending:'#f59e0b'};
+  const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
   ['Win','Loss','Bonus','Void','Pending'].forEach(x=>{
     const el=document.getElementById(`edr-${id}-${x}`);if(!el)return;
     const active=x===r;
     el.style.borderColor=active?rColors[x]:'#334155';
-    el.style.color=active?rColors[x]:'#64748b';
+    el.style.color=active?rColors[x]:'#7a8088';
     el.style.background=active?rColors[x]+'22':'transparent';
   });
 }
@@ -1510,10 +1549,10 @@ function renderPendingBets(){
     <td class="am">${ev!=null?fmt$(ev):'-'}</td>
     <td><div class="flex gap-1 items-center">
       <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
-      <button class="btn btn-sm" style="border:2px solid #22c55e;color:#22c55e;background:#22c55e15" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
-      <button class="btn btn-sm" style="border:2px solid #ef4444;color:#ef4444;background:#ef444415" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
-      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid #60a5fa;color:#60a5fa;background:#60a5fa15" onclick="settleBet('${b.id}','Bonus',document.getElementById('sbsp-${b.id}').value)">B</button>`:''}
-      <button class="btn btn-sm" style="border:2px solid #94a3b8;color:#94a3b8;background:#94a3b815" onclick="settleBet('${b.id}','Void',document.getElementById('sbsp-${b.id}').value)">V</button>
+      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
+      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
+      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${b.id}','Bonus',document.getElementById('sbsp-${b.id}').value)">B</button>`:''}
+      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${b.id}','Void',document.getElementById('sbsp-${b.id}').value)">V</button>
     </div></td>
   </tr>`}).join('')}</tbody></table>`;
 }
@@ -1539,7 +1578,7 @@ function renderBatchForm(bets){
     const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
     const isPromo=b.betCategory==='promo';
     return`<tr id="brow-${idx}">
-      <td><button onclick="removeBatchRow(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:16px;line-height:1;padding:0 4px">×</button></td>
+      <td><button onclick="removeBatchRow(${idx})" style="background:none;border:none;color:var(--down);cursor:pointer;font-size:16px;line-height:1;padding:0 4px">×</button></td>
       <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
       <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${bkVal}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
       <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${typeVal}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
@@ -1572,7 +1611,7 @@ function renderBatchForm(bets){
 function addBatchRow(){
   const idx=window._batchCount++;
   const tr=document.createElement('tr');tr.id=`brow-${idx}`;
-  tr.innerHTML=`<td><button onclick="removeBatchRow(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:16px;line-height:1;padding:0 4px">×</button></td>
+  tr.innerHTML=`<td><button onclick="removeBatchRow(${idx})" style="background:none;border:none;color:var(--down);cursor:pointer;font-size:16px;line-height:1;padding:0 4px">×</button></td>
     <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
     <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
     <td><input class="inp-sm" type="text" id="br-type-${idx}" value="" list="promo-datalist" autocomplete="off" style="width:140px" placeholder="Promo/Type">
@@ -1678,7 +1717,7 @@ function renderBonuses(){
         <div class="pamount">${fmt$(b.bonusAmount)}</div>
         <div class="pdate">${fmtDt(b.createdAt)}</div>
         ${b.sourceType==='deposit_match'?'<div class="ptype">Deposit Match</div>':''}
-        ${b.notes?`<div class="pdate" style="color:#64748b">${b.notes}</div>`:''}
+        ${b.notes?`<div class="pdate" style="color:var(--tx4)">${b.notes}</div>`:''}
       </div>
       ${renderPcardActions(b,btOpts)}
     </div>`;
@@ -1715,14 +1754,14 @@ function renderPcardActions(b,btOpts){
   const method=getBonusTurnoverMethod();
   const bid=b.id;const ba=b.bonusAmount;
   if(method==='lay'){
-    const liabDisplay=b.layStake?`<div style="font-size:11px;color:#7c3aed;font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${b.layOdds} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
+    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${b.layOdds} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
     return `<div class="pinputs" style="flex-direction:column;gap:6px">
       ${liabDisplay}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
         <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
         <input class="inp-sm" type="number" id="lf-lstake-${bid}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${b.layStake||''}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lstake')">
-        <span id="lf-out-${bid}" style="font-size:11px;color:#22c55e;font-weight:700;align-self:center"></span>
+        <span id="lf-out-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${bid}','Win')">Win</button>
@@ -1736,7 +1775,7 @@ function renderPcardActions(b,btOpts){
       <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${bid}',this.value)">${btOpts}</select>
       <input class="inp-sm" type="number" id="pb-odds-${bid}" placeholder="Odds" step="0.01" min="1.01" value="${b.fixedOdds||''}" onkeydown="bonusFieldKey(event,'${bid}','odds')" oninput="updateBonusEV('${bid}')">
       <input class="inp-sm" type="number" id="pb-bsp-${bid}" placeholder="BSP" step="0.01" value="${b.bsp||''}" onkeydown="bonusFieldKey(event,'${bid}','bsp')" oninput="updateBonusEV('${bid}')">
-      <span id="pb-ev-${bid}" style="font-size:11px;color:#22c55e;font-weight:700;align-self:center"></span>
+      <span id="pb-ev-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       <button id="pb-win-${bid}" class="btn btn-s btn-sm" onclick="resolveBonus('${bid}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${bid}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${bid}')?.focus()}">Win</button>
       <button id="pb-loss-${bid}" class="btn btn-d btn-sm" onclick="resolveBonus('${bid}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${bid}')?.focus()}">Loss</button>
       <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
@@ -1762,7 +1801,7 @@ function calcInlineLay(id){
   if(!layStake){outEl.innerHTML='';return}
   const liability=Math.round(layStake*(layOdds-1)*100)/100;
   const convPct=backOdds?Math.round((backOdds-1)*0.90/(layOdds-0.10)*1000)/10:null;
-  const convStr=convPct!==null?(convPct<70?' <span style="color:#f59e0b">⚠️ '+convPct+'%</span>':' <span style="color:#22c55e">✓ '+convPct+'%</span>'):'';
+  const convStr=convPct!==null?(convPct<70?' <span style="color:var(--ev)">⚠️ '+convPct+'%</span>':' <span style="color:var(--up)">✓ '+convPct+'%</span>'):'';
   outEl.innerHTML=`Lay <strong>${fmt$(layStake)}</strong> | Liab <strong>${fmt$(liability)}</strong>${convStr}`;
 }
 function resolveLayBonus(id,result){
@@ -1870,8 +1909,8 @@ function calcBonus(){
   document.getElementById('cr-conv').textContent=conv+'%';
   const convCard=document.getElementById('cr-conv-card');
   if(convCard){
-    if(pass){convCard.style.background='#f0fdf4';convCard.style.borderColor='#bbf7d0';document.getElementById('cr-conv').style.color='#15803d';convCard.querySelector('div').style.color='#16a34a';}
-    else{convCard.style.background='#fef2f2';convCard.style.borderColor='#fecaca';document.getElementById('cr-conv').style.color='#b91c1c';convCard.querySelector('div').style.color='#dc2626';}
+    if(pass){convCard.style.background='color-mix(in srgb,var(--up) 10%,transparent)';convCard.style.borderColor='color-mix(in srgb,var(--up) 45%,transparent)';document.getElementById('cr-conv').style.color='var(--up)';convCard.querySelector('div').style.color='#22b573';}
+    else{convCard.style.background='color-mix(in srgb,var(--down) 10%,transparent)';convCard.style.borderColor='color-mix(in srgb,var(--down) 45%,transparent)';document.getElementById('cr-conv').style.color='var(--down)';convCard.querySelector('div').style.color='#ff4d40';}
   }
   const warn=document.getElementById('cr-warning');
   const balance=parseFloat(document.getElementById('calc-balance')?.value);
@@ -1976,8 +2015,8 @@ function updateCustomPreview(){
   const amt=parseFloat(document.getElementById('split-amount').value)||0;
   const rem=parseFloat((b.bonusAmount-amt).toFixed(2));
   const el=document.getElementById('split-custom-preview');
-  if(amt<=0||amt>=b.bonusAmount){el.textContent=amt>=b.bonusAmount?'Amount must be less than total bonus':'Enter an amount';el.style.color='#ef444499';return}
-  el.style.color='#64748b';
+  if(amt<=0||amt>=b.bonusAmount){el.textContent=amt>=b.bonusAmount?'Amount must be less than total bonus':'Enter an amount';el.style.color='#ff4d4099';return}
+  el.style.color='#7a8088';
   el.textContent=`Use ${fmt$(amt)} now → ${fmt$(rem)} stays pending`;
 }
 
@@ -2214,14 +2253,14 @@ function renderBonusData(bonuses,cfg){
     <div class="stat"><div class="stat-lbl">Overall Extraction</div><div class="stat-val bl">${fmtP(extR)}</div><div class="stat-sub">Across all bonus bets</div></div>
     <div class="stat"><div class="stat-lbl">Total Bonus Face</div><div class="stat-val mu">${fmt$(face)}</div></div>
     <div class="stat"><div class="stat-lbl">Win Rate</div><div class="stat-val bl">${fmtP(winR)}</div></div>
-    <div class="stat"><div class="stat-lbl">Deposit Matches</div><div class="stat-val" style="color:#a78bfa">${fmt$(dmFaceInRange)}</div></div>
+    <div class="stat"><div class="stat-lbl">Deposit Matches</div><div class="stat-val" style="color:var(--tx2)">${fmt$(dmFaceInRange)}</div></div>
   </div>`;
   el.innerHTML=typeRows.length>1?`<table><thead><tr><th>Type</th><th># Bets</th><th>W/L</th><th>Face</th><th>P&L</th><th>Extraction</th><th>Avg EV%</th></tr></thead><tbody>${typeRows.map(r=>`<tr>
     <td style="font-weight:600;color:var(--tx)">${r.type}</td><td>${r.bets}</td>
     <td><span class="g">${r.wins}W</span> / <span class="r">${r.losses}L</span></td>
     <td class="mu">${fmt$(r.face)}</td><td class="${clr(r.pnl)}">${fmt$(r.pnl)}</td>
     <td class="bl">${fmtP(r.ext)}</td><td class="am">${r.avgEV!=null?fmtP(r.avgEV):'-'}</td>
-  </tr>`).join('')}</tbody></table>`:'<div style="color:#64748b;font-size:12px;padding:4px 0">Only one bonus type — no breakdown needed.</div>';
+  </tr>`).join('')}</tbody></table>`:'<div style="color:var(--tx4);font-size:12px;padding:4px 0">Only one bonus type — no breakdown needed.</div>';
 }
 
 function renderPromoData(bets,bonuses,cfg){
@@ -2324,15 +2363,15 @@ function renderBookieData(bets,cfg){
     const ratio=pc>0?(npc/pc):null;
     const ratioOk=ratio!==null&&ratio>=0.95;
     const ratioStr=ratio===null?'-':(ratio*100).toFixed(0)+'%';
-    const ratioColor=ratio===null?'#64748b':ratioOk?'#22c55e':'#ef4444';
+    const ratioColor=ratio===null?'#7a8088':ratioOk?'#22b573':'#ff4d40';
     const npWithBsp=nonpromos.filter(b=>b.fixedOdds&&b.bsp&&b.result!=='Pending'&&b.result!=='Void');
     const avgRatio=npWithBsp.length?npWithBsp.reduce((s,b)=>s+(b.fixedOdds/b.bsp),0)/npWithBsp.length:null;
     const avgRatioStr=avgRatio!==null?(avgRatio*100).toFixed(1)+'%':'-';
-    const avgRatioColor=avgRatio===null?'#64748b':avgRatio>=0.95?'#22c55e':'#f59e0b';
+    const avgRatioColor=avgRatio===null?'#7a8088':avgRatio>=0.95?'#22b573':'#2f86ff';
     return{name,pc,npc,ratioStr,ratioColor,avgRatioStr,avgRatioColor};
   }).sort((a,b)=>b.pc-a.pc);
-  const behind=rows.filter(r=>r.ratioColor==='#ef4444');
-  if(statsEl)statsEl.innerHTML=behind.length?`<div style="font-size:11px;color:#ef4444;margin-bottom:6px">${behind.length} bookie${behind.length>1?'s':''} below 1:1 ratio: ${behind.map(r=>r.name).join(', ')}</div>`:'<div style="font-size:11px;color:#22c55e;margin-bottom:6px">All bookies at or above 1:1 non-promo ratio</div>';
+  const behind=rows.filter(r=>r.ratioColor==='#ff4d40');
+  if(statsEl)statsEl.innerHTML=behind.length?`<div style="font-size:11px;color:var(--down);margin-bottom:6px">${behind.length} bookie${behind.length>1?'s':''} below 1:1 ratio: ${behind.map(r=>r.name).join(', ')}</div>`:'<div style="font-size:11px;color:var(--up);margin-bottom:6px">All bookies at or above 1:1 non-promo ratio</div>';
   el.innerHTML=`<table><thead><tr><th>Bookie</th><th>Promos</th><th>Non-Promos</th><th>Ratio</th><th>Avg Price vs BSP</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.pc}</td><td>${r.npc}</td><td style="color:${r.ratioColor};font-weight:700">${r.ratioStr}</td><td style="color:${r.avgRatioColor}">${r.avgRatioStr}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -2527,7 +2566,7 @@ function renderAdjList(){
   const total=adjs.reduce((s,a)=>s+a.amount,0);
   el.innerHTML=`<div class="card"><table>
     <thead><tr><th>Date</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
-    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:#94a3b8">${a.notes||'-'}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
+    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${a.notes||'-'}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="${clr(total)}">${fmt$(total)}</td><td colspan="2"></td></tr></tfoot>
   </table></div>`;
 }
@@ -2753,9 +2792,9 @@ function renderBkList(){
   const bookies=ls(K.bookies,[]).filter(b=>!q||(b.alias||b.name).toLowerCase().includes(q));
   const el=document.getElementById('bookies-list');if(!el)return;
   el.innerHTML=bookies.map(b=>`<div class="srow">
-    <span style="flex:1;color:#cbd5e1;font-size:12px">${b.alias||b.name}</span>
+    <span style="flex:1;color:var(--tx2);font-size:12px">${b.alias||b.name}</span>
     <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
-    <span style="font-size:10px;color:#475569;min-width:44px">${b.active?'Active':'Off'}</span>
+    <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
     <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
   </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">No bookies match "${q}"</div>`;
 }
@@ -2945,10 +2984,10 @@ function renderBankBalances(){
             </div>`;
           }else if(inline==='set'){
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
-              <span style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase">Set Balance</span>
+              <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
               <input type="number" id="bank-amt-${a.id}" value="${bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
               <input type="text" id="bank-note-${a.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <button class="btn btn-sm" style="background:#f59e0b;color:#000;font-weight:700" onclick="bankConfirmSet('${a.id}')">Confirm Set</button>
+              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${a.id}')">Confirm Set</button>
               <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
             </div>`;
           }
@@ -2975,16 +3014,16 @@ function renderBankBalances(){
                 <div style="font-size:24px;font-weight:700" class="${bal>=0?'g':'r'}">${fmt$(bal)}</div>
               </div>
               <div class="flex gap-2" style="flex-wrap:wrap">
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','deposit')" style="color:#22c55e">＋ Deposit</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','withdraw')" style="color:#ef4444">－ Withdrawal</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','set')" style="color:#f59e0b">Set</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','deposit')" style="color:var(--up)">＋ Deposit</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','set')" style="color:var(--ev)">Set</button>
                 <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${a.id}')">${expanded?'Hide':'History'}</button>
               </div>
             </div>
             ${inlineHtml}${txnHtml}
           </div>`;
         }).join('')}
-        ${accounts.length>1?`<div class="card" style="border-color:#3b82f644;padding:12px 16px">
+        ${accounts.length>1?`<div class="card" style="border-color:color-mix(in srgb,var(--acc) 27%,transparent);padding:12px 16px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Total Bank</div>
           <div style="font-size:24px;font-weight:700" class="${total>=0?'g':'r'}">${fmt$(total)}</div>
         </div>`:''}
@@ -3062,10 +3101,10 @@ function renderBalances(){
       </div>`;
     } else if(inline==='set'){
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
-        <span style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase">Set Balance</span>
+        <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
         <input type="number" id="bal-amt-${b.id}" value="${b.bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
         <input type="text" id="bal-note-${b.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <button class="btn btn-sm" style="background:#f59e0b;color:#000;font-weight:700" onclick="balConfirmSet('${b.id}')">Confirm Set</button>
+        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${b.id}')">Confirm Set</button>
         <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
       </div>`;
     }
@@ -3092,7 +3131,7 @@ function renderBalances(){
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <div style="flex:1;min-width:100px">
           <div style="font-weight:700;font-size:13px;color:var(--tx)">${b.alias&&b.alias!==b.name?`${b.name} <span style="color:var(--tx4);font-size:11px">${b.alias}</span>`:b.name}</div>
-          <div style="font-size:10px;color:var(--tx5);margin-top:2px">${b.bets} bet${b.bets!==1?'s':''} · <span style="color:#22c55e">${b.wins}W</span>/<span style="color:#ef4444">${b.losses}L</span> ·${b.active?'Active':'Inactive'}${b.lastUsed?' · '+fmtD(b.lastUsed):''}</div>
+          <div style="font-size:10px;color:var(--tx5);margin-top:2px">${b.bets} bet${b.bets!==1?'s':''} · <span style="color:var(--up)">${b.wins}W</span>/<span style="color:var(--down)">${b.losses}L</span> ·${b.active?'Active':'Inactive'}${b.lastUsed?' · '+fmtD(b.lastUsed):''}</div>
         </div>
         <div style="text-align:right;min-width:72px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Balance</div>
@@ -3103,9 +3142,9 @@ function renderBalances(){
           <div style="font-size:17px;font-weight:700" class="${b.pnl>=0?'g':'r'}">${fmt$(b.pnl)}</div>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','deposit')" style="color:#22c55e">＋ Dep</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','withdraw')" style="color:#ef4444">－ With</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','set')" style="color:#f59e0b">Set</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','deposit')" style="color:var(--up)">＋ Dep</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','withdraw')" style="color:var(--down)">－ With</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','set')" style="color:var(--ev)">Set</button>
           <button class="btn btn-s btn-xs" onclick="balToggleTxns('${b.id}')">${expanded?'History ▼':'History ▶'}</button>
         </div>
       </div>
@@ -3114,7 +3153,7 @@ function renderBalances(){
         ${b.bets>0?`<span><span style="color:var(--tx5)">Cash P&L</span> <span class="${clr(b.cashP)}">${fmt$(b.cashP)}</span></span>`:''}
         ${b.bets>0?`<span><span style="color:var(--tx5)">Bonus P&L</span> <span class="${clr(b.bonP)}">${fmt$(b.bonP)}</span></span>`:''}
         ${b.bets>0?`<span><span style="color:var(--tx5)">EV</span> <span class="am">${fmt$(b.ev)}</span></span>`:''}
-        ${b.dmFace>0?`<span><span style="color:var(--tx5)">Dep. Matches</span> <span style="color:#a78bfa">${fmt$(b.dmFace)}</span></span>`:''}
+        ${b.dmFace>0?`<span><span style="color:var(--tx5)">Dep. Matches</span> <span style="color:var(--tx2)">${fmt$(b.dmFace)}</span></span>`:''}
       </div>`:''}
       ${inlineHtml}${txnHtml}
     </div>`;
@@ -3140,8 +3179,8 @@ function renderBalances(){
     <div class="card" style="display:flex;gap:20px;flex-wrap:wrap;padding:12px 16px">
       <div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Total Balance</div><div style="font-size:20px;font-weight:700;color:var(--tx)">${fmt$(totBal)}</div></div>
       <div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Total P&amp;L</div><div style="font-size:20px;font-weight:700" class="${totPnl>=0?'g':'r'}">${fmt$(totPnl)}</div></div>
-      <div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Total EV</div><div style="font-size:20px;font-weight:700;color:#f59e0b">${fmt$(totEV)}</div></div>
-      ${totDMFace>0?`<div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Deposit Matches</div><div style="font-size:20px;font-weight:700;color:#a78bfa">${fmt$(totDMFace)}</div></div>`:''}
+      <div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Total EV</div><div style="font-size:20px;font-weight:700;color:var(--ev)">${fmt$(totEV)}</div></div>
+      ${totDMFace>0?`<div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Deposit Matches</div><div style="font-size:20px;font-weight:700;color:var(--tx2)">${fmt$(totDMFace)}</div></div>`:''}
       <div><div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Bookies</div><div style="font-size:20px;font-weight:700;color:var(--tx)">${list.length}</div></div>
     </div>`;
   renderBankBalances();
@@ -3268,9 +3307,9 @@ function renderLearnVideos(){
   row.innerHTML=vids.map(v=>{
     const ready=!!v.src;
     return `<div ${ready?`onclick="openVideoModal('${v.id}')"`:''} style="flex-shrink:0;width:150px;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;overflow:hidden;${ready?'cursor:pointer':'opacity:.45;cursor:default'};transition:border-color .15s;position:relative"
-      ${ready?`onmouseover="this.style.borderColor='#3b82f6'" onmouseout="this.style.borderColor='var(--bdr)'"`:''}>
-      <div style="background:#0f172a;height:80px;display:flex;align-items:center;justify-content:center;font-size:28px">${ready?'▶️':'🔒'}</div>
-      ${ready?'':'<div style="position:absolute;top:6px;right:6px;background:#334155;color:#94a3b8;font-size:8px;font-weight:700;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:.05em">Soon</div>'}
+      ${ready?`onmouseover="this.style.borderColor='#2f86ff'" onmouseout="this.style.borderColor='var(--bdr)'"`:''}>
+      <div style="background:var(--bg);height:80px;display:flex;align-items:center;justify-content:center;font-size:28px">${ready?'▶️':'🔒'}</div>
+      ${ready?'':'<div style="position:absolute;top:6px;right:6px;background:var(--bdr);color:var(--tx3);font-size:8px;font-weight:700;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:.05em">Soon</div>'}
       <div style="padding:8px 10px">
         <div style="font-size:11px;font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:3px">${v.title}</div>
         <div style="font-size:10px;color:var(--tx5);line-height:1.3">${v.desc}</div>
@@ -3406,7 +3445,7 @@ function _renderMsg(role,text,container){
   const div=document.createElement('div');
   div.style.cssText=`display:flex;justify-content:${isUser?'flex-end':'flex-start'}`;
   const bubble=document.createElement('div');
-  bubble.style.cssText=`max-width:82%;padding:10px 13px;border-radius:${isUser?'14px 14px 4px 14px':'14px 14px 14px 4px'};font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:${isUser?'#3b82f6':'var(--surf)'};color:${isUser?'#fff':'var(--tx)'};border:${isUser?'none':'1px solid var(--bdr)'};`;
+  bubble.style.cssText=`max-width:82%;padding:10px 13px;border-radius:${isUser?'14px 14px 4px 14px':'14px 14px 14px 4px'};font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:${isUser?'#2f86ff':'var(--surf)'};color:${isUser?'#fff':'var(--tx)'};border:${isUser?'none':'1px solid var(--bdr)'};`;
   bubble.textContent=text;
   div.appendChild(bubble);
   container.appendChild(div);
