@@ -2049,6 +2049,16 @@ async function loadFreeProgress(){
     _freeProg[r.email.toLowerCase()]={opened:!!row,done:[...new Set(logged.map(a=>a.step))],
       profit:logged.reduce((t,a)=>t+(Number(a.amount)||0),0),lastActive:row?row.updated_at:null};
   });
+  // Signing in without logging anything saves no data, so ask for the real last sign-in for those
+  await Promise.all(list.filter(r=>!_freeProg[r.email.toLowerCase()].opened).map(async r=>{
+    const p=_freeProg[r.email.toLowerCase()];
+    try{
+      const a=await adminCall({action:'status',user_id:r.user_id});
+      if(a.error){p.unknown=true;return;}
+      const seen=a.data&&a.data.last_sign_in_at;
+      if(seen){p.opened=true;p.lastActive=seen;}
+    }catch(e){p.unknown=true;}
+  }));
 }
 // stage, and the message to send if they have gone quiet there
 function freeStage(l){
@@ -2059,6 +2069,7 @@ function freeStage(l){
   if(has('bonus1')||has('bonus2'))return{label:'1 bonus done',n:3,p,msg:'you are one bonus down. Need a hand finding a match for the second one?'};
   if(has('deposits'))return{label:'Deposits done',n:2,p,msg:'your deposits are done. Have your bonus bets shown up? Happy to help with the next step.'};
   if(p.opened)return{label:'Signed in, not started',n:1,p,msg:'saw you got in. Anything stopping you from starting? Happy to answer questions.'};
+  if(p.unknown)return{label:'Nothing logged yet',n:0,p,msg:'how are you going with the walkthrough? Happy to help you get started.'};
   return{label:'Not signed in yet',n:0,p,msg:'your account is ready. Sign in at matchedbtracker.com with the email you signed up with.'};
 }
 function freeStageHtml(l){
@@ -2122,8 +2133,9 @@ async function approveLead(id){
   if(r.error==='NO_ACCOUNT'){toast('No account from the form yet, so create one for them','err');freeFromLead(id);return;}
   if(r.error){toast('Error: '+r.error,'err');return;}
   await markLeadAccess(l.email);
-  if(r.emailSent)toast('Approved, and they have been emailed','ok');
-  else toast('Approved, but the email did not send: '+(r.emailError||'unknown error')+'. Tell them yourself.','err');
+  const res=r.data||{};
+  if(res.emailSent)toast('Approved, and they have been emailed','ok');
+  else toast('Approved, but the email did not send: '+(res.emailError||'unknown error')+'. Tell them yourself.','err');
 }
 function openLead(id){
   fillLeadSelects();
