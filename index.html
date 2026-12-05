@@ -1781,8 +1781,8 @@ function renderPcardActions(b,btOpts){
     return `<div class="pinputs" style="flex-direction:column;gap:6px">
       ${liabDisplay}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
-        <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
+        <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
+        <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
         <input class="inp-sm" type="number" id="lf-lstake-${bid}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${b.layStake||''}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lstake')">
         <span id="lf-out-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
@@ -1817,9 +1817,9 @@ function calcInlineLay(id){
   const stakeEl=document.getElementById('lf-lstake-'+id);
   const outEl=document.getElementById('lf-out-'+id);
   if(!outEl)return;
+  const autoStake=backOdds>1&&layOdds>1?Math.round(b.bonusAmount*(backOdds-1)/(layOdds-0.10)*100)/100:0;
+  if(stakeEl&&stakeEl.dataset.manual!=='1')stakeEl.value=autoStake||'';
   if(!layOdds||layOdds<=1){outEl.innerHTML='';return}
-  const autoStake=backOdds?Math.round(b.bonusAmount*(backOdds-1)/(layOdds-0.10)*100)/100:0;
-  if(stakeEl&&!stakeEl.value&&autoStake&&stakeEl.dataset.manual!=='1'){stakeEl.value=autoStake;}
   const layStake=parseFloat(stakeEl?.value)||autoStake;
   if(!layStake){outEl.innerHTML='';return}
   const liability=Math.round(layStake*(layOdds-1)*100)/100;
