@@ -26,6 +26,7 @@ form .pw button{width:auto;padding:0 14px;font-size:12px;background:#272a30;colo
 body.light form .pw button{background:#e2e4e8;color:#0b0c0e}
 .err{color:#ff5a4e;font-size:13px;min-height:20px;margin-top:10px}
 .small{font-size:11px;color:#6c727a;margin-top:22px}
+.small a{color:inherit;text-decoration:underline}
 .hp{position:absolute;left:-9999px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top button{width:auto;padding:7px 12px;font-size:11px;background:#272a30;color:#f5f6f7}
@@ -57,6 +58,7 @@ body.light .err{color:#e02b1f}
       <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="check"><input id="over18" type="checkbox"> I am 18 or over</label>
       <button id="btn" type="submit">Send</button>
+      <p class="small" style="margin-top:12px">By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the walkthrough.</p>
       <div class="err" id="err" role="alert"></div>
     </form>
   </div>
@@ -65,6 +67,7 @@ body.light .err{color:#e02b1f}
     <p>Thanks, we have your details. We check each person before opening an account.</p>
     <p>We will email you once you are approved, usually within a day or two. Then sign in with this email and the password you just chose. Check your spam folder, and there is no need to sign up again.</p>
   </div>
+  <p class="small"><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refunds/">Refunds</a></p>
   </main>
 <script>
 const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
