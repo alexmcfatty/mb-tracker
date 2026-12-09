@@ -509,6 +509,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
       <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
+      <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
     </div>
 
     <!-- Agent status -->
@@ -3298,6 +3299,17 @@ function deleteTxn(txnId,bookieId){
 function balToggleTxns(id){
   if(_balExpanded.has(id))_balExpanded.delete(id);else _balExpanded.add(id);
   renderBalances();
+}
+
+// ── PRACTICE SIMULATOR ───────────────────────────────────────
+// learn-sim.js holds the practice game (made-up prices, nothing saved but a best score). Loaded the first time it is opened.
+function openPractice(){
+  if(window.startLaySim){window.startLaySim();return;}
+  const el=document.createElement('script');
+  el.src='learn-sim.js?v=1';
+  el.onload=()=>window.startLaySim();
+  el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
+  document.body.appendChild(el);
 }
 
 // ── LEARNING VIDEOS ──────────────────────────────────────────
