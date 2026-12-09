@@ -265,7 +265,7 @@ body.light .debug-box{background:var(--inp)}
     <div id="view-leads" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
         <div style="font-size:18px;font-weight:700">Leads</div>
-        <button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button>
+        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
       </div>
       <div class="lstats" id="lstats"></div>
       <div id="joinfunnel" style="margin:0 0 14px;font-size:12px;color:var(--tx3)"></div>
@@ -344,6 +344,16 @@ body.light .debug-box{background:var(--inp)}
   </div>
 </div>
 
+<div class="modal" id="paymsgmodal">
+  <div class="mbox" style="max-width:480px">
+    <button class="mclose" onclick="closePayMsg()">✕</button>
+    <div class="mtitle">Payment message</div>
+    <div class="msub" style="margin-bottom:10px">What you send someone who is ready to pay. <b>{name}</b> becomes their first name. Open any lead and press Copy payment message. It is saved privately in your database, never in the code.</div>
+    <textarea id="paymsg-text" style="width:100%;min-height:150px" placeholder="Hi {name}, here is how to pay for Premium: ..."></textarea>
+    <button class="btn btn-p" style="width:100%;padding:10px;margin-top:10px" onclick="savePayMsg()">Save</button>
+  </div>
+</div>
+
 <div class="modal" id="alertsmodal">
   <div class="mbox" style="max-width:480px">
     <button class="mclose" onclick="closeAlerts()">✕</button>
@@ -417,6 +427,7 @@ body.light .debug-box{background:var(--inp)}
     <label>Notes</label><textarea id="l-notes"></textarea>
     <div style="display:flex;gap:8px;align-items:center">
       <button class="btn btn-p" id="l-save" style="flex:1;padding:10px" onclick="saveLead()">Save lead</button>
+      <button class="btn btn-s" id="l-pay" style="padding:10px;display:none" onclick="copyPayMsg()">Copy payment message</button>
       <button class="btn btn-s" id="l-del" style="padding:10px;display:none;color:var(--r)" onclick="deleteLead()">Delete</button>
     </div>
     <div class="auth-err" id="l-err"></div>
@@ -1209,11 +1220,20 @@ function renderAccount(s){
 }
 async function upgradeFree(){
   const s=_detail;if(!s)return;
-  if(!confirm('Give '+s.displayName+' the full tracker and AI coach? Same login, and what they have logged stays.'))return;
+  if(!confirm('Give '+s.displayName+' the full tracker and AI coach, and email them? Same login, and what they have logged stays.'))return;
+  const amtRaw=prompt('How much did they pay? Leave blank to skip recording the payment.');
+  if(amtRaw===null)return;
+  const amt=amtRaw.trim()===''?null:parseFloat(amtRaw);
+  if(amt!==null&&(!isFinite(amt)||amt<0)){toast('Enter the amount as a number, or leave it blank','err');return;}
   const r=await adminCall({action:'upgrade',user_id:s.userId});
   if(r.error){toast('Error: '+r.error,'err');return;}
+  const res=r.data||{};
+  if(amt!==null&&s.email){
+    const{error:pe}=await supa.from('pipeline').upsert({name:s.displayName,email:s.email.toLowerCase(),paid:true,paid_amount:amt,paid_date:todayISO(),updated_at:new Date().toISOString()},{onConflict:'email'});
+    if(pe)toast('Upgraded, but the payment was not recorded: '+pe.message,'err');
+  }
   _free.delete(s.userId);delete _acct[s.userId];
-  toast(s.displayName+' upgraded. Ask them to close and reopen the app.','ok');
+  toast(res.emailSent?s.displayName+' upgraded and emailed.':s.displayName+' upgraded, but the email did not send ('+(res.emailError||'unknown error')+'). Tell them yourself.',res.emailSent?'ok':'err');
   closeDetail();loadStudents();
 }
 async function toggleAi(){
@@ -1942,6 +1962,29 @@ function toggleNotifs(){
   document.getElementById('ndot').style.display='none';
 }
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
+// ── PAYMENT MESSAGE ───────────────────────────────────────────────────────
+async function getPayMsg(){
+  const{data}=await supa.from('coach_settings').select('value').eq('key','payment_message').maybeSingle();
+  return (data&&data.value&&data.value.text)||'';
+}
+async function openPayMsg(){
+  document.getElementById('paymsg-text').value=await getPayMsg();
+  document.getElementById('paymsgmodal').classList.add('open');
+}
+function closePayMsg(){document.getElementById('paymsgmodal').classList.remove('open');}
+async function savePayMsg(){
+  const ok=await saveEmpire('payment_message',{text:document.getElementById('paymsg-text').value});
+  if(ok){toast('Saved','ok');closePayMsg();}
+}
+async function copyPayMsg(){
+  const name=(document.getElementById('l-name').value||'').trim().split(' ')[0]||'there';
+  const tpl=await getPayMsg();
+  if(!tpl.trim()){toast('Write your payment message first (Payment message button)','err');return;}
+  const text=tpl.split('{name}').join(name);
+  try{await navigator.clipboard.writeText(text);toast('Payment message copied','ok');}
+  catch(e){prompt('Copy this message:',text);}
+}
+
 // ── PHONE ALERTS (Telegram) ───────────────────────────────────────────────
 const ALERT_LABELS=[
   ['new_signup','New sign-up waiting for approval'],
@@ -2263,6 +2306,7 @@ function openLead(id){
   document.getElementById('l-err').textContent='';
   document.getElementById('l-save').disabled=false;
   document.getElementById('l-del').style.display=l?'block':'none';
+  document.getElementById('l-pay').style.display=l?'block':'none';
   document.getElementById('leadmodal').classList.add('open');
   if(!l)setTimeout(()=>document.getElementById('l-name').focus(),50);
 }

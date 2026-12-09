@@ -4,7 +4,7 @@
 //   set_ai_access   { enabled }   turn the AI coach on or off for them
 //   set_disabled    { disabled }  block or allow their login (their data is kept)
 //   reset_password  { password, email_it }  set a new password, optionally email it to them
-//   upgrade         turn a free account into a full one (same login, same data, AI coach on)
+//   upgrade         turn a free account into a full one (same login, same data, AI coach on) and email them
 //
 // Secrets (only needed for emailing a new password; the same two create-student uses):
 //   RESEND_API_KEY, WELCOME_FROM
@@ -107,6 +107,24 @@ async function approvalEmail(user: { user_metadata?: Record<string, unknown>; ap
   return await sendApprovedEmail(name, email, setupLink);
 }
 
+async function sendUpgradeEmail(name: string, email: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("WELCOME_FROM");
+  if (!resendKey || !from) return { emailSent: false, emailError: "Email is not set up yet" };
+  const link = "https://matchedbtracker.com/?signin=" + encodeURIComponent(email);
+  const note = "18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.";
+  const text = `Hi ${name},\n\nYou're upgraded to Premium.\n\nYour login is the same as before. Close the app and open it again, then sign in and you'll see the full tracker (Dashboard, Log Bet, Bonuses, Data and Balances) and your AI coach. Everything you logged in the free walkthrough is kept.\n\nThe videos in the Learn tab and your AI coach take you through the course checkpoints, and we keep an eye on your progress.\n\nSign in: ${link}\n\nStuck? Message us on Telegram. Please do not reply to this email, it is not monitored.\n\n${note}`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p><b>You're upgraded to Premium.</b></p><p>Your login is the same as before. Close the app and open it again, then sign in and you'll see the full tracker (Dashboard, Log Bet, Bonuses, Data and Balances) and your AI coach. Everything you logged in the free walkthrough is kept.</p><p>The videos in the Learn tab and your AI coach take you through the course checkpoints, and we keep an eye on your progress.</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">Sign in</a></p><p style="font-size:12px;color:#4A5A75">Stuck? Message us on Telegram. Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
+  const resp = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [email], subject: "You're upgraded to Premium", text, html }),
+  });
+  if (resp.ok) return { emailSent: true, emailError: null };
+  const detail = await resp.json().catch(() => ({}));
+  return { emailSent: false, emailError: detail?.message || `Email provider error ${resp.status}` };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -201,7 +219,9 @@ Deno.serve(async (req) => {
         const { error: aiErr } = await admin.from("ai_access").insert({ user_id: userId, name: displayName, granted_at: new Date().toISOString() });
         if (aiErr) return json({ error: "Upgraded, but could not turn the AI coach on: " + aiErr.message }, 500);
       }
-      return json({ ok: true });
+      // Tell them what they have now. The upgrade has already happened, so an email problem is only reported.
+      const mail = targetEmail ? await sendUpgradeEmail(displayName, targetEmail) : { emailSent: false, emailError: "No email address on file" };
+      return json({ ok: true, ...mail });
     }
 
     if (action === "set_disabled") {
