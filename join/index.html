@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>MB Tracker: sign up</title>
+<title>MB Tracker: get your spot</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -45,27 +45,23 @@ body.light .err{color:#e02b1f}
 <main>
   <div class="top"><div class="brand">MB TRACKER</div><button type="button" id="theme">Light mode</button></div>
   <div id="form-view">
-    <h1>Make your first profit</h1>
-    <p>A free step-by-step walkthrough inside our tracker. Leave your details and choose a password. We check each person before opening the account.</p>
+    <h1>Get your spot</h1>
+    <p>A free step-by-step walkthrough inside our tracker. It takes 20 seconds: just your name and email. We approve everyone personally, usually within a day, then email you a link to choose a password and start.</p>
     <div class="notice"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>
     <form id="f" novalidate>
       <label for="name">Name</label><input id="name" type="text" autocomplete="name" maxlength="80">
       <label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="200">
-      <label for="password">Create a password (8 or more characters) <b style="color:#e8b84a;letter-spacing:.05em">(remember this)</b></label>
-      <div class="pw"><input id="password" type="password" autocomplete="new-password" maxlength="72"><button type="button" id="show">Show</button></div>
-      <label for="phone">Phone (optional)</label><input id="phone" type="tel" autocomplete="tel" maxlength="30">
-      <label for="heard">How did you hear about us? (optional)</label><input id="heard" type="text" maxlength="80">
       <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="check"><input id="over18" type="checkbox"> I am 18 or over</label>
-      <button id="btn" type="submit">Send</button>
+      <button id="btn" type="submit">Get my spot</button>
       <p class="small" style="margin-top:12px">By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the walkthrough.</p>
       <div class="err" id="err" role="alert"></div>
     </form>
   </div>
   <div id="done-view" style="display:none">
-    <h1>Waiting for verification</h1>
+    <h1>You're on the list</h1>
     <p>Thanks, we have your details. We check each person before opening an account.</p>
-    <p>We will email you once you are approved, usually within a day or two. Then sign in with this email and the password you just chose. Check your spam folder, and there is no need to sign up again.</p>
+    <p>We will email you once you are approved, usually within a day. The email has a button to choose your password and start. Check your spam folder, and there is no need to sign up again.</p>
   </div>
   <p class="small"><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refunds/">Refunds</a></p>
   </main>
@@ -75,13 +71,17 @@ const $=id=>document.getElementById(id);
 function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
 try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
 $('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
-$('show').addEventListener('click',()=>{const p=$('password'),hide=p.type==='text';p.type=hide?'password':'text';$('show').textContent=hide?'Show':'Hide';});
+// Anonymous counters (no name, email or ID): how many open the page, and how many start typing
+const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40);
+function ping(event){try{fetch(URL_+'/functions/v1/free-signup',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({event})}).catch(()=>{});}catch(e){}}
+ping('view');
+let started=false;
+$('f').addEventListener('input',()=>{if(!started){started=true;ping('start');}});
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
-  const body={name:$('name').value.trim(),email:$('email').value.trim(),phone:$('phone').value.trim(),heard:$('heard').value.trim(),website:$('website').value,over18:$('over18').checked,password:$('password').value};
+  const body={name:$('name').value.trim(),email:$('email').value.trim(),heard:SRC,website:$('website').value,over18:$('over18').checked};
   const err=$('err');err.textContent='';
   if(!body.name||!body.email){err.textContent='Enter your name and email.';return;}
-  if(body.password.length<8){err.textContent='Choose a password of at least 8 characters.';return;}
   if(!body.over18){err.textContent='You need to be 18 or over.';return;}
   $('btn').disabled=true;$('btn').textContent='Sending…';
   try{
@@ -91,7 +91,7 @@ $('f').addEventListener('submit',async e=>{
     $('form-view').style.display='none';$('done-view').style.display='block';
   }catch(ex){
     err.textContent=ex.message==='Failed to fetch'?'Could not send. Check your connection and try again.':ex.message;
-    $('btn').disabled=false;$('btn').textContent='Send';
+    $('btn').disabled=false;$('btn').textContent='Get my spot';
   }
 });
 </script>

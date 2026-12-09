@@ -267,6 +267,7 @@ body.light .debug-box{background:var(--inp)}
         <button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button>
       </div>
       <div class="lstats" id="lstats"></div>
+      <div id="joinfunnel" style="margin:0 0 14px;font-size:12px;color:var(--tx3)"></div>
       <div class="lbar">
         <input type="text" id="lsearch" placeholder="Search name, phone, notes" oninput="renderLeads()">
         <select id="lfstatus" onchange="renderLeads()"><option value="">All statuses</option></select>
@@ -2026,6 +2027,18 @@ async function loadLeads(){
   }
   _leads=data||[];_leadsLoaded=true;renderLeads();
   await loadFreeProgress();renderLeads();
+  loadJoinFunnel();
+}
+// Sign-up page drop-off, last 7 days: opened the page -> started the form -> sent it
+async function loadJoinFunnel(){
+  const el=document.getElementById('joinfunnel');if(!el)return;
+  const since=new Date(Date.now()-7*86400000).toISOString();
+  const n=async ev=>{const{count,error}=await supa.from('join_events').select('id',{count:'exact',head:true}).eq('event',ev).gte('created_at',since);return error?null:(count||0);};
+  const[views,starts]=await Promise.all([n('view'),n('start')]);
+  if(views===null){el.innerHTML='Sign-up page counts need supabase/join_events.sql run once in the Supabase SQL editor.';return;}
+  const sent=_leads.filter(l=>l.source==='Free sign-up'&&l.created_at&&l.created_at>=since).length;
+  const pc=(a,b)=>b?' ('+Math.round(a/b*100)+'%)':'';
+  el.innerHTML='<b style="color:var(--tx)">Sign-up page, last 7 days:</b> '+views+' opened \u2192 '+starts+' started the form'+pc(starts,views)+' \u2192 '+sent+' sent'+pc(sent,starts)+'. <span style="color:var(--tx5)">Page opens include refreshes and your own visits.</span>';
 }
 
 // ── FREE WALKTHROUGH PROGRESS ─────────────────────────────────────────────
@@ -2105,7 +2118,7 @@ function renderLeads(){
     <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
-    <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?'<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> ':l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
+    <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?'<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> ':l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
     `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
 }
 function freeFromLead(id){
@@ -2136,6 +2149,15 @@ async function approveLead(id){
   const res=r.data||{};
   if(res.emailSent)toast('Approved, and they have been emailed','ok');
   else toast('Approved, but the email did not send: '+(res.emailError||'unknown error')+'. Tell them yourself.','err');
+}
+async function resendSetup(id){
+  const l=_leads.find(x=>x.id===id);if(!l)return;
+  if(!confirm('Email '+l.name+' a fresh link to choose their password?'))return;
+  const r=await adminCall({action:'resend_setup',email:l.email});
+  if(r.error){toast(r.error==='NO_ACCOUNT'?'They have no form account, so use Add student instead':'Error: '+r.error,'err');return;}
+  const res=r.data||{};
+  if(res.emailSent)toast('New link sent','ok');
+  else toast('The email did not send: '+(res.emailError||'unknown error')+'. Tell them yourself.','err');
 }
 function openLead(id){
   fillLeadSelects();
