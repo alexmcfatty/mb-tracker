@@ -228,6 +228,7 @@ body.light .debug-box{background:var(--inp)}
     <div class="hright">
       <button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button>
       <button class="btn btn-s btn-sm" onclick="loadStudents()">↻ Refresh</button>
+      <span onclick="downloadBackup()" id="bk-btn" title="Download a copy of all your data" style="cursor:pointer;font-size:12px;color:var(--tx3)">Backup</span>
       <span onclick="openAlerts()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Phone alerts</span>
       <span onclick="toggleNotifs()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Notifications <span class="ndot" id="ndot" style="display:none"></span></span>
       <button class="btn btn-s btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
@@ -341,6 +342,15 @@ body.light .debug-box{background:var(--inp)}
     <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:2px 0 12px;cursor:pointer"><input type="checkbox" id="as-free"> Free account (free course only, no AI coach)</label>
     <button class="btn btn-p" id="as-btn" style="width:100%;padding:10px" onclick="submitAddStudent()">Create and send email</button>
     <div class="auth-err" id="as-err"></div>
+  </div>
+</div>
+
+<div class="modal" id="ubkmodal">
+  <div class="mbox" style="max-width:520px">
+    <button class="mclose" onclick="closeUserBackups()">\u2715</button>
+    <div class="mtitle">Account backups</div>
+    <div class="msub" style="margin-bottom:10px" id="ubk-sub"></div>
+    <div id="ubk-list" style="max-height:340px;overflow-y:auto;font-size:13px"></div>
   </div>
 </div>
 
@@ -708,6 +718,7 @@ async function loadStudents(){
   _labels={};(lRows||[]).forEach(r=>{_labels[r.user_id]=r;});
   const{data:sRows}=await supa.from('coach_settings').select('key,value');
   const nc=(sRows||[]).find(r=>r.key==='not_counted');if(nc)_emp.notCounted=nc.value||[];
+  const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
   const{data:fRows}=await supa.from('free_users').select('user_id');
   _free=new Set((fRows||[]).map(r=>r.user_id));
   fillLabelFilters();
@@ -1216,7 +1227,7 @@ function renderAccount(s){
   el.innerHTML=`<span>${a.created_at?'Account made '+fmtLD(a.created_at)+' · ':''}${seen}</span>
     <button class="btn btn-xs btn-s" onclick="toggleAi()" style="color:${a.ai_access?'var(--g)':'var(--am)'}">AI coach: ${a.ai_access?'ON':'OFF'}</button>
     <button class="btn btn-xs btn-s" onclick="toggleLogin()" style="color:${a.disabled?'var(--r)':'var(--g)'}">Login: ${a.disabled?'DISABLED':'allowed'}</button>
-    <button class="btn btn-xs btn-s" onclick="openPw()">Reset password</button>${_free.has(s.userId)?' <button class="btn btn-xs btn-p" onclick="upgradeFree()">Upgrade to full</button>':''}`;
+    <button class="btn btn-xs btn-s" onclick="openPw()">Reset password</button> <button class="btn btn-xs btn-s" onclick="openUserBackups()">Backups</button>${_free.has(s.userId)?' <button class="btn btn-xs btn-p" onclick="upgradeFree()">Upgrade to full</button>':''}`;
 }
 async function upgradeFree(){
   const s=_detail;if(!s)return;
@@ -1962,6 +1973,72 @@ function toggleNotifs(){
   document.getElementById('ndot').style.display='none';
 }
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
+// ── BACKUP ────────────────────────────────────────────────────────────────
+// A copy of everything the dashboard can read, saved to a file on this computer. Run it weekly and keep the file somewhere safe.
+const BACKUP_TABLES=['user_data','leads','pipeline','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb'];
+function setBackupAge(at){
+  const el=document.getElementById('bk-btn');if(!el)return;
+  const d=at?Math.floor((Date.now()-new Date(at))/86400000):null;
+  el.textContent=d===null?'Backup (never)':'Backup ('+(d<=0?'today':d+'d ago')+')';
+  el.style.color=d===null||d>7?'var(--am)':'var(--tx3)';
+}
+async function downloadBackup(){
+  toast('Preparing your backup...','ok');
+  const out={made_at:new Date().toISOString(),by:(_user&&_user.email)||null,tables:{}};
+  const problems=[];
+  for(const t of BACKUP_TABLES){
+    let rows=[],from=0;
+    for(;;){
+      const{data,error}=await supa.from(t).select('*').range(from,from+999);
+      if(error){problems.push(t+': '+error.message);break;}
+      rows=rows.concat(data||[]);
+      if(!data||data.length<1000)break;
+      from+=1000;
+    }
+    out.tables[t]=rows;
+  }
+  const{data:em}=await supa.rpc('get_student_emails');
+  out.student_emails=em||[];
+  const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='mb-backup-'+out.made_at.slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  const counts={};Object.keys(out.tables).forEach(k=>{counts[k]=out.tables[k].length;});
+  if(!problems.length){await saveEmpire('last_backup',{at:out.made_at,counts});setBackupAge(out.made_at);}
+  toast(problems.length?'Backup saved, but these failed: '+problems.join('; '):'Backup downloaded. Keep the file somewhere safe.',problems.length?'err':'ok');
+}
+
+// ── ACCOUNT BACKUPS (daily snapshots, restore one account) ────────────────
+async function openUserBackups(){
+  const s=_detail;if(!s)return;
+  document.getElementById('ubkmodal').classList.add('open');
+  document.getElementById('ubk-sub').textContent='Daily snapshots of '+s.displayName+' (kept 14 days). Restoring replaces their current data with the chosen snapshot, and first saves what is there now so you can undo it.';
+  const list=document.getElementById('ubk-list');list.textContent='Loading...';
+  const{data,error}=await supa.from('user_data_backups').select('id,taken_at,source,bets,bonuses').eq('user_id',s.userId).order('taken_at',{ascending:false}).limit(40);
+  if(error){list.textContent='Could not load backups: '+error.message+'. Run supabase/backups.sql in Supabase first.';return;}
+  if(!data.length){list.textContent='No snapshots yet. The first one is taken at the next daily run.';return;}
+  const nowBets=(s.bets||[]).length,nowBon=(s.bonuses||[]).length;
+  list.replaceChildren(...data.map(b=>{
+    const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bdr)';
+    const left=document.createElement('div');
+    left.textContent=new Date(b.taken_at).toLocaleString('en-AU')+(b.source==='pre-restore'?' (saved before a restore)':'')+' \u00b7 '+(b.bets||0)+' bets, '+(b.bonuses||0)+' bonuses';
+    const btn=document.createElement('button');btn.className='btn btn-xs btn-s';btn.textContent='Restore';
+    btn.addEventListener('click',()=>restoreUserBackup(b,nowBets,nowBon));
+    row.append(left,btn);return row;
+  }));
+}
+function closeUserBackups(){document.getElementById('ubkmodal').classList.remove('open');}
+async function restoreUserBackup(b,nowBets,nowBon){
+  const s=_detail;if(!s)return;
+  const when=new Date(b.taken_at).toLocaleString('en-AU');
+  if(!confirm('Restore '+s.displayName+' to the snapshot from '+when+'?\n\nSnapshot: '+(b.bets||0)+' bets, '+(b.bonuses||0)+' bonuses.\nNow: '+nowBets+' bets, '+nowBon+' bonuses.\n\nTheir current data is saved first, so you can undo this. If their phone has entries newer than the snapshot, the app may add them back when it syncs.'))return;
+  const{error}=await supa.rpc('restore_user_data',{p_backup:b.id});
+  if(error){toast('Restore failed: '+error.message,'err');return;}
+  toast('Restored. Ask them to close and reopen the app.','ok');
+  closeUserBackups();loadStudents();
+}
+
 // ── PAYMENT MESSAGE ───────────────────────────────────────────────────────
 async function getPayMsg(){
   const{data}=await supa.from('coach_settings').select('value').eq('key','payment_message').maybeSingle();
