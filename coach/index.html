@@ -228,6 +228,7 @@ body.light .debug-box{background:var(--inp)}
     <div class="hright">
       <button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button>
       <button class="btn btn-s btn-sm" onclick="loadStudents()">↻ Refresh</button>
+      <span onclick="openAlerts()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Phone alerts</span>
       <span onclick="toggleNotifs()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Notifications <span class="ndot" id="ndot" style="display:none"></span></span>
       <button class="btn btn-s btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
       <button class="btn btn-s btn-sm" onclick="doSignOut()">Sign Out</button>
@@ -340,6 +341,15 @@ body.light .debug-box{background:var(--inp)}
     <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:2px 0 12px;cursor:pointer"><input type="checkbox" id="as-free"> Free account (free course only, no AI coach)</label>
     <button class="btn btn-p" id="as-btn" style="width:100%;padding:10px" onclick="submitAddStudent()">Create and send email</button>
     <div class="auth-err" id="as-err"></div>
+  </div>
+</div>
+
+<div class="modal" id="alertsmodal">
+  <div class="mbox" style="max-width:480px">
+    <button class="mclose" onclick="closeAlerts()">✕</button>
+    <div class="mtitle">Phone alerts</div>
+    <div class="msub" style="margin-bottom:14px">Alerts go to your Telegram, on your phone and laptop. Switch each one on or off below.</div>
+    <div id="alerts-body" style="font-size:13px;line-height:1.6">Loading…</div>
   </div>
 </div>
 
@@ -1932,6 +1942,82 @@ function toggleNotifs(){
   document.getElementById('ndot').style.display='none';
 }
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
+// ── PHONE ALERTS (Telegram) ───────────────────────────────────────────────
+const ALERT_LABELS=[
+  ['new_signup','New sign-up waiting for approval'],
+  ['waiting','A sign-up has waited more than 6 hours'],
+  ['way_out','A student bets way outside criteria ($10+ odds)'],
+  ['bonus_low','A bonus bet is backed under $7 odds'],
+  ['out_range','Any bet outside $1.70 to $4.50 (can be noisy)'],
+  ['first_bet','A student logs their first bet'],
+  ['daily_brief','Daily brief (about 8am Sydney)'],
+  ['smoke_fail','The site stops working, or recovers']
+];
+let _alertState=null;
+async function callAlerts(body){
+  const{data,error}=await supa.functions.invoke('coach-alerts',{body});
+  if(error){
+    let msg=error.message;
+    try{const j=await error.context.json();if(j&&j.error)msg=j.error;}catch(e){}
+    return{error:msg};
+  }
+  if(data&&data.error)return{error:data.error};
+  return{data};
+}
+function closeAlerts(){document.getElementById('alertsmodal').classList.remove('open');}
+async function openAlerts(){
+  document.getElementById('alertsmodal').classList.add('open');
+  const r=await callAlerts({action:'status'});
+  if(r.error){document.getElementById('alerts-body').innerHTML='<div style="color:var(--r)">Alerts are not set up yet: '+escL(r.error)+'. Deploy the coach-alerts function and run supabase/coach_alerts.sql first.</div>';return;}
+  _alertState=r.data;renderAlerts();
+}
+function renderAlerts(){
+  const st=_alertState,el=document.getElementById('alerts-body');
+  let h='';
+  if(!st.token_set){
+    h+=`<div style="margin-bottom:12px"><b>Set up Telegram (about 5 minutes, once)</b><ol style="margin:6px 0 0 18px;padding:0">
+      <li>In Telegram, message <b>@BotFather</b>, send <b>/newbot</b> and follow the prompts. It gives you a token.</li>
+      <li>In Supabase, open Edge Functions, then Secrets, and add <b>TELEGRAM_BOT_TOKEN</b> with that token.</li>
+      <li>Open your new bot in Telegram and press <b>Start</b>.</li>
+      <li>Come back here, reopen this window and press Connect.</li></ol></div>`;
+  }else if(!st.connected){
+    h+=`<div style="margin-bottom:12px">The bot token is saved. Now open your bot in Telegram and press <b>Start</b>, then press Connect.</div><button class="btn btn-p btn-sm" onclick="connectAlerts()">Connect</button>`;
+  }else{
+    h+=`<div style="margin-bottom:12px"><span class="g" style="font-weight:700">\u2713 Connected</span> <button class="btn btn-s btn-xs" onclick="testAlerts()">Send test</button> <button class="btn btn-s btn-xs" onclick="connectAlerts()">Reconnect</button></div>`;
+  }
+  if(st.connected){
+    h+=ALERT_LABELS.map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
+    h+=`<div style="margin-top:14px"><button class="btn btn-s btn-xs" onclick="previewAlerts()">Preview what would send now</button><pre id="alerts-preview" style="white-space:pre-wrap;font-size:11px;color:var(--tx3);margin:8px 0 0"></pre></div>`;
+  }
+  el.innerHTML=h;
+}
+async function connectAlerts(){
+  const r=await callAlerts({action:'connect'});
+  if(r.error){toast(r.error,'err');return;}
+  toast('Connected. Check Telegram.','ok');openAlerts();
+}
+async function testAlerts(){
+  const r=await callAlerts({action:'test'});
+  toast(r.error?'Test failed: '+r.error:'Test sent. Check Telegram.',r.error?'err':'ok');
+}
+async function saveAlertOn(key,val){
+  const{data:row}=await supa.from('coach_settings').select('value').eq('key','alerts').maybeSingle();
+  const cur=(row&&row.value)||{};
+  const value={chat_id:cur.chat_id||null,on:{...(cur.on||{}),[key]:val}};
+  const ok=await saveEmpire('alerts',value);
+  if(ok){_alertState.on[key]=val;toast(val?'On':'Off','ok');}
+  else renderAlerts();
+}
+async function previewAlerts(){
+  const out=document.getElementById('alerts-preview');out.textContent='Checking…';
+  const lines=[];
+  for(const mode of['scan','smoke']){
+    const r=await callAlerts({action:'run',mode,dry:true});
+    if(r.error){lines.push(mode+': error '+r.error);continue;}
+    (r.data.results||[]).forEach(x=>lines.push('\u2022 '+x.text));
+  }
+  out.textContent=lines.length?lines.join('\n'):'Nothing to send right now.';
+}
 function openAddStudent(){
   ['as-name','as-email','as-pass'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('as-err').textContent='';
