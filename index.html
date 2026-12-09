@@ -1009,8 +1009,8 @@ async function maybeFreeMode(){
   try{const{data}=await supa.auth.getUser();if(data&&data.user)user=data.user;}catch(e){}
   const free=user.app_metadata&&user.app_metadata.plan==='free';
   // Accounts made on the two-field join form still need to choose a password (the emailed link signs them in once).
-  // Keep asking on every visit until they have, so they can sign in next time.
-  if(free&&user.app_metadata.set_password===true&&!(user.user_metadata&&user.user_metadata.password_set)){
+  // Keep asking on every visit until they have, so they can sign in next time. Free or upgraded, so an upgrade can't skip it.
+  if(user.app_metadata&&user.app_metadata.set_password===true&&!(user.user_metadata&&user.user_metadata.password_set)){
     const m=document.getElementById('invite-modal');
     if(m){const t=m.querySelector('p');if(t)t.textContent='Choose a password so you can sign in next time.';m.classList.add('open');}
   }
