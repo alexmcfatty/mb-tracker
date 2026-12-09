@@ -70,14 +70,16 @@ async function sendPasswordEmail(name: string, email: string, password: string) 
   return { emailSent: false, emailError: detail?.message || `Email provider error ${resp.status}` };
 }
 
-async function sendApprovedEmail(name: string, email: string) {
+async function sendApprovedEmail(name: string, email: string, setupLink?: string) {
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("WELCOME_FROM");
   if (!resendKey || !from) return { emailSent: false, emailError: "Email is not set up yet" };
-  const link = "https://matchedbtracker.com/?signin=" + encodeURIComponent(email);
+  const link = setupLink || "https://matchedbtracker.com/?signin=" + encodeURIComponent(email);
   const note = "18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.";
-  const text = `Hi ${name},\n\nYou're approved. Sign in with this email and the password you chose:\n${link}\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p>You're approved. Sign in with this email and the password you chose.</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">Sign in to start</a></p><p style="font-size:12px;color:#4A5A75">Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
+  const text = setupLink
+    ? `Hi ${name},\n\nYou're approved. Open this link to choose your password and start:\n${link}\n\nThe link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password.\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`
+    : `Hi ${name},\n\nYou're approved. Sign in with this email and the password you chose:\n${link}\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p>${setupLink ? "You're approved. Choose your password to start." : "You're approved. Sign in with this email and the password you chose."}</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">${setupLink ? "Choose password and start" : "Sign in to start"}</a></p>${setupLink ? "<p style=\"font-size:13px;color:#4A5A75\">The link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password.</p>" : ""}<p style="font-size:12px;color:#4A5A75">Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -86,6 +88,23 @@ async function sendApprovedEmail(name: string, email: string) {
   if (resp.ok) return { emailSent: true, emailError: null };
   const detail = await resp.json().catch(() => ({}));
   return { emailSent: false, emailError: detail?.message || `Email provider error ${resp.status}` };
+}
+
+// Approval email. Accounts made on the two-field form get a link to choose their own password; older ones sign in as before.
+async function approvalEmail(user: { user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }, email: string, forceLink = false) {
+  const name = String(user.user_metadata?.display_name || "there");
+  let setupLink: string | undefined;
+  if (forceLink || user.app_metadata?.set_password === true) {
+    const { data: gl, error: glErr } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: { redirectTo: "https://matchedbtracker.com/" },
+    });
+    const href = gl?.properties?.action_link;
+    if (glErr || !href) return { emailSent: false, emailError: "Approved, but could not make the password link: " + (glErr?.message || "no link") };
+    setupLink = href;
+  }
+  return await sendApprovedEmail(name, email, setupLink);
 }
 
 Deno.serve(async (req) => {
@@ -115,8 +134,17 @@ Deno.serve(async (req) => {
       if (!found?.user || found.user.app_metadata?.plan !== "free") return json({ error: "NO_ACCOUNT" }, 404);
       const { error } = await admin.auth.admin.updateUserById(row.user_id, { ban_duration: "none", app_metadata: { plan: "free", pending: false } });
       if (error) return json({ error: "Could not approve: " + error.message }, 500);
-      const { emailSent, emailError } = await sendApprovedEmail(String(found.user.user_metadata?.display_name || "there"), email);
-      return json({ ok: true, emailSent, emailError });
+      return json({ ok: true, ...(await approvalEmail(found.user, email)) });
+    }
+    // Fresh password link for someone already approved (the first one expires)
+    if (action === "resend_setup") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const { data: row } = await admin.from("free_users").select("user_id").eq("email", email).limit(1).maybeSingle();
+      if (!row) return json({ error: "NO_ACCOUNT" }, 404);
+      const { data: found } = await admin.auth.admin.getUserById(row.user_id);
+      if (!found?.user || found.user.app_metadata?.plan !== "free") return json({ error: "NO_ACCOUNT" }, 404);
+      if (found.user.app_metadata?.pending === true) return json({ error: "Approve them first" }, 400);
+      return json({ ok: true, ...(await approvalEmail(found.user, email, true)) });
     }
     const userId = String(body.user_id || "");
     if (!UUID.test(userId)) return json({ error: "Bad student id" }, 400);
