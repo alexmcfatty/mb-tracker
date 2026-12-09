@@ -2,7 +2,7 @@
 -- Automatic daily backups, kept in the same project, plus a per-account restore.
 --   user_data_backups  one snapshot of each student's data, taken daily when it changed (kept 14 days, newest always kept)
 --   table_backups      a daily copy of the small business tables, the AI coach knowledge base and an email list
---   run_daily_backup() does both, then removes snapshots older than 30 days
+--   run_daily_backup() does both, then removes snapshots older than 14 days
 --   restore_user_data(backup_id) coaches only: puts one account's data back to a snapshot, after saving what is there now
 -- This protects against deletions and overwrites. It does NOT protect against losing the whole project, so keep downloading
 -- the file from the Backup button in the coach dashboard and store it somewhere else.
