@@ -264,6 +264,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 <div class="tab-pane" id="tab-logbet">
   <div class="card section">
     <h2>Log Bet</h2>
+    <div style="margin-bottom:12px">
+      <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()">📷 Scan slip</button>
+      <span style="margin-left:8px;font-size:11px;color:var(--tx3,#8a93a0)">Beta: be ready to adjust</span>
+      <input type="file" id="scan-file" accept="image/*" style="display:none" onchange="scanSlip(this)">
+      <div id="scan-msg" style="display:none;margin-top:8px;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--bg3,#1e2530)"></div>
+    </div>
     <div style="display:flex;gap:6px;margin-bottom:12px">
       <button class="btn btn-p btn-sm" id="cat-promo-btn" onclick="setBetCat('promo')">Promo</button>
       <button class="btn btn-s btn-sm" id="cat-nonpromo-btn" onclick="setBetCat('non-promo')">Non-Promo</button>
@@ -1390,6 +1396,105 @@ function _focusNext(inputId){
 function _attachLogFieldNav(){/* inline onkeydown handlers in HTML now handle field nav */}
 
 function toggleNotes(){const w=document.getElementById('notes-wrap');w.style.display=w.style.display==='none'?'block':'none'}
+
+// ── SCAN SLIP (pre-fills the Log Bet form only; the student still presses the normal save) ──
+function _scanShrink(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);const img=new Image();
+    img.onload=()=>{
+      const m=1200,sc=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg',0.8).split(',')[1]);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('bad_image'))};
+    img.src=url;
+  });
+}
+function _scanMsg(html,warn){
+  const el=document.getElementById('scan-msg');if(!el)return;
+  el.style.display='';el.style.color=warn?'#f5a623':'var(--tx2,#c9ced6)';el.innerHTML=html;
+}
+function _scanFlag(id,on){
+  const el=document.getElementById(id);if(!el)return;
+  el.style.outline=on?'2px solid #f5a623':'';
+  if(on)el.addEventListener('input',()=>{el.style.outline=''},{once:true});
+}
+const _scanEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function scanSlip(inp){
+  const file=inp.files&&inp.files[0];inp.value='';
+  if(!file)return;
+  if(!navigator.onLine){toast('No internet — can\'t scan','warn');return;}
+  const btn=document.getElementById('scan-btn');btn.disabled=true;
+  _scanMsg('Reading your slip…');
+  try{
+    const image=await _scanShrink(file);
+    const bookies=ls(K.bookies,[]).filter(b=>b.active).map(b=>b.alias||b.name);
+    const{data,error}=await supa.functions.invoke('read-betslip',{body:{image,media_type:'image/jpeg',bookies}});
+    let out=data;
+    if(error){try{out=await error.context.json()}catch{out={error:'server_error'}}}
+    if(!out||out.error){
+      const e=out&&out.error;
+      _scanMsg(e==='unreadable'?'Couldn\'t read any bets in that image. Try a clearer photo or screenshot, or enter the bet by hand.'
+        :e==='daily_limit'?'You\'ve used today\'s slip scans. Enter this one by hand.'
+        :e==='no_access'?'Scan slip isn\'t switched on for your account yet. Ask your coach.'
+        :e==='not_logged_in'?'You need to be signed in to scan. Sign in and try again.'
+        :e==='too_big'||e==='bad_image'?'That photo couldn\'t be used. Try another one.'
+        :'Scan failed. Try again, or enter the bet by hand.',true);
+      return;
+    }
+    window._scanBets=out.bets||[];
+    _scanList();
+  }catch(e){
+    _scanMsg('Couldn\'t scan that photo. Try again, or enter the bet by hand.',true);
+  }finally{btn.disabled=false;}
+}
+function _scanBk(b){const o=b.bookie_options||[];return b.bookie||(o.length>1?(window._scanAcct||{})[o.join('|')]:null)||null}
+function scanAcct(k,v){window._scanAcct[k]=v;const s=ls('mb_scan_acct',{});s[k]=v;localStorage.setItem('mb_scan_acct',JSON.stringify(s));_scanList()}
+function _scanList(){
+  const bets=window._scanBets||[];
+  const RES={win:'won',loss:'lost',bonus:'bonus paid',pending:'pending',void:'void'};
+  let m='<b>Found '+bets.length+' bet'+(bets.length===1?'':'s')+'. Tap Use to put one in the form, check it, then Save.</b><br><span style="opacity:.8">Nothing is saved until you press save.</span>';
+  // Several accounts of one bookie fit: ask once per group, remember the choice.
+  const saved=ls('mb_scan_acct',{}),seen={};
+  window._scanAcct=window._scanAcct||{};
+  bets.forEach(b=>{const o=b.bookie_options||[];if(o.length>1){const k=o.join('|');if(!seen[k]){seen[k]=1;if(!window._scanAcct[k])window._scanAcct[k]=o.includes(saved[k])?saved[k]:o[0];
+    m+='<div style="margin-top:8px"><b>Which account?</b> <select onchange="scanAcct(this.dataset.k,this.value)" data-k="'+_scanEsc(k)+'" style="margin-left:6px">'+o.map(x=>'<option'+(x===window._scanAcct[k]?' selected':'')+'>'+_scanEsc(x)+'</option>').join('')+'</select></div>';}}});
+  bets.forEach((b,i)=>{
+    const what=[b.selection,b.event].filter(Boolean).map(_scanEsc).join(' · ')||'Unknown bet';
+    const bits=[_scanBk(b)||(b.bookie_read?_scanEsc(b.bookie_read)+' (not in your list)':'bookie ?'),b.stake!=null?'$'+b.stake:'stake ?',b.odds!=null?'@ '+b.odds:'odds ?',b.bet_type||'type ?',b.result?RES[b.result]:null].filter(Boolean).join(' · ');
+    const isBonus=b.bet_type==='bonus';
+    m+='<div style="margin-top:8px;padding:8px;border:1px solid #334155;border-radius:8px;display:flex;gap:8px;align-items:center;justify-content:space-between"><div><b>'+what+'</b><br>'+bits+(b.promo?'<br>Promo: '+_scanEsc(b.promo):'')+(isBonus?'<br>Bonus bet: log it under Bonuses, not here.':'')+(b.note?'<br>'+_scanEsc(b.note):'')+'</div>'+(isBonus?'':'<button class="btn btn-p btn-xs" onclick="scanUse('+i+')">Use</button>')+'</div>';
+  });
+  _scanMsg(m);
+}
+function scanUse(i){
+  const r=(window._scanBets||[])[i];if(!r)return;
+  const unc=r.uncertain||[],bad=[];
+  if(r.bet_type==='promo'||r.bet_type==='non-promo')setBetCat(r.bet_type);
+  const bkv=_scanBk(r);
+  if(bkv)document.getElementById('f-bookie').value=bkv;else bad.push('bookie');
+  if(r.odds!=null){const o=document.getElementById('f-odds');o.value=r.odds;o.dispatchEvent(new Event('input'));}else bad.push('odds');
+  if(r.stake!=null){const s=document.getElementById('f-stake');s.value=r.stake;s.dispatchEvent(new Event('input'));}else bad.push('stake');
+  if(r.date&&window._fpDate)window._fpDate.setDate(r.date,true);else bad.push('date');
+  const what=[r.selection,r.event].filter(Boolean).join(' · ');
+  if(what){document.getElementById('notes-wrap').style.display='';document.getElementById('f-notes').value=what;}
+  const R={win:'Win',loss:'Loss',bonus:'Bonus',pending:'Pending',void:'Void'};
+  const rr=R[r.result];
+  if(rr&&!(rr==='Bonus'&&betCat==='non-promo'))selR(rr);
+  _scanFlag('f-bookie',!bkv||unc.includes('bookie'));
+  _scanFlag('f-odds',r.odds==null||unc.includes('odds'));
+  _scanFlag('f-stake',r.stake==null||unc.includes('stake'));
+  updateKellyDisplay();updateEVPreview();
+  let t='Filled bet '+(i+1)+'. Check every box';
+  if(bad.length)t+=', and fill in: '+bad.join(', ');
+  if(r.bet_type==='promo')t+='. Pick the promo type yourself';
+  if(!r.bet_type)t+='. The slip does not say if it was a promo, so pick promo or non-promo';
+  if(betCat==='non-promo'&&rr&&rr!=='Pending')t+='. A non-promo result needs a BSP';
+  toast(t+'.','info');
+  document.getElementById('f-date').scrollIntoView({behavior:'smooth',block:'center'});
+}
 
 function saveBet(){
   if(!navigator.onLine){toast('No internet — bet not logged','warn');return;}
