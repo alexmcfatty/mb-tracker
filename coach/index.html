@@ -260,6 +260,9 @@ body.light .debug-box{background:var(--inp)}
       <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
+    <div id="weekly-sum" style="font-size:12px;color:var(--tx3);margin:0 0 6px;line-height:1.7"></div>
+    <div id="understand-sum" style="font-size:12px;color:var(--tx3);margin:0 0 6px;line-height:1.7"></div>
+    <details id="understand-wrap" style="display:none;margin:0 0 14px;font-size:12px"><summary style="cursor:pointer;color:var(--tx3)">Understanding grid: every student, every concept</summary><div id="understand-grid" style="overflow-x:auto;margin-top:8px"></div></details>
     <div id="attn"></div>
     <div class="sgrid" id="sgrid"></div>
     </div>
@@ -450,6 +453,7 @@ body.light .debug-box{background:var(--inp)}
     <button class="mclose" onclick="closeDetail()">✕</button>
     <div class="mtitle" id="d-name"></div>
     <div class="msub" id="d-email"></div>
+    <div style="margin:6px 0 2px"><button class="btn btn-p btn-xs" onclick="openStudentApp()">Open their app (read only)</button></div>
     <div class="cp-row">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="cp-badge" id="d-cp">CP 1</span>
@@ -470,6 +474,8 @@ body.light .debug-box{background:var(--inp)}
     <div class="cp-row" style="margin-top:-4px">
       <div id="d-account" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">Checking account…</div>
     </div>
+    <div id="d-weekly" style="margin:8px 0 2px;font-size:12px;line-height:1.6"></div>
+    <div id="d-understand" style="margin:8px 0 2px;font-size:12px;line-height:1.7"></div>
     <div class="dgrid" id="d-stats"></div>
 
     <div class="tabs">
@@ -721,6 +727,8 @@ async function loadStudents(){
   const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
   const{data:fRows}=await supa.from('free_users').select('user_id');
   _free=new Set((fRows||[]).map(r=>r.user_id));
+  await loadConcepts();renderUnderstandSummary();
+  await loadReports();renderWeeklySummary();
   fillLabelFilters();
   if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
@@ -1220,6 +1228,118 @@ async function loadAccount(s){
   }
   _acct[s.userId]=r.data;renderAccount(s);
 }
+// ── UNDERSTANDING (students rate each concept 1 = don't understand, 2 = sort of, 3 = fully, in the Learn tab) ──
+const CONCEPT_NAMES={back:'Back bet',lay:'Lay bet',odds:'Odds and lay price',bonus:'Bonus bets',stake:'Lay stake and liability',conversion:'Conversion',order:'Order of the steps',sp:'Take SP and BSP',promo:'Promo bets',nonpromo:'Non-promo bets',deposit:'Deposit matches',ev:'EV'};
+let _concepts={};   // userId -> {concept: {level, at}}
+async function loadConcepts(){
+  const{data,error}=await supa.from('concept_ratings').select('user_id,concept,level,updated_at');
+  _concepts={};
+  if(error){_conceptsErr=error.message;return;}
+  _conceptsErr=null;
+  (data||[]).forEach(r=>{(_concepts[r.user_id]=_concepts[r.user_id]||{})[r.concept]={level:r.level,at:r.updated_at};});
+}
+let _conceptsErr=null;
+function renderUnderstanding(s){
+  const el=document.getElementById('d-understand');if(!el)return;
+  const mine=_concepts[s.userId]||{};
+  const ids=Object.keys(CONCEPT_NAMES).filter(k=>mine[k]);
+  if(_conceptsErr){el.textContent='';return;}
+  if(!ids.length){el.textContent='Understanding check: not answered yet.';el.style.color='var(--tx5)';return;}
+  el.style.color='';
+  const group=lv=>ids.filter(k=>mine[k].level===lv).map(k=>CONCEPT_NAMES[k]);
+  const part=(label,colour,names)=>{if(!names.length)return null;const sp=document.createElement('div');const b=document.createElement('b');b.style.color=colour;b.textContent=label+': ';sp.append(b,document.createTextNode(names.join(', ')));return sp;};
+  const last=ids.map(k=>Date.parse(mine[k].at)||0).sort((a,b)=>b-a)[0];
+  const head=document.createElement('div');head.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';
+  head.textContent='Understanding check · '+ids.length+' of '+Object.keys(CONCEPT_NAMES).length+' answered'+(last?' · last '+new Date(last).toLocaleDateString('en-AU'):'');
+  el.replaceChildren(head,...[part("Don't understand",'var(--r)',group(1)),part('Sort of','var(--am)',group(2)),part('Fully','var(--g)',group(3))].filter(Boolean));
+}
+function renderUnderstandSummary(){
+  const el=document.getElementById('understand-sum');if(!el)return;
+  if(_conceptsErr){el.textContent='';return;}
+  const counted=new Set(_students.filter(s=>!isRemoved(s.userId)).map(s=>s.userId));
+  const by={};
+  Object.entries(_concepts).forEach(([uid,m])=>{if(!counted.has(uid))return;Object.entries(m).forEach(([c,v])=>{if(v.level===1)(by[c]=by[c]||[]).push(uid);});});
+  const lines=Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([c,u])=>(CONCEPT_NAMES[c]||c)+' ('+u.length+')');
+  el.textContent=lines.length?"Students who say they don't understand: "+lines.join(', ')+'.':'';
+  renderUnderstandGrid();
+}
+const CONCEPT_SHORT={back:'Back',lay:'Lay',odds:'Odds',bonus:'Bonus',stake:'Stake',conversion:'Conv.',order:'Order',sp:'SP',promo:'Promo',nonpromo:'Non-promo',deposit:'Deposit',ev:'EV'};
+function renderUnderstandGrid(){
+  const wrap=document.getElementById('understand-wrap'),box=document.getElementById('understand-grid');
+  if(!wrap||!box)return;
+  if(_conceptsErr){wrap.style.display='none';return;}
+  const people=_students.filter(s=>!isRemoved(s.userId));
+  if(!people.length){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  const ids=Object.keys(CONCEPT_NAMES);
+  const score=s=>Object.values(_concepts[s.userId]||{}).filter(v=>v.level===1).length;
+  const col={1:'var(--r)',2:'var(--am)',3:'var(--g)'};
+  const tbl=document.createElement('table');tbl.style.cssText='border-collapse:collapse;font-size:11px';
+  const head=document.createElement('tr');
+  const th0=document.createElement('th');th0.textContent='Student';th0.style.cssText='text-align:left;padding:4px 10px 4px 0;color:var(--tx4)';head.appendChild(th0);
+  ids.forEach(k=>{const th=document.createElement('th');th.textContent=CONCEPT_SHORT[k]||k;th.title=CONCEPT_NAMES[k];th.style.cssText='padding:4px 6px;color:var(--tx4);font-weight:600';head.appendChild(th);});
+  tbl.appendChild(head);
+  people.slice().sort((a,b)=>score(b)-score(a)).forEach(s=>{
+    const tr=document.createElement('tr');
+    const td0=document.createElement('td');td0.textContent=s.displayName;td0.style.cssText='padding:4px 10px 4px 0;white-space:nowrap;color:var(--tx)';tr.appendChild(td0);
+    ids.forEach(k=>{
+      const td=document.createElement('td');td.style.cssText='text-align:center;padding:4px 6px';
+      const v=(_concepts[s.userId]||{})[k];
+      const dot=document.createElement('span');
+      dot.style.cssText='display:inline-block;width:12px;height:12px;border-radius:50%;background:'+(v?col[v.level]:'var(--bdr)');
+      dot.title=CONCEPT_NAMES[k]+': '+(v?({1:"don't understand",2:'sort of',3:'fully'})[v.level]:'not answered');
+      td.appendChild(dot);tr.appendChild(td);
+    });
+    tbl.appendChild(tr);
+  });
+  const key=document.createElement('div');key.style.cssText='margin-top:6px;color:var(--tx4)';key.textContent="Red: don't understand. Amber: sort of. Green: fully. Grey: not answered. Hover a dot for the concept.";
+  box.replaceChildren(tbl,key);
+}
+// ── WEEKLY REPORTS (written each Sunday by the weekly-checkpoint-report task; coaches only) ──
+const VERDICTS={ready:['Ready to bump','var(--g)'],not_yet:['Not yet','var(--am)'],check_in:['Needs a check-in','var(--r)']};
+let _reports={},_reportsErr=null;   // userId -> newest first
+async function loadReports(){
+  const since=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
+  const{data,error}=await supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details').gte('week_of',since).order('week_of',{ascending:false});
+  _reports={};_reportsErr=error?error.message:null;
+  if(error)return;
+  (data||[]).forEach(r=>{(_reports[r.user_id]=_reports[r.user_id]||[]).push(r);});
+}
+function _reportBlock(r,full){
+  const box=document.createElement('div');box.style.cssText='margin-top:6px';
+  const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'];
+  const head=document.createElement('div');
+  const b=document.createElement('b');b.style.color=v[1];b.textContent=v[0];
+  head.append(b,document.createTextNode(' · week of '+new Date(r.week_of+'T00:00:00').toLocaleDateString('en-AU')+(r.checkpoint?' · CP'+r.checkpoint:'')));
+  const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;color:var(--tx2,var(--tx))';t.textContent=r.summary;
+  box.append(head,t);
+  return box;
+}
+function renderWeekly(s){
+  const el=document.getElementById('d-weekly');if(!el)return;
+  if(_reportsErr){el.textContent='';return;}
+  const list=_reports[s.userId]||[];
+  const head=document.createElement('div');head.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';
+  head.textContent='Weekly report';
+  if(!list.length){const n=document.createElement('div');n.style.color='var(--tx5)';n.textContent='No weekly report yet. They are written each Sunday.';el.replaceChildren(head,n);return;}
+  const parts=[head,_reportBlock(list[0])];
+  if(list.length>1){
+    const d=document.createElement('details');d.style.marginTop='6px';
+    const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;color:var(--tx4)';sm.textContent='Earlier weeks ('+(list.length-1)+')';
+    d.appendChild(sm);list.slice(1).forEach(r=>d.appendChild(_reportBlock(r)));parts.push(d);
+  }
+  el.replaceChildren(...parts);
+}
+function renderWeeklySummary(){
+  const el=document.getElementById('weekly-sum');if(!el)return;
+  if(_reportsErr){el.textContent='';return;}
+  const names=v=>_students.filter(s=>!isRemoved(s.userId)&&(_reports[s.userId]||[])[0]&&_reports[s.userId][0].verdict===v&&_reports[s.userId][0].week_of>=new Date(Date.now()-8*86400000).toISOString().slice(0,10)).map(s=>s.displayName);
+  const rd=names('ready'),ci=names('check_in');
+  const bits=[];
+  if(rd.length)bits.push('Ready to bump: '+rd.join(', '));
+  if(ci.length)bits.push('Needs a check-in: '+ci.join(', '));
+  el.textContent=bits.length?'This week: '+bits.join('. ')+'.':'';
+}
 function renderAccount(s){
   const a=_acct[s.userId],el=document.getElementById('d-account');
   if(!a||!el)return;
@@ -1364,9 +1484,16 @@ function renderBetRows(bets,promos,bookies){
   }).join('');
 }
 
+function openStudentApp(){
+  if(!_detail)return;
+  // The student's own app in a new tab, read only. Name goes after the # so it is never sent to a server.
+  const u=new URL('../',location.href);u.searchParams.set('coachview',_detail.userId);u.hash='cvname='+encodeURIComponent(_detail.displayName||'');
+  window.open(u.href,'_blank','noopener');
+}
 function openDetail(idx){
   _detail=_students[idx];
   const s=_detail,st=s.stats;
+  renderUnderstanding(s);renderWeekly(s);
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email?'Email: '+s.email:'ID: '+s.userId);
   document.getElementById('d-cp').textContent=cpLabel(s);

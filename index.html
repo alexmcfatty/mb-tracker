@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+// COACH VIEW (read only): opened from the coach dashboard as /?coachview=<student id>.
+// Everything the app saves goes into memory, never into this browser's saved data, so a coach looking at a
+// student can't overwrite the coach's own data or the student's. Only the sign-in session (sb- keys) is shared.
+const COACHVIEW=(function(){try{const v=new URLSearchParams(location.search).get('coachview');return /^[0-9a-f-]{36}$/i.test(v||'')?v:null}catch(e){return null}})();
+if(COACHVIEW){
+  const real=window.localStorage,mem=new Map();
+  const shim={
+    getItem:k=>String(k).startsWith('sb-')?real.getItem(k):(mem.has(String(k))?mem.get(String(k)):null),
+    setItem:(k,v)=>{if(String(k).startsWith('sb-'))real.setItem(k,v);else mem.set(String(k),String(v))},
+    removeItem:k=>{if(String(k).startsWith('sb-'))real.removeItem(k);else mem.delete(String(k))},
+    clear:()=>mem.clear(),
+    key:i=>[...mem.keys()][i]||null,
+    get length(){return mem.size}
+  };
+  Object.defineProperty(window,'localStorage',{value:shim,configurable:true});
+}
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>MB Tracker</title>
@@ -198,6 +216,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   <div id="auth-nav"></div>
 </nav>
 
+<div id="cv-banner" style="display:none;position:sticky;top:0;z-index:300;background:#7c2d12;color:#ffedd5;text-align:center;padding:8px 16px;font-size:12px;font-weight:700">👁️ Coach view: <span id="cv-name">a student</span>'s app. Read only: nothing you do here is saved. The AI coach is off. <span id="cv-note"></span></div>
 <div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600">👁️ Viewing <span id="share-email"></span>'s results — read only</div>
 
 <div class="content">
@@ -515,6 +534,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
       <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
+      <details id="concept-card" style="margin-top:10px;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px">
+        <summary id="concept-sum" style="cursor:pointer;font-size:12px;font-weight:700;color:var(--tx)">How well do you understand each part?</summary>
+        <div style="font-size:11px;color:var(--tx4);margin:8px 0 10px;line-height:1.5">Tap the one that fits. Be honest, it only helps. Your coach can see your answers so they know where to help.</div>
+        <div id="concept-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      </details>
       <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
     </div>
 
@@ -897,17 +921,26 @@ function activeBonuses(){return ls(K.bonuses,[]).filter(b=>b.result!=='split'&&!
 const SUPA_URL='https://ncqdxovhzjvdoruoookj.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
 const supa=supabase.createClient(SUPA_URL,SUPA_KEY);
+if(COACHVIEW){
+  // Reads only. Any insert/update/upsert/delete, RPC or function call (AI coach, slip scan) is refused here.
+  const _from=supa.from.bind(supa);
+  const _dead=()=>{const d={then:(res,rej)=>Promise.resolve({data:null,error:{message:'Read-only coach view'}}).then(res,rej)};['eq','match','in','select','single','maybeSingle','order','limit'].forEach(m=>{d[m]=()=>d});return d};
+  supa.from=t=>{const q=_from(t);['insert','update','upsert','delete'].forEach(m=>{q[m]=_dead});return q};
+  supa.rpc=()=>Promise.resolve({data:null,error:{message:'Read-only coach view'}});
+  try{Object.defineProperty(supa,'functions',{value:{invoke:()=>Promise.resolve({data:null,error:{message:'Read-only coach view'}})},configurable:true})}catch(e){}
+}
 let _syncUser=null,_syncTimer=null,_isSyncing=false,_isLoading=false,_syncPending=false,_realtimeCh=null;
 
 function _allData(){const d={};Object.entries(K).forEach(([k,v])=>{const val=localStorage.getItem(v);if(val)try{d[k]=JSON.parse(val)}catch{}});return d}
 
 async function supaSync(){
-  if(!_syncUser||READONLY||_isSyncing||_isLoading)return;
+  if(!_syncUser||READONLY||COACHVIEW||_isSyncing||_isLoading)return;
   _isSyncing=true;
   await supa.from('user_data').upsert({user_id:_syncUser.id,data:_allData(),updated_at:new Date().toISOString()});
   setTimeout(()=>{_isSyncing=false},2000);
 }
 function scheduleSync(){
+  if(COACHVIEW)return;
   clearTimeout(_syncTimer);
   if(_isLoading){_syncPending=true;return;}
   _syncTimer=setTimeout(supaSync,2500);
@@ -915,7 +948,7 @@ function scheduleSync(){
 
 function setupRealtimeSync(){
   if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}
-  if(!_syncUser)return;
+  if(!_syncUser||COACHVIEW)return;
   _realtimeCh=supa.channel('user-data-'+_syncUser.id)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data',filter:`user_id=eq.${_syncUser.id}`},
       async()=>{
@@ -928,7 +961,17 @@ function setupRealtimeSync(){
     .subscribe();
 }
 
+async function cvLoad(){
+  const note=document.getElementById('cv-note');
+  const{data,error}=await supa.from('user_data').select('data').eq('user_id',COACHVIEW).single();
+  if(error||!data||!data.data){if(note)note.textContent="Couldn't load this student. Check you're signed in as a coach.";return;}
+  Object.entries(K).forEach(([k,storageKey])=>{if(data.data[k]!==undefined)localStorage.setItem(storageKey,JSON.stringify(data.data[k]))});
+  const r=await supa.from('concept_ratings').select('concept,level,updated_at').eq('user_id',COACHVIEW);
+  if(!r.error)(r.data||[]).forEach(x=>{_ratings[x.concept]={level:x.level,at:Date.parse(x.updated_at)||0}});
+  if(note)note.textContent='';
+}
 async function supaLoad(){
+  if(COACHVIEW){await cvLoad();return;}
   if(!_syncUser)return;
   _isLoading=true;_syncPending=false;
   const{data,error}=await supa.from('user_data').select('data').eq('user_id',_syncUser.id).single();
@@ -3406,6 +3449,90 @@ function balToggleTxns(id){
   renderBalances();
 }
 
+// ── UNDERSTANDING CHECK ──────────────────────────────────────
+// Students rate each concept 1 (do not understand), 2 (sort of) or 3 (fully). Saved on this device and, when signed in, in
+// the concept_ratings table (own rows only; coaches can read them). Does not touch bet/bonus sync.
+const CONCEPTS=[
+  {id:'back',name:'Back bet',desc:'A bet that a horse will WIN, placed at the bookie.',ask:'Explain a back bet to me like I know nothing.'},
+  {id:'lay',name:'Lay bet',desc:'A bet that a horse will LOSE, placed on Betfair. We only lay to turn bonus bets into cash.',ask:'Explain a lay bet to me like I know nothing, and why we only use it for bonus bets.'},
+  {id:'odds',name:'Bookie odds and the lay price',desc:'You back at the bookie odds and lay at the pink Betfair price. Comparing them tells you if it is a good match.',ask:'Explain bookie odds versus the Betfair lay price and how I compare them.'},
+  {id:'bonus',name:'Bonus bets',desc:'Free bets from a bookie. If they win you get the winnings but not the stake back. We turn them into cash by laying.',ask:'Explain what a bonus bet is and how it turns into cash.'},
+  {id:'stake',name:'Lay stake and liability',desc:'The lay stake is what you put on the lay. Liability is the money Betfair sets aside from your balance while the lay is open.',ask:'Explain lay stake and liability using a small example.'},
+  {id:'conversion',name:'Conversion',desc:'How much of a bonus bet turns into cash. The calculator shows it after commission and wants 70% or more.',ask:'Explain conversion in the bonus calculator and why 70% is the target.'},
+  {id:'order',name:'The order of the steps',desc:'Bonus bet at the bookie first, wait until it is accepted, then the lay on Betfair. Never lay first.',ask:'Walk me through the order of steps for turning over a bonus bet, one step at a time.'},
+  {id:'sp',name:'Take SP and BSP',desc:'If the lay is not matched straight away, press Take SP so it is matched at the starting price. BSP is that price.',ask:'Explain Take SP and BSP and when I press it.'},
+  {id:'promo',name:'Promo bets',desc:'A bet with an offer attached, like money back if your horse runs 2nd or 3rd. The offer is the hedge, so promos are never laid.',ask:'Explain promo bets and why we never lay them.'},
+  {id:'nonpromo',name:'Non-promo bets',desc:'A normal bet with no offer, placed in the ratio your checkpoint says. Never laid.',ask:'Explain non-promo bets and how many I place compared with promos.'},
+  {id:'deposit',name:'Deposit matches',desc:'A bonus for depositing. Turnover is on the deposit only. The bonus lands as a bonus bet that you turn into cash by laying.',ask:'Explain deposit matches and how I turn the bonus into cash.'},
+  {id:'ev',name:'EV (expected value)',desc:'The average profit a bet makes if you placed it many times. It is why the method works over time even when one bet loses.',ask:'Explain EV in simple terms with an example.'}
+];
+const LEVELS=[[1,"Don't understand"],[2,'Sort of'],[3,'Fully']];
+let _ratings=(function(){try{return JSON.parse(localStorage.getItem('mb_concepts')||'{}')}catch(e){return {}}})();
+let _ratingsLoaded=false;
+function _saveRatingsLocal(){try{localStorage.setItem('mb_concepts',JSON.stringify(_ratings))}catch(e){}}
+async function loadRatings(){
+  if(_ratingsLoaded||!_syncUser||COACHVIEW)return;
+  _ratingsLoaded=true;
+  try{
+    const{data,error}=await supa.from('concept_ratings').select('concept,level,updated_at');
+    if(error)return;
+    const have=new Set();
+    (data||[]).forEach(r=>{have.add(r.concept);const at=Date.parse(r.updated_at)||0;if(!_ratings[r.concept]||(_ratings[r.concept].at||0)<=at)_ratings[r.concept]={level:r.level,at};});
+    // anything rated on this device before signing in goes up too
+    const rows=Object.keys(_ratings).filter(k=>!have.has(k)&&_ratings[k].level).map(k=>({user_id:_syncUser.id,concept:k,level:_ratings[k].level,updated_at:new Date(_ratings[k].at||Date.now()).toISOString()}));
+    if(rows.length)await supa.from('concept_ratings').upsert(rows,{onConflict:'user_id,concept'});
+    _saveRatingsLocal();renderConcepts();
+  }catch(e){}
+}
+async function rateConcept(id,level){
+  if(COACHVIEW)return;
+  _ratings[id]={level,at:Date.now()};_saveRatingsLocal();renderConcepts();
+  if(_syncUser){
+    try{
+      const{error}=await supa.from('concept_ratings').upsert({user_id:_syncUser.id,concept:id,level,updated_at:new Date().toISOString()},{onConflict:'user_id,concept'});
+      if(error)toast('Saved on this device only for now','info');
+    }catch(e){}
+  }
+}
+function askCoachAbout(id){
+  const c=CONCEPTS.find(x=>x.id===id);const box=document.getElementById('agent-input');
+  if(!c||!box)return;
+  box.value=c.ask;box.scrollIntoView({behavior:'smooth',block:'center'});box.focus();
+}
+function renderConcepts(){
+  const list=document.getElementById('concept-list');
+  if(!list)return;
+  loadRatings();
+  const rated=CONCEPTS.filter(c=>_ratings[c.id]);
+  const lost=CONCEPTS.filter(c=>_ratings[c.id]&&_ratings[c.id].level===1).length;
+  const sum=document.getElementById('concept-sum');
+  if(sum)sum.textContent='How well do you understand each part? '+(rated.length?'('+rated.length+' of '+CONCEPTS.length+' answered'+(lost?', '+lost+' to work on':'')+')':'');
+  const colour={1:'var(--down)',2:'var(--ev)',3:'var(--up)'};
+  list.replaceChildren(...CONCEPTS.map(c=>{
+    const cur=_ratings[c.id]&&_ratings[c.id].level;
+    const wrap=document.createElement('div');
+    const t=document.createElement('div');t.style.cssText='font-size:13px;font-weight:700;color:var(--tx)';t.textContent=c.name;
+    const d=document.createElement('div');d.style.cssText='font-size:11px;color:var(--tx4);line-height:1.5;margin:2px 0 6px';d.textContent=c.desc;
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+    LEVELS.forEach(([lv,label])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      const on=cur===lv;
+      b.style.cssText='font:inherit;font-size:12px;cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid '+(on?colour[lv]:'var(--bdr)')+';background:'+(on?'color-mix(in srgb,'+colour[lv]+' 18%,transparent)':'var(--surf2)')+';color:var(--tx);font-weight:'+(on?'700':'400');
+      b.setAttribute('aria-pressed',on?'true':'false');
+      b.addEventListener('click',()=>rateConcept(c.id,lv));
+      row.appendChild(b);
+    });
+    wrap.append(t,d,row);
+    if(cur===1){
+      const help=document.createElement('button');help.type='button';help.textContent='Ask the coach to explain it';
+      help.style.cssText='font:inherit;font-size:12px;cursor:pointer;margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc)';
+      help.addEventListener('click',()=>askCoachAbout(c.id));
+      wrap.appendChild(help);
+    }
+    return wrap;
+  }));
+}
+
 // ── PRACTICE SIMULATOR ───────────────────────────────────────
 // learn-sim.js holds the practice game (made-up prices, nothing saved but a best score). Loaded the first time it is opened.
 function openPractice(){
@@ -3440,6 +3567,7 @@ function selectLearnCp(n){_learnCp=n;renderLearnVideos();}
 function renderLearnVideos(){
   const row=document.getElementById('learn-video-row');
   if(!row)return;
+  renderConcepts();
   const myCp=_studentCp();
   if(_learnCp===null||_learnCp>myCp)_learnCp=myCp;
   const cpRow=document.getElementById('learn-cp-row');
@@ -3518,6 +3646,13 @@ function setTheme(light){
 });
 
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
+if(COACHVIEW){
+  document.getElementById('cv-banner').style.display='block';
+  const nm=decodeURIComponent((location.hash.match(/cvname=([^&]*)/)||[])[1]||'');
+  if(nm)document.getElementById('cv-name').textContent=nm;
+  ['logbet','settings'].forEach(t=>{const n=document.querySelector('.nav-tab[data-tab="'+t+'"]');if(n)n.style.display='none'});
+  ['agent-input','agent-send-btn'].forEach(id=>{const e=document.getElementById(id);if(e){e.disabled=true;if(e.placeholder!==undefined)e.placeholder='AI coach is off in coach view'}});
+}
 init();
 updateAuthUI(null);
 const _shareParam=new URLSearchParams(location.search).get('share');
