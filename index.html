@@ -344,6 +344,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 
 <!-- BONUSES -->
 <div class="tab-pane" id="tab-bonuses">
+  <div class="section" id="offers-card" style="display:none">
+    <div class="flex items-center mb-3"><h2 style="margin:0" id="offers-title">Deposit offers</h2></div>
+    <div id="offers-verify"></div>
+    <div id="offers-list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="offers-empty" style="font-size:12px;color:var(--tx4);line-height:1.5">No offers yet. Forward your bookies' emails to your private address below and any deposit match will show up here.</div>
+    <details style="margin-top:10px">
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--tx)">Set up email forwarding (about 2 minutes)</summary>
+      <div style="font-size:12px;color:var(--tx4);line-height:1.6;margin-top:8px">
+        <div>Your private address:</div>
+        <div style="display:flex;gap:6px;align-items:center;margin:4px 0 8px;flex-wrap:wrap"><code id="offers-addr" style="font-size:12px;word-break:break-all"></code><button type="button" class="btn btn-s btn-xs" onclick="copyOffersAddr()">Copy</button></div>
+        <div><b>Gmail:</b> Settings, See all settings, Forwarding and POP/IMAP, Add a forwarding address, paste the address above. Gmail sends a confirmation: the code and link appear at the top of this card within about 5 minutes, so tap the link. Then make a filter (Settings, Filters and blocked addresses, Create a new filter) with From set to your bookies, for example <code>tab.com.au OR bet365.com.au OR neds.com.au</code>, and choose Forward it to your address.</div>
+        <div style="margin-top:6px"><b>Outlook:</b> Settings, Mail, Rules, Add new rule. Condition: From contains your bookie's website. Action: Forward to your address.</div>
+        <div style="margin-top:6px">Got more than one email of your own? Do the same steps in each one, using this same address. Only emails that match your rule are forwarded, and the app keeps just the offer details, never the email.</div>
+        <div style="margin-top:6px">An offer here is a heads up only. Check it is a bookie your checkpoint says to use before you deposit.</div>
+      </div>
+    </details>
+  </div>
   <div class="section">
     <div class="flex items-center mb-3">
       <h2 style="margin:0">Pending Bonuses</h2>
@@ -1833,6 +1850,7 @@ function addDepositMatch(){
 }
 
 function renderBonuses(){
+  renderOffers();
   updateBonusMethodUI();
   refreshCalcBalanceField();
   const bonuses=activeBonuses();
@@ -2961,6 +2979,72 @@ function saveSettings(){
   document.getElementById('s-kelly-adj').textContent=fmt$(kellyAdjBank());
   toast('Settings saved');
 }
+
+// ── DEPOSIT OFFERS (from emails the student forwards to their private address) ──
+// Offers arrive via the deposit-offers Edge Function and are only read here. Hidden if signed out, in coach view, or the table is missing.
+const OFFERS_MAILBOX='mbtracker.offers@gmail.com';   // shared letterbox: each user forwards to it with their own private +code. Blank hides the whole card.
+const offersAddr=tok=>OFFERS_MAILBOX.replace('@','+'+tok+'@');
+const _CV=(typeof COACHVIEW!=='undefined')?COACHVIEW:null;   // set only on the read-only coach view branch
+let _inboxAddr='',_inboxUser='',_offersBusy=false;
+async function renderOffers(){
+  const card=document.getElementById('offers-card');
+  if(!card)return;
+  if(!OFFERS_MAILBOX||!_syncUser||_CV){card.style.display='none';return;}
+  if(_offersBusy)return;
+  _offersBusy=true;
+  try{
+    if(!_inboxAddr||_inboxUser!==_syncUser.id){
+      const uid=_syncUser.id;_inboxAddr='';
+      const{data:tok,error}=await supa.rpc('get_my_inbox_token');
+      if(error||!tok){card.style.display='none';return;}
+      _inboxAddr=offersAddr(tok);_inboxUser=uid;
+    }
+    const{data,error}=await supa.from('deposit_offers').select('id,kind,bookie,deposit,bonus,match_pct,expires,summary,sender,verify_code,verify_link,status,received_at').neq('status','dismissed').order('received_at',{ascending:false}).limit(40);
+    if(error){card.style.display='none';return;}
+    card.style.display='';
+    document.getElementById('offers-addr').textContent=_inboxAddr;
+    const rows=data||[];
+    const verify=rows.filter(r=>r.kind==='verify'&&r.status==='new'&&Date.now()-Date.parse(r.received_at)<48*3600*1000);
+    const offers=rows.filter(r=>r.kind==='offer');
+    const vbox=document.getElementById('offers-verify');
+    vbox.replaceChildren(...verify.map(v=>{
+      const d=document.createElement('div');d.style.cssText='background:var(--surf2);border:1px solid var(--acc);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12px;line-height:1.6';
+      const t=document.createElement('div');t.style.fontWeight='700';t.textContent='Gmail wants you to confirm forwarding';d.appendChild(t);
+      if(v.verify_code){const c=document.createElement('div');c.textContent='Confirmation code: '+v.verify_code;d.appendChild(c);}
+      if(v.verify_link&&/^https:\/\/mail-settings\.google\.com\//.test(v.verify_link)){const a=document.createElement('a');a.href=v.verify_link;a.target='_blank';a.rel='noopener';a.textContent='Tap to confirm';a.style.color='var(--acc)';d.appendChild(a);}
+      const x=document.createElement('button');x.type='button';x.className='btn btn-s btn-xs';x.style.marginLeft='10px';x.textContent='Done';x.onclick=()=>setOfferStatus(v.id,'done');d.appendChild(x);
+      return d;}));
+    const live=offers.filter(o=>o.status==='new');
+    document.getElementById('offers-title').textContent='Deposit offers'+(live.length?' ('+live.length+' new)':'');
+    document.getElementById('offers-empty').style.display=offers.length?'none':'';
+    const today=new Date().toISOString().slice(0,10);
+    document.getElementById('offers-list').replaceChildren(...offers.map(o=>{
+      const expired=o.expires&&o.expires<today;
+      const d=document.createElement('div');d.style.cssText='border:1px solid var(--bdr);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6;'+(o.status==='done'||expired?'opacity:.55':'');
+      const h=document.createElement('div');h.style.cssText='font-weight:700;font-size:13px';
+      const money=[o.deposit!=null?'Deposit $'+o.deposit:'',o.bonus!=null?'bonus $'+o.bonus:''].filter(Boolean).join(' → ');
+      h.textContent=(o.bookie||'Unknown bookie')+(money?': '+money:'')+(o.match_pct?' ('+o.match_pct+'% match)':'');
+      d.appendChild(h);
+      if(o.summary){const t=document.createElement('div');t.style.color='var(--tx3)';t.textContent=o.summary;d.appendChild(t);}
+      const m=document.createElement('div');m.style.color='var(--tx4)';
+      m.textContent=(o.expires?(expired?'Expired ':'Ends ')+new Date(o.expires+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'No end date found')+(o.sender?' · from '+o.sender:'')+(o.status==='done'?' · done':'');
+      d.appendChild(m);
+      const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin-top:6px';
+      if(o.status==='new'){const b=document.createElement('button');b.type='button';b.className='btn btn-s btn-xs';b.textContent='Mark done';b.onclick=()=>setOfferStatus(o.id,'done');row.appendChild(b);}
+      const x=document.createElement('button');x.type='button';x.className='btn btn-s btn-xs';x.textContent='Dismiss';x.onclick=()=>setOfferStatus(o.id,'dismissed');row.appendChild(x);
+      d.appendChild(row);return d;}));
+  }catch(e){card.style.display='none';}
+  finally{_offersBusy=false;}
+}
+async function setOfferStatus(id,status){
+  if(_CV)return;
+  await supa.rpc('set_offer_status',{offer_id:id,new_status:status});
+  renderOffers();
+}
+function copyOffersText(txt,msg){
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(msg,'ok')).catch(()=>toast('Could not copy, select the address and copy it','info'));
+}
+function copyOffersAddr(){if(_inboxAddr)copyOffersText(_inboxAddr,'Address copied');}
 
 // ── SHARE ─────────────────────────────────────────────────────────────────────
 let READONLY=false;
