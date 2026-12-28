@@ -2182,6 +2182,17 @@ async function submitAddStudent(){
 const LEAD_STATUSES=['New','Call booked','Call done','Joined','Not interested'];
 const LEAD_SOURCES=['Instagram','TikTok','Facebook','Referral','Free sign-up','Other'];
 let _leads=[],_leadEditId=null,_leadsLoaded=false;
+// Web sign-ups all carry the source "Free sign-up", which the approval steps rely on. The platform they came from is
+// in the notes ("Heard of us: tiktok-v12"), so work the channel out from there.
+function leadChannel(l){
+  if(l.source!=='Free sign-up')return l.source||'Unknown';
+  const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase():'';
+  if(/^(tiktok|tt)(?![a-z])/.test(tag))return 'TikTok';
+  if(/^(instagram|insta|ig)(?![a-z])/.test(tag))return 'Instagram';
+  if(/^(facebook|fb)(?![a-z])/.test(tag))return 'Facebook';
+  if(/^(referral|refer|ref|friend)(?![a-z])/.test(tag))return 'Referral';
+  return tag?'Other':'Free sign-up';
+}
 const escL=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtLD=d=>{if(!d)return'';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):d;};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -2317,11 +2328,11 @@ function renderLeads(){
   document.getElementById('lstats').innerHTML=
     stat(total,'Total leads')+stat(open,'Still open','bl')+stat(calls,'Sales calls')+stat(joined,'Joined','g')+
     stat(total?Math.round(joined/total*100)+'%':'—','Lead → joined')+stat(calls?Math.round(joined/calls*100)+'%':'—','Call → joined');
-  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo)&&
+  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo||leadChannel(l)===fo)&&
     (!q||[l.name,l.phone,l.email,l.notes].some(x=>(x||'').toLowerCase().includes(q))));
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
     <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
-    <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
     <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
@@ -2701,7 +2712,7 @@ function renderStats(){
     out+=sec('Leads by source','',`<div class="msub" style="color:var(--r)">Could not load leads. If this is the first time, run supabase/leads.sql in Supabase.</div>`);
   }else{
     const bySrc={};
-    _stLeads.forEach(l=>{const k=l.source||'Unknown';(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
+    _stLeads.forEach(l=>{const c=leadChannel(l),k=c==='Free sign-up'?'Free sign-up (no platform recorded)':c;(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
     const srcRows=Object.entries(bySrc).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>tr([escL(k),v.n,v.call,v.joined,stPct(v.joined,v.n),stPct(v.joined,v.call)]));
     if(srcRows.length>1){const t=Object.values(bySrc).reduce((a,v)=>({n:a.n+v.n,call:a.call+v.call,joined:a.joined+v.joined}),{n:0,call:0,joined:0});srcRows.push(tr(['<b>All</b>',t.n,t.call,t.joined,stPct(t.joined,t.n),stPct(t.joined,t.call)]));}
     out+=sec('Leads by source','Which channel brings people in, and which ones actually join.',

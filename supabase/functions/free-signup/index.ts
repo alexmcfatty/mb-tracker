@@ -34,12 +34,30 @@ function randomPassword() {
   crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/[+/=]/g, "x");
 }
-const MAX_PER_HOUR = 20; // stops a script flooding the Leads page and the inbox
+// Sign-ups allowed in an hour. One visitor hits their own limit long before the site-wide one, so a busy hour from a
+// popular video gets through. The visitor limit is loose because phones on one mobile network can share an address.
+const MAX_PER_HOUR = 500;
+const MAX_PER_VISITOR_PER_HOUR = 30;
+const MAX_COACH_EMAILS_PER_HOUR = 20; // after this, coaches get one "there are more" email instead of one each
+
+// Counted in memory only, so addresses are never saved. A restart of the function clears it; MAX_PER_HOUR still holds.
+const visitorHits = new Map<string, number[]>();
+function visitorOverLimit(req: Request) {
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  if (!ip) return false;
+  const hourAgo = Date.now() - 3600_000;
+  if (visitorHits.size > 5000) for (const [k, v] of visitorHits) if (v[v.length - 1] < hourAgo) visitorHits.delete(k);
+  const hits = (visitorHits.get(ip) || []).filter((t) => t > hourAgo);
+  if (hits.length >= MAX_PER_VISITOR_PER_HOUR) return true;
+  hits.push(Date.now());
+  visitorHits.set(ip, hits);
+  return false;
+}
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const clean = (v: unknown, max: number) => String(v || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
 
-async function tellCoaches(lines: string[]) {
+async function tellCoaches(lines: string[], subject = "New free sign-up waiting for approval") {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("WELCOME_FROM");
   if (!key || !from) return;
@@ -55,7 +73,7 @@ async function tellCoaches(lines: string[]) {
     body: JSON.stringify({
       from,
       to,
-      subject: "New free sign-up waiting for approval",
+      subject,
       text: lines.join("\n"),
       html: lines.map((l) => `<p style="margin:4px 0;font-family:Arial">${esc(l)}</p>`).join(""),
     }),
@@ -90,6 +108,7 @@ Deno.serve(async (req) => {
     if (chosenPassword && (password.length < 8 || password.length > 72)) return json({ error: "Choose a password of 8 to 72 characters" }, 400);
     if (body.over18 !== true) return json({ error: "You need to be 18 or over" }, 400);
 
+    if (visitorOverLimit(req)) return json({ error: "Too many sign-ups right now. Try again later." }, 429);
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await admin.from("leads").select("id", { count: "exact", head: true })
       .eq("source", SOURCE).gte("created_at", since);
@@ -129,7 +148,13 @@ Deno.serve(async (req) => {
     });
     if (error) return json({ error: "Could not save your details. Try again." }, 500);
 
-    await tellCoaches([
+    const inLastHour = count || 0; // before this one
+    if (inLastHour === MAX_COACH_EMAILS_PER_HOUR) {
+      await tellCoaches([
+        "More than " + MAX_COACH_EMAILS_PER_HOUR + " people have signed up in the last hour, so these emails are paused until it slows down.",
+        "Everyone is still being saved. Open the coach dashboard, Leads tab, to approve them.",
+      ], "Sign-ups are coming in fast").catch(() => {});
+    } else if (inLastHour < MAX_COACH_EMAILS_PER_HOUR) await tellCoaches([
       "Someone signed up and is waiting for approval.",
       "Name: " + name,
       "Email: " + email,

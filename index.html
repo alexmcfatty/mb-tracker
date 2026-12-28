@@ -3066,7 +3066,9 @@ async function shareResults(){
   btn.disabled=false;btn.textContent='Share Results';
 }
 async function loadShare(id){
-  const{data,error}=await supa.from('shares').select('data,email').eq('id',id).single();
+  // get_share hands back one share by its link. Before supabase/shares_lock.sql has been run it does not exist, so read the table.
+  let{data,error}=await supa.rpc('get_share',{p_id:id}).maybeSingle();
+  if(error&&error.code==='PGRST202')({data,error}=await supa.from('shares').select('data,email').eq('id',id).single());
   if(error||!data){toast('Share link not found','warn');return}
   READONLY=true;
   const d=data.data;
