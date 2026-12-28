@@ -229,6 +229,7 @@ body.light .debug-box{background:var(--inp)}
       <button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button>
       <button class="btn btn-s btn-sm" onclick="loadStudents()">↻ Refresh</button>
       <span onclick="downloadBackup()" id="bk-btn" title="Download a copy of all your data" style="cursor:pointer;font-size:12px;color:var(--tx3)">Backup</span>
+      <span onclick="openBots()" title="Business numbers for your Grok bots, with names left out" style="cursor:pointer;font-size:12px;color:var(--tx3)">Copy for bots</span>
       <span onclick="openAlerts()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Phone alerts</span>
       <span onclick="toggleNotifs()" style="cursor:pointer;font-size:12px;color:var(--tx3)">Notifications <span class="ndot" id="ndot" style="display:none"></span></span>
       <button class="btn btn-s btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
@@ -361,6 +362,16 @@ body.light .debug-box{background:var(--inp)}
     <div class="msub" style="margin-bottom:10px">What you send someone who is ready to pay. <b>{name}</b> becomes their first name. Open any lead and press Copy payment message. It is saved privately in your database, never in the code.</div>
     <textarea id="paymsg-text" style="width:100%;min-height:150px" placeholder="Hi {name}, here is how to pay for Premium: ..."></textarea>
     <button class="btn btn-p" style="width:100%;padding:10px;margin-top:10px" onclick="savePayMsg()">Save</button>
+  </div>
+</div>
+
+<div class="modal" id="botsmodal">
+  <div class="mbox" style="max-width:620px">
+    <button class="mclose" onclick="closeBots()">✕</button>
+    <div class="mtitle">Copy for bots</div>
+    <div class="msub" style="margin-bottom:12px">Your numbers and to-do lists for the Grok bots. No names, emails, phone numbers, notes, bets or dollar amounts. The codes match the ones on the Leads, Pipeline and Students pages.</div>
+    <textarea id="bots-text" readonly style="width:100%;height:320px;font-family:monospace;font-size:11px;line-height:1.5"></textarea>
+    <button class="btn btn-p" id="bots-copy" style="width:100%;padding:10px;margin-top:10px" onclick="copyBots()" disabled>Copy</button>
   </div>
 </div>
 
@@ -1115,7 +1126,7 @@ function renderAttention(){
   rows.sort((a,b)=>b.reds.length-a.reds.length);
   el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Contacted clears inactivity until they bet again; other flags come back after ${ATTN_SNOOZE_DAYS} days.</span></div>`
     +rows.map(r=>`<div class="attn-row">
-      <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)}${labelOf(r.s.userId).coach_email?` <span style="font-weight:500;font-size:10px;color:var(--tx5)">· ${escL(ownerName(labelOf(r.s.userId).coach_email))}</span>`:''}</div>
+      <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)} ${codeTag('S',r.s.userId)}${labelOf(r.s.userId).coach_email?` <span style="font-weight:500;font-size:10px;color:var(--tx5)">· ${escL(ownerName(labelOf(r.s.userId).coach_email))}</span>`:''}</div>
       <span class="cp-badge">${cpLabel(r.s)}</span>
       <div class="attn-why">${r.reds.map(f=>`<span class="flag-chip">${f.icon} ${escL(f.title)}</span>`).join('')}</div>
       <div class="attn-last">${r.c?'Last contacted '+daysAgoText(r.c.contacted_at):'Never contacted'}</div>
@@ -1319,7 +1330,7 @@ function renderGrid(){
     const resolvedCount=[...resolved].filter(k=>s.flags.some(f=>f.key===k)).length;
     const hasAgentChat=s.agentHistory&&s.agentHistory.length>0;
     return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
-      <div class="sc-name">${lbChips}${s.displayName}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
+      <div class="sc-name">${lbChips}${s.displayName} ${codeTag('S',s.userId)}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
       <div class="sc-sub">Last active: ${lastActive} · ${cpLabel(s)}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
       <div class="sc-stats">
         <div class="ss"><div class="ss-lbl">P&amp;L</div><div class="ss-val" style="color:${fmtC(st.totalPnl)}">${fmt$0(st.totalPnl)}</div></div>
@@ -2062,6 +2073,98 @@ async function copyPayMsg(){
   catch(e){prompt('Copy this message:',text);}
 }
 
+// ── COPY FOR BOTS ─────────────────────────────────────────────────────────
+// A plain-text summary to paste into the Grok bots. It must never hold anything that says who a person is: only
+// codes, counts, stages and days. Everything is picked from fixed wording here, so notes, chat and flag text can't leak in.
+const botCode=(kind,id)=>kind+'-'+String(id||'').replace(/-/g,'').slice(0,5);
+const codeTag=(kind,id)=>`<span style="font-weight:400;font-size:10px;color:var(--tx5)">${botCode(kind,id)}</span>`;
+const _days=d=>d?Math.max(0,Math.floor((Date.now()-new Date(d))/86400000)):null;
+// Only tags shaped like our own links are repeated. Anything else is shown as its platform.
+function botTag(l){
+  const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase():'';
+  return l.source==='Free sign-up'&&/^(tiktok|tt|instagram|insta|ig|facebook|fb)([-_](bio|[a-z]{0,3}\d{1,5}))?$/.test(tag)?tag:leadChannel(l);
+}
+function botLeadStage(l){
+  if(l.status!=='New')return l.status;
+  if(l.source!=='Free sign-up')return'New';
+  if(!/Approved/.test(l.notes||''))return'Waiting for approval';
+  const st=freeStage(l);return st?st.label:'Approved';
+}
+function botIssues(s){
+  const res=resolvedFor(s),out=[];
+  for(const f of s.flags){
+    if(res.has(f.key))continue;
+    const k=String(f.key);
+    if(k==='idle_nobets')out.push('no bets logged yet');
+    else if(k.startsWith('odds_way_'))out.push('bet far outside price rules');
+    else if(k.startsWith('odds_out_'))out.push('several bets outside price rules');
+    else if(k.startsWith('odds_bonus_'))out.push('bonus bet under $7 odds');
+    else if(/^Extraction rate/.test(f.title))out.push('low bonus conversion');
+    else if(/unresolved pending bets$/.test(f.title))out.push('results not logged');
+  }
+  return out;
+}
+function botSnapshot(ev){
+  const D=86400000,now=Date.now(),L=[],list=(title,rows,max)=>{
+    L.push('',title);
+    if(!rows.length)L.push('none');
+    rows.slice(0,max).forEach(x=>L.push(x));
+    if(rows.length>max)L.push('and '+(rows.length-max)+' more');
+  };
+  const week=(rows,key)=>{let a=0,b=0;for(const x of rows){const d=(now-new Date(x[key]))/D;if(!x[key]||d<0)continue;if(d<7)a++;else if(d<35)b++;}return[a,Math.round(b/4*10)/10];};
+  const row=(n,[a,b])=>n+' | '+a+' | '+b;
+  const web=_leads.filter(l=>l.source==='Free sign-up');
+  L.push('MB TRACKER SNAPSHOT',new Date().toLocaleString('en-AU',{timeZone:'Australia/Sydney',dateStyle:'medium',timeStyle:'short'})+' Sydney time','Codes only. L = lead, P = person being onboarded, S = student.');
+  L.push('','FUNNEL: step | last 7 days | weekly average of the 4 weeks before');
+  if(ev){L.push(row('Join page opened',ev.view),row('Form started',ev.start));}else L.push('Join page counts not available');
+  L.push(row('Web sign-ups',week(web,'created_at')),row('All new leads',week(_leads,'created_at')),row('Joined',week(_leads.filter(l=>l.status==='Joined'),'date_joined')));
+  const src={};_leads.filter(l=>now-new Date(l.created_at)<28*D).forEach(l=>{const k=botTag(l);(src[k]=src[k]||[0,0,0]);src[k][0]++;if(l.sales_call)src[k][1]++;if(l.status==='Joined')src[k][2]++;});
+  list('WHERE LEADS CAME FROM, last 28 days: source | leads | calls done | joined',Object.entries(src).sort((a,b)=>b[1][0]-a[1][0]).map(([k,v])=>k+' | '+v.join(' | ')),40);
+  const open=_leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').map(l=>{
+    const p=_freeProg[(l.email||'').trim().toLowerCase()];return{l,stage:botLeadStage(l),age:_days(l.created_at),seen:p?_days(p.lastActive):null};
+  }).filter(x=>x.age===null||x.age<=60);
+  const rank=['Waiting for approval','Call booked','Call done','Finished','1 bonus done','Deposits done'];
+  const pos=x=>{const i=rank.indexOf(x.stage);return i<0?rank.length:i;};
+  open.sort((a,b)=>pos(a)-pos(b)||a.age-b.age);
+  list('OPEN LEADS, last 60 days: code | source | stage | days since sign-up | days since last active',open.map(x=>[botCode('L',x.l.id),leadChannel(x.l),x.stage,x.age,x.seen===null?'unknown':x.seen].join(' | ')),40);
+  const onb=_pipe.map(p=>{const s=pipeStudent(p);
+    return{p,miss:[!p.paid&&'payment',!p.form_filled&&'form',!p.welcome_sent&&'welcome email',!p.telegram_added&&'Telegram',!p.call_done&&'onboarding call',!s&&'in the app',!(s&&s.bets.length)&&'first bet'].filter(Boolean)};}).filter(x=>x.miss.length);
+  list('ONBOARDING NOT FINISHED: code | days since joining | still missing',onb.map(x=>[botCode('P',x.p.id),_days(x.p.joined_date),x.miss.join(', ')].join(' | ')),30);
+  const studs=_students.filter(s=>!isRemoved(s.userId)&&labelOf(s.userId).status==='Active').map(s=>{
+    const last=s.bets.filter(b=>b.date).reduce((m,b)=>Math.max(m,+new Date(b.date)||0),0);
+    const c=_contacts[s.userId];
+    return{s,quiet:last?_days(last):null,unused:last?null:_days(s.updatedAt),issues:botIssues(s),spoke:c?_days(c.contacted_at):null};
+  });
+  const gone=x=>(x.quiet===null?(x.unused||0):x.quiet)>ATTN_STALE_DAYS,cur=studs.filter(x=>!gone(x));
+  const q=(a,b)=>cur.filter(x=>x.quiet!==null&&x.quiet>=a&&x.quiet<=b).length;
+  L.push('','STUDENTS','Bet in the last 5 days: '+q(0,ATTN_WARN_DAYS),'Quiet 6 to 9 days: '+q(ATTN_WARN_DAYS+1,ATTN_RED_DAYS-1),'Quiet 10 to 30 days: '+q(ATTN_RED_DAYS,ATTN_STALE_DAYS),'No bets logged yet: '+cur.filter(x=>x.quiet===null).length,'Not used in over 30 days: '+studs.filter(gone).length);
+  const need=cur.filter(x=>x.issues.length||x.quiet===null||x.quiet>ATTN_WARN_DAYS).sort((a,b)=>(b.quiet===null?99:b.quiet)-(a.quiet===null?99:a.quiet));
+  const sRow=x=>[botCode('S',x.s.userId),cpLabel(x.s),x.quiet===null?'never':x.quiet];
+  list('STUDENTS WHO NEED SOMETHING: code | checkpoint | days since last bet | issue | days since a coach contacted them',need.map(x=>[...sRow(x),x.issues.join(', ')||'quiet',x.spoke===null?'never':x.spoke].join(' | ')),30);
+  list('STUDENTS GOING WELL: code | checkpoint | days since last bet',cur.filter(x=>!need.includes(x)).map(x=>sRow(x).join(' | ')),30);
+  return L.join('\n');
+}
+function closeBots(){document.getElementById('botsmodal').classList.remove('open');}
+async function openBots(){
+  const box=document.getElementById('bots-text'),btn=document.getElementById('bots-copy');
+  box.value='Loading…';btn.disabled=true;btn.textContent='Copy';
+  document.getElementById('botsmodal').classList.add('open');
+  try{
+    await loadLeads();await loadPipeline();
+    if(!_leadsLoaded||!_pipeLoaded)throw new Error('leads or pipeline did not load');
+    const at=n=>new Date(Date.now()-n*86400000).toISOString();
+    const n=async(e,from,to)=>{const{count,error}=await supa.from('join_events').select('id',{count:'exact',head:true}).eq('event',e).gte('created_at',from).lt('created_at',to);if(error)throw error;return count||0;};
+    let ev=null;
+    try{ev={};for(const e of['view','start'])ev[e]=[await n(e,at(7),at(0)),Math.round(await n(e,at(35),at(7))/4*10)/10];}catch(x){ev=null;}
+    box.value=botSnapshot(ev);btn.disabled=false;
+  }catch(e){box.value='Could not build it: '+e.message+'. Close this, press Refresh and try again.';}
+}
+async function copyBots(){
+  const box=document.getElementById('bots-text');
+  try{await navigator.clipboard.writeText(box.value);document.getElementById('bots-copy').textContent='Copied';toast('Copied. Paste it to Boss.','ok');}
+  catch(e){box.focus();box.select();toast('Press and hold the text to copy it','err');}
+}
+
 // ── PHONE ALERTS (Telegram) ───────────────────────────────────────────────
 const ALERT_LABELS=[
   ['new_signup','New sign-up waiting for approval'],
@@ -2182,6 +2285,17 @@ async function submitAddStudent(){
 const LEAD_STATUSES=['New','Call booked','Call done','Joined','Not interested'];
 const LEAD_SOURCES=['Instagram','TikTok','Facebook','Referral','Free sign-up','Other'];
 let _leads=[],_leadEditId=null,_leadsLoaded=false;
+// Web sign-ups all carry the source "Free sign-up", which the approval steps rely on. The platform they came from is
+// in the notes ("Heard of us: tiktok-v12"), so work the channel out from there.
+function leadChannel(l){
+  if(l.source!=='Free sign-up')return l.source||'Unknown';
+  const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase():'';
+  if(/^(tiktok|tt)(?![a-z])/.test(tag))return 'TikTok';
+  if(/^(instagram|insta|ig)(?![a-z])/.test(tag))return 'Instagram';
+  if(/^(facebook|fb)(?![a-z])/.test(tag))return 'Facebook';
+  if(/^(referral|refer|ref|friend)(?![a-z])/.test(tag))return 'Referral';
+  return tag?'Other':'Free sign-up';
+}
 const escL=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtLD=d=>{if(!d)return'';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):d;};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -2317,11 +2431,11 @@ function renderLeads(){
   document.getElementById('lstats').innerHTML=
     stat(total,'Total leads')+stat(open,'Still open','bl')+stat(calls,'Sales calls')+stat(joined,'Joined','g')+
     stat(total?Math.round(joined/total*100)+'%':'—','Lead → joined')+stat(calls?Math.round(joined/calls*100)+'%':'—','Call → joined');
-  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo)&&
-    (!q||[l.name,l.phone,l.email,l.notes].some(x=>(x||'').toLowerCase().includes(q))));
+  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo||leadChannel(l)===fo)&&
+    (!q||[l.name,l.phone,l.email,l.notes,botCode('L',l.id)].some(x=>(x||'').toLowerCase().includes(q))));
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
-    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
-    <td>${escL(l.source)}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
+    <td>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
     <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
@@ -2492,7 +2606,7 @@ function renderPipeline(){
     stat(_pipe.length,'Joined')+stat(paid.length,'Paid','g')+stat(_pipe.length-paid.length,'Not paid yet',_pipe.length-paid.length?'am':'')+
     stat(fmtMoney(collected)||'$0','Collected','g')+stat(fmtMoney(month)||'$0','This month','bl')+stat(incomplete,'Onboarding open',incomplete?'am':'');
   const rows=_pipe.filter(p=>{
-    if(q&&![p.name,p.email,p.notes].some(x=>(x||'').toLowerCase().includes(q)))return false;
+    if(q&&![p.name,p.email,p.notes,botCode('P',p.id)].some(x=>(x||'').toLowerCase().includes(q)))return false;
     const g=pipeProgress(p);
     if(f==='unpaid')return!p.paid;
     if(f==='incomplete')return g.done<g.total;
@@ -2506,7 +2620,7 @@ function renderPipeline(){
     const firstBet=s?(s.bets.length?'<span class="g">Yes</span>':'<span style="color:var(--am)">No</span>'):'<span style="color:var(--tx5)">—</span>';
     const payCell=p.paid?`<span class="g">${escL(fmtMoney(p.paid_amount)||'Paid')}</span>${p.paid_date?`<div style="font-size:10px;color:var(--tx5)">${fmtLD(p.paid_date)}</div>`:''}`:'<span style="color:var(--am)">Not paid</span>';
     return`<tr class="lrow ${g.done===g.total?'joined':''}" onclick="openPipe('${p.id}')">
-      <td><div style="font-weight:600;color:var(--tx)">${escL(p.name)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
+      <td><div style="font-weight:600;color:var(--tx)">${escL(p.name)} ${codeTag('P',p.id)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
       <td>${fmtLD(p.joined_date)}</td><td>${payCell}</td>
       ${PIPE_STEPS.map(([k])=>chk(p,k)).join('')}
       <td class="pcell">${inApp}</td><td class="pcell">${firstBet}</td>
@@ -2701,7 +2815,7 @@ function renderStats(){
     out+=sec('Leads by source','',`<div class="msub" style="color:var(--r)">Could not load leads. If this is the first time, run supabase/leads.sql in Supabase.</div>`);
   }else{
     const bySrc={};
-    _stLeads.forEach(l=>{const k=l.source||'Unknown';(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
+    _stLeads.forEach(l=>{const c=leadChannel(l),k=c==='Free sign-up'?'Free sign-up (no platform recorded)':c;(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
     const srcRows=Object.entries(bySrc).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>tr([escL(k),v.n,v.call,v.joined,stPct(v.joined,v.n),stPct(v.joined,v.call)]));
     if(srcRows.length>1){const t=Object.values(bySrc).reduce((a,v)=>({n:a.n+v.n,call:a.call+v.call,joined:a.joined+v.joined}),{n:0,call:0,joined:0});srcRows.push(tr(['<b>All</b>',t.n,t.call,t.joined,stPct(t.joined,t.n),stPct(t.joined,t.call)]));}
     out+=sec('Leads by source','Which channel brings people in, and which ones actually join.',

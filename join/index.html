@@ -72,7 +72,16 @@ function applyTheme(light){document.body.classList.toggle('light',light);$('them
 try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
 $('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
 // Anonymous counters (no name, email or ID): how many open the page, and how many start typing
-const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40);
+// Where they came from: the ?src= tag on the link, or else the app or site they opened it from
+function cameFrom(){
+  const ua=navigator.userAgent||'';let ref='';
+  try{ref=new URL(document.referrer).hostname;}catch(e){}
+  if(/Instagram/i.test(ua)||/(^|\.)instagram\.com$/i.test(ref))return 'instagram';
+  if(/musical_ly|Bytedance|TikTok/i.test(ua)||/(^|\.)tiktok\.com$/i.test(ref))return 'tiktok';
+  if(/FBAN|FBAV/.test(ua)||/(^|\.)facebook\.com$/i.test(ref))return 'facebook';
+  return '';
+}
+const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40)||cameFrom();
 function ping(event){try{fetch(URL_+'/functions/v1/free-signup',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({event})}).catch(()=>{});}catch(e){}}
 ping('view');
 let started=false;
