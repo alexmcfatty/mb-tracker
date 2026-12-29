@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+// COACH VIEW: the coach dashboard opens a student's app inside itself as /?coachview=<student id>.
+// Everything the app saves on the device goes into memory here, never into this browser's saved data, so looking at a
+// student can't mix with the coach's own tracker. Only the sign-in session (sb- keys) is shared. Looking is the default;
+// changes are only allowed, and only saved, after the coach presses Edit (see COACH VIEW further down).
+const COACHVIEW=(function(){try{const v=new URLSearchParams(location.search).get('coachview');return /^[0-9a-f-]{36}$/i.test(v||'')?v:null}catch(e){return null}})();
+if(COACHVIEW){
+  const real=window.localStorage,mem=new Map();
+  Object.defineProperty(window,'localStorage',{configurable:true,value:{
+    getItem:k=>String(k).startsWith('sb-')?real.getItem(k):(mem.has(String(k))?mem.get(String(k)):null),
+    setItem:(k,v)=>{if(String(k).startsWith('sb-'))real.setItem(k,v);else mem.set(String(k),String(v))},
+    removeItem:k=>{if(String(k).startsWith('sb-'))real.removeItem(k);else mem.delete(String(k))},
+    clear:()=>mem.clear(),
+    key:i=>[...mem.keys()][i]||null,
+    get length(){return mem.size}
+  }});
+}
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>MB Tracker</title>
@@ -180,9 +198,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-val{font-size:19px}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
+#cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
+body.cv #cv-bar{display:flex}
+body.cv .nav{top:46px}
+body.cv #auth-nav,body.cv #scan-btn{display:none}
+body.cv:not(.cv-edit) .nav-tab[data-tab="logbet"],body.cv:not(.cv-edit) .nav-tab[data-tab="settings"]{display:none}
+body.cv-edit #cv-bar{background:#9a3412;color:#fff}
+#cv-bar button{font:inherit;font-weight:700;white-space:nowrap;padding:7px 11px;border-radius:7px;border:1px solid #ffffff55;background:#ffffff1f;color:inherit;cursor:pointer}
+#cv-bar button:disabled{opacity:.5}
+#cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
+#cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
 </head>
 <body>
+
+<div id="cv-bar">
+  <button type="button" onclick="cvBack()" aria-label="Back to the coach dashboard">← Back</button>
+  <select id="cv-pick" aria-label="Student" onchange="cvSwitch(this.value)"></select>
+  <span id="cv-note" role="status">Loading…</span>
+  <button type="button" id="cv-edit" onclick="cvToggleEdit()" disabled>Edit</button>
+</div>
 
 <nav class="nav">
   <div class="nav-brand">MB TRACKER</div>
@@ -914,17 +949,27 @@ function activeBonuses(){return ls(K.bonuses,[]).filter(b=>b.result!=='split'&&!
 const SUPA_URL='https://ncqdxovhzjvdoruoookj.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
 const supa=supabase.createClient(SUPA_URL,SUPA_KEY);
+const _cvFrom=supa.from.bind(supa);   // the one route coach edits are saved through (cvSaveOnce)
+if(COACHVIEW){
+  // The app's own writes, RPCs and function calls (AI coach, slip scan) would run as the coach, so they are refused here.
+  const _no=()=>Promise.resolve({data:null,error:{message:'Not available in coach view'}});
+  const _dead=()=>{const d={then:(res,rej)=>_no().then(res,rej)};['eq','match','in','select','single','maybeSingle','order','limit'].forEach(m=>{d[m]=()=>d});return d};
+  supa.from=t=>{const q=_cvFrom(t);['insert','update','upsert','delete'].forEach(m=>{q[m]=_dead});return q};
+  supa.rpc=_dead;
+  try{Object.defineProperty(supa,'functions',{value:{invoke:_no},configurable:true})}catch(e){}
+}
 let _syncUser=null,_syncTimer=null,_isSyncing=false,_isLoading=false,_syncPending=false,_realtimeCh=null;
 
 function _allData(){const d={};Object.entries(K).forEach(([k,v])=>{const val=localStorage.getItem(v);if(val)try{d[k]=JSON.parse(val)}catch{}});return d}
 
 async function supaSync(){
-  if(!_syncUser||READONLY||_isSyncing||_isLoading)return;
+  if(!_syncUser||READONLY||COACHVIEW||_isSyncing||_isLoading)return;
   _isSyncing=true;
   await supa.from('user_data').upsert({user_id:_syncUser.id,data:_allData(),updated_at:new Date().toISOString()});
   setTimeout(()=>{_isSyncing=false},2000);
 }
 function scheduleSync(){
+  if(COACHVIEW){cvSchedule();return;}
   clearTimeout(_syncTimer);
   if(_isLoading){_syncPending=true;return;}
   _syncTimer=setTimeout(supaSync,2500);
@@ -932,7 +977,7 @@ function scheduleSync(){
 
 function setupRealtimeSync(){
   if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}
-  if(!_syncUser)return;
+  if(!_syncUser||COACHVIEW)return;
   _realtimeCh=supa.channel('user-data-'+_syncUser.id)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data',filter:`user_id=eq.${_syncUser.id}`},
       async()=>{
@@ -946,7 +991,7 @@ function setupRealtimeSync(){
 }
 
 async function supaLoad(){
-  if(!_syncUser)return;
+  if(!_syncUser||COACHVIEW)return;
   _isLoading=true;_syncPending=false;
   const{data,error}=await supa.from('user_data').select('data').eq('user_id',_syncUser.id).single();
   if(error){
@@ -1047,6 +1092,7 @@ async function maybeFreeMode(){
 }
 supa.auth.onAuthStateChange(async(event,session)=>{
   _syncUser=session?.user||null;
+  if(COACHVIEW){cvStart();return;}
   updateAuthUI(_syncUser);
   if(event==='USER_UPDATED'){
     document.getElementById('invite-modal').classList.remove('open');
@@ -2984,7 +3030,7 @@ function saveSettings(){
 // Offers arrive via the deposit-offers Edge Function and are only read here. Hidden if signed out, in coach view, or the table is missing.
 const OFFERS_MAILBOX='mbtracker.offers@gmail.com';   // shared letterbox: each user forwards to it with their own private +code. Blank hides the whole card.
 const offersAddr=tok=>OFFERS_MAILBOX.replace('@','+'+tok+'@');
-const _CV=(typeof COACHVIEW!=='undefined')?COACHVIEW:null;   // set only on the read-only coach view branch
+const _CV=COACHVIEW;
 let _inboxAddr='',_inboxUser='',_offersBusy=false;
 async function renderOffers(){
   const card=document.getElementById('offers-card');
@@ -3603,6 +3649,158 @@ function setTheme(light){
   };
 });
 
+// ── COACH VIEW ───────────────────────────────────────────────
+// The coach dashboard shows this page in a frame and gives it window.cvHost: {list, close, open, saved}.
+// View only until Edit is pressed. Edits are worked out as "what the coach changed since loading" and applied to the
+// student's newest saved data, so anything the student logs in the meantime is kept. If the student changed the same bet
+// (or setting) in the meantime, theirs stands and the coach is told. The write only lands if the row hasn't changed since it
+// was read. Changed bets and bonuses get a new updatedAt, which is what the student's devices merge by.
+let _cvEdit=false,_cvBase=null,_cvTimer=null,_cvChain=Promise.resolve(true),_cvStarted=false,_cvClash=false,_cvSavedAny=false;
+const _cvHost=(()=>{try{return COACHVIEW&&window.parent!==window&&window.parent.cvHost||null}catch(e){return null}})();
+const _cvSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function cvNote(t){document.getElementById('cv-note').textContent=t}
+function cvRender(){const t=document.querySelector('.tab-pane.active')?.id?.replace('tab-','');if(t&&RENDERS[t])RENDERS[t]()}
+function cvApply(d){
+  Object.entries(K).forEach(([k,storageKey])=>{
+    if(d[k]===undefined)return;
+    localStorage.setItem(storageKey,JSON.stringify(d[k]));
+  });
+}
+async function cvLoad(){
+  const{data,error}=await _cvFrom('user_data').select('data').eq('user_id',COACHVIEW).maybeSingle();
+  if(error||!data){cvNote("Couldn't load");toast("Couldn't load this student. Check you're signed in as a coach.",'warn');return false;}
+  cvApply(data.data||{});init();
+  const bm=ls(K.settings,{}).bonusTurnoverMethod;if(bm)localStorage.setItem('mb_bonus_method',bm);
+  _cvBase=_allData();
+  return true;
+}
+async function cvStart(){
+  if(_cvStarted)return;   // sign-in events repeat when the window regains focus; loading again would drop unsaved edits
+  if(!_syncUser){cvNote('Sign in on the coach dashboard');return;}
+  _cvStarted=true;
+  if(!await cvLoad()){_cvStarted=false;return;}
+  cvNote('View only');document.getElementById('cv-edit').disabled=false;
+  cvRender();
+}
+async function cvToggleEdit(){
+  const btn=document.getElementById('cv-edit');btn.disabled=true;
+  try{
+    if(!_cvEdit){
+      cvNote('Loading…');
+      if(!await cvLoad())return;   // start from the newest data
+      _cvEdit=true;_cvSavedAny=_cvClash=false;cvNote('Editing');
+    }else{
+      if(!await cvFlush()){toast('Not saved yet. Check your connection and press Done again.','warn');return;}
+      _cvEdit=false;cvNote('View only');
+    }
+    document.body.classList.toggle('cv-edit',_cvEdit);btn.textContent=_cvEdit?'Done':'Edit';
+    if(!_cvEdit&&document.querySelector('#tab-logbet.active,#tab-settings.active'))document.querySelector('.nav-tab[data-tab="dashboard"]').click();
+    else cvRender();
+  }finally{btn.disabled=false;}
+}
+const cvDirty=()=>!!(_cvEdit&&_cvBase&&!_cvSame(_allData(),_cvBase));
+function cvSchedule(){
+  if(!_cvEdit)return;
+  clearTimeout(_cvTimer);_cvTimer=setTimeout(cvFlush,800);
+}
+// Saves everything outstanding. Resolves true when nothing is left unsaved.
+async function cvFlush(){
+  clearTimeout(_cvTimer);
+  do{
+    _cvChain=_cvChain.then(cvSaveOnce).catch(()=>false);
+    if(!await _cvChain){cvNote('Not saved');return false;}
+  }while(cvDirty());
+  if(_cvEdit&&_cvSavedAny&&!_cvClash)cvNote('Saved');
+  return true;
+}
+async function cvSaveOnce(){
+  if(!cvDirty())return true;
+  cvNote('Saving…');
+  const cur=_allData();
+  for(let i=0;i<4;i++){
+    const{data:row,error}=await _cvFrom('user_data').select('data,updated_at').eq('user_id',COACHVIEW).maybeSingle();
+    if(error||!row)return false;
+    const merged=cvMerge(_cvBase,cur,row.data||{});
+    if(!merged){
+      cvApply(row.data||{});_cvBase=_allData();_cvClash=true;cvNote('Change not applied');cvRender();
+      toast('The student just changed the same thing, so theirs was kept and your last change was not applied. This is their latest.','warn');
+      return true;
+    }
+    let q=_cvFrom('user_data').update({data:merged,updated_at:now()}).eq('user_id',COACHVIEW);
+    q=row.updated_at===null?q.is('updated_at',null):q.eq('updated_at',row.updated_at);   // only if the student hasn't saved since
+    const{data:hit,error:e2}=await q.select('user_id');
+    if(e2)return false;
+    if(!hit||!hit.length)continue;
+    if(_cvSame(_allData(),cur)){cvApply(merged);_cvBase=_allData();}else _cvBase=cur;
+    _cvClash=false;_cvSavedAny=true;
+    if(_cvHost)_cvHost.saved(COACHVIEW);
+    return true;
+  }
+  return false;
+}
+// base = what the coach loaded, cur = after their edits, fresh = the student's data right now.
+// Returns fresh with only the coach's changes applied, or null if the student has since changed one of the same things.
+// All or nothing, because settling one bet changes the bet and a balance together.
+function cvMerge(base,cur,fresh){
+  const out={...fresh},stamp=now();let clash=false;
+  const isList=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&x.id!=null);
+  const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
+  Object.keys(cur).forEach(k=>{
+    const b=base[k],c=cur[k],f=fresh[k];
+    if(f===undefined){out[k]=c;return;}
+    if(_cvSame(b,c))return;
+    if([b,c,f].every(isList)){
+      const bm=new Map(b.map(x=>[x.id,x])),cm=new Map(c.map(x=>[x.id,x])),fm=new Map(f.map(x=>[x.id,x]));
+      const stamped=x=>k==='bets'||k==='bonuses'?{...x,updatedAt:stamp}:x;
+      const touched=new Set([...bm.keys()].filter(id=>!_cvSame(bm.get(id),cm.get(id))));
+      if([...touched].some(id=>!_cvSame(bm.get(id),fm.get(id)))){clash=true;return;}
+      out[k]=f.filter(x=>!touched.has(x.id)||cm.has(x.id)).map(x=>touched.has(x.id)?stamped(cm.get(x.id)):x)
+        .concat(c.filter(x=>!bm.has(x.id)&&!fm.has(x.id)).map(stamped));
+    }else if([b,c,f].every(isObj)){
+      const o={...f},money=n=>k==='balances'||k==='bankBals'||(k==='settings'&&n==='calcBfBalance');
+      new Set([...Object.keys(b),...Object.keys(c)]).forEach(n=>{
+        if(_cvSame(b[n],c[n]))return;
+        // balances move by the amount the coach moved them, so a bet the student settled meanwhile still counts
+        if(money(n)&&[b[n]||0,c[n],f[n]||0].every(v=>typeof v==='number'))o[n]=Math.round(((f[n]||0)+c[n]-(b[n]||0))*100)/100;
+        else if(!_cvSame(b[n],f[n]))clash=true;
+        else if(c[n]===undefined)delete o[n];
+        else o[n]=c[n];
+      });
+      out[k]=o;
+    }else if(_cvSame(b,f))out[k]=c;
+    else clash=true;
+  });
+  return clash?null:out;
+}
+// The dashboard asks this before closing or switching.
+async function cvCanLeave(){
+  const before=_cvClash;
+  if(!await cvFlush())return confirm("Your last changes to this student didn't save. Leave anyway?");
+  return before||!_cvClash||confirm("Your last change wasn't applied, because the student just changed the same thing. Leave anyway?");
+}
+function cvBack(){if(_cvHost)_cvHost.close();else location.href='coach/'}
+function cvSwitch(id){if(_cvHost)_cvHost.open(id)}
+if(COACHVIEW){
+  document.body.classList.add('cv');
+  const pick=document.getElementById('cv-pick');
+  (_cvHost?_cvHost.list():[{id:COACHVIEW,name:'Student'}]).forEach(x=>pick.add(new Option(x.name,x.id,false,x.id===COACHVIEW)));
+  ['agent-input','agent-send-btn'].forEach(id=>{const e=document.getElementById(id);if(e){e.disabled=true;if('placeholder' in e)e.placeholder='AI coach is off in coach view'}});
+  const guard=(names,allowed,msg)=>names.forEach(name=>{
+    const original=window[name];
+    if(typeof original!=='function'){console.warn('Coach view: no function',name);return;}
+    window[name]=function(...args){if(allowed())return original.apply(this,args);toast(msg,'warn');cvRender();};
+  });
+  guard(['saveBet','saveEditedBet','deleteBet','saveBatchBets','settleBet','saveBSP','addDepositMatch','resolveBonus',
+ 'resolveLayBonus','resolveNoLay','saveCalcBfBalance','saveLayDetails','deleteBonus','editCompletedBonus','deleteCompletedBonus',
+ 'saveBonusType','addBonusType','removeBonusType','confirmCustomSplit','confirmEqualSplit','setBonusTurnoverMethod','addAdj','removeAdj',
+ 'clearAllPending','updateAlias','toggleBookie','removeBookie','addBookie','updatePromo','updatePromoEV','setPromoEvMode','removePromo',
+ 'addPromo','addNPT','updateNPT','removeNPT','saveSettings','addBankAccount','removeBankAccount','toggleBankAccount','bankConfirmTxn',
+ 'bankConfirmSet','deleteBankTxn','balConfirmTxn','balConfirmSet'],()=>_cvEdit,'View only. Press Edit at the top to change things.');
+  // deleteTxn too: the student's devices keep their own copy of a transaction and would put a deleted one back
+  guard(['clearAll','importData','runCSVImport','shareResults','deleteTxn','deleteBankTxn'],()=>false,'Not available in coach view.');
+  window.addEventListener('beforeunload',e=>{if(cvDirty())e.preventDefault()});
+}
+
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
 updateAuthUI(null);
@@ -3651,6 +3849,7 @@ async function initAgent(){
   _studentProfile = localStorage.getItem(K.agentProfile)||'';
   renderAgentHistory();
 
+  if(COACHVIEW){_showAgentSetup('The AI coach and its chat are off in coach view.');return;}
   // Show loading state
   _showAgentSetup('Setting up your coach…');
 

@@ -261,6 +261,7 @@ body.light .debug-box{background:var(--inp)}
       <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
+    <div id="weekly-sum" style="font-size:12px;color:var(--tx3);margin:0 0 6px;line-height:1.7"></div>
     <div id="attn"></div>
     <div class="sgrid" id="sgrid"></div>
     </div>
@@ -461,6 +462,7 @@ body.light .debug-box{background:var(--inp)}
     <button class="mclose" onclick="closeDetail()">✕</button>
     <div class="mtitle" id="d-name"></div>
     <div class="msub" id="d-email"></div>
+    <div style="margin:8px 0 10px"><button class="btn btn-p" onclick="openStudentApp(_detail.userId)">📱 Open their app</button></div>
     <div class="cp-row">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="cp-badge" id="d-cp">CP 1</span>
@@ -481,6 +483,7 @@ body.light .debug-box{background:var(--inp)}
     <div class="cp-row" style="margin-top:-4px">
       <div id="d-account" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">Checking account…</div>
     </div>
+    <div id="d-weekly" style="margin:8px 0 2px;font-size:12px;line-height:1.6"></div>
     <div class="dgrid" id="d-stats"></div>
 
     <div class="tabs">
@@ -593,6 +596,9 @@ body.light .debug-box{background:var(--inp)}
     </div>
   </div>
 </div>
+
+<!-- A student's own app, on top of the dashboard -->
+<div id="appview" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);padding-top:env(safe-area-inset-top)"></div>
 
 <div class="toast" id="toast"></div>
 
@@ -732,6 +738,7 @@ async function loadStudents(){
   const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
   const{data:fRows}=await supa.from('free_users').select('user_id');
   _free=new Set((fRows||[]).map(r=>r.user_id));
+  await loadReports();renderWeeklySummary();
   fillLabelFilters();
   if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
@@ -1131,6 +1138,7 @@ function renderAttention(){
       <div class="attn-why">${r.reds.map(f=>`<span class="flag-chip">${f.icon} ${escL(f.title)}</span>`).join('')}</div>
       <div class="attn-last">${r.c?'Last contacted '+daysAgoText(r.c.contacted_at):'Never contacted'}</div>
       <button class="btn btn-s btn-xs" onclick="openDetail(${r.i})">Open</button>
+      <button class="btn btn-s btn-xs" onclick="openStudentApp('${r.s.userId}')">📱 App</button>
       <button class="btn btn-p btn-xs" onclick="markContacted('${r.s.userId}')">📞 Contacted</button>
     </div>`).join('')+`</div>`;
 }
@@ -1230,6 +1238,51 @@ async function loadAccount(s){
     return;
   }
   _acct[s.userId]=r.data;renderAccount(s);
+}
+// ── WEEKLY REPORTS (written each Sunday by the weekly-checkpoint-report task; coaches only) ──
+const VERDICTS={ready:['Ready to bump','var(--g)'],not_yet:['Not yet','var(--am)'],check_in:['Needs a check-in','var(--r)']};
+let _reports={},_reportsErr=null;   // userId -> newest first
+async function loadReports(){
+  const since=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
+  const{data,error}=await supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details').gte('week_of',since).order('week_of',{ascending:false});
+  _reports={};_reportsErr=error?error.message:null;
+  if(error)return;
+  (data||[]).forEach(r=>{(_reports[r.user_id]=_reports[r.user_id]||[]).push(r);});
+}
+function _reportBlock(r,full){
+  const box=document.createElement('div');box.style.cssText='margin-top:6px';
+  const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'];
+  const head=document.createElement('div');
+  const b=document.createElement('b');b.style.color=v[1];b.textContent=v[0];
+  head.append(b,document.createTextNode(' · week of '+new Date(r.week_of+'T00:00:00').toLocaleDateString('en-AU')+(r.checkpoint?' · CP'+r.checkpoint:'')));
+  const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;color:var(--tx2,var(--tx))';t.textContent=r.summary;
+  box.append(head,t);
+  return box;
+}
+function renderWeekly(s){
+  const el=document.getElementById('d-weekly');if(!el)return;
+  if(_reportsErr){el.textContent='';return;}
+  const list=_reports[s.userId]||[];
+  const head=document.createElement('div');head.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';
+  head.textContent='Weekly report';
+  if(!list.length){const n=document.createElement('div');n.style.color='var(--tx5)';n.textContent='No weekly report yet. They are written each Sunday.';el.replaceChildren(head,n);return;}
+  const parts=[head,_reportBlock(list[0])];
+  if(list.length>1){
+    const d=document.createElement('details');d.style.marginTop='6px';
+    const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;color:var(--tx4)';sm.textContent='Earlier weeks ('+(list.length-1)+')';
+    d.appendChild(sm);list.slice(1).forEach(r=>d.appendChild(_reportBlock(r)));parts.push(d);
+  }
+  el.replaceChildren(...parts);
+}
+function renderWeeklySummary(){
+  const el=document.getElementById('weekly-sum');if(!el)return;
+  if(_reportsErr){el.textContent='';return;}
+  const names=v=>_students.filter(s=>!isRemoved(s.userId)&&(_reports[s.userId]||[])[0]&&_reports[s.userId][0].verdict===v&&_reports[s.userId][0].week_of>=new Date(Date.now()-8*86400000).toISOString().slice(0,10)).map(s=>s.displayName);
+  const rd=names('ready'),ci=names('check_in');
+  const bits=[];
+  if(rd.length)bits.push('Ready to bump: '+rd.join(', '));
+  if(ci.length)bits.push('Needs a check-in: '+ci.join(', '));
+  el.textContent=bits.length?'This week: '+bits.join('. ')+'.':'';
 }
 function renderAccount(s){
   const a=_acct[s.userId],el=document.getElementById('d-account');
@@ -1340,6 +1393,7 @@ function renderGrid(){
       </div>
       <div class="sc-foot">
         <span class="cp-badge">${cpLabel(s)}</span>
+        <button class="btn btn-p btn-xs" onclick="event.stopPropagation();openStudentApp('${s.userId}')">📱 Open app</button>
         <span style="font-size:10px;color:var(--tx5)">${st.pendingCount} pending · ${st.activeBk} bookies</span>
       </div>
       ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
@@ -1375,9 +1429,75 @@ function renderBetRows(bets,promos,bookies){
   }).join('');
 }
 
+// ── STUDENT APP VIEW ─────────────────────────────────────────────────────────
+// Shows the student's own app (../?coachview=<id>) in a frame, so going back or to another student is instant.
+// The bar inside the frame has Back, the student list and Edit; it talks to us through window.cvHost.
+let _appId=null,_appBusy=false;
+const _appSaved=new Set();
+window.cvHost={
+  list:()=>_students.filter(s=>!isRemoved(s.userId)||s.userId===_appId).map(s=>({id:s.userId,name:s.displayName})).sort((a,b)=>a.name.localeCompare(b.name)),
+  open:id=>openStudentApp(id),
+  close:()=>history.back(),
+  saved:id=>_appSaved.add(id)
+};
+async function _appCanLeave(){
+  const w=document.querySelector('#appview iframe')?.contentWindow;
+  try{return w&&w.cvCanLeave?await w.cvCanLeave():true}catch(e){return true}
+}
+async function openStudentApp(id){
+  if(_appBusy||id===_appId)return;
+  _appBusy=true;
+  try{
+    if(_appId&&!await _appCanLeave()){const p=document.querySelector('#appview iframe').contentDocument.getElementById('cv-pick');if(p)p.value=_appId;return;}
+    if(!_appId)history.pushState({app:1},'');   // so the phone's back button closes it
+    _appId=id;
+    const f=document.createElement('iframe');
+    f.title="Student's app";f.style.cssText='width:100%;height:100%;border:0;display:block';
+    f.src='../?coachview='+encodeURIComponent(id);
+    const box=document.getElementById('appview');box.replaceChildren(f);box.style.display='block';
+    document.body.style.overflow='hidden';
+  }finally{_appBusy=false;}
+}
+window.addEventListener('popstate',async()=>{
+  if(!_appId)return;
+  if(_appBusy||!await _appCanLeave()){history.pushState({app:1},'');return;}
+  _appId=null;
+  const box=document.getElementById('appview');box.style.display='none';box.replaceChildren();
+  document.body.style.overflow='';
+  const changed=[..._appSaved];_appSaved.clear();
+  await Promise.all(changed.map(refreshStudent));
+  if(changed.length)renderGrid();
+});
+async function refreshStudent(id){
+  const i=_students.findIndex(s=>s.userId===id);if(i<0)return;
+  const{data,error}=await supa.from('user_data').select('user_id,data,updated_at').eq('user_id',id).maybeSingle();
+  if(error||!data){toast('Could not refresh this student. Reload the page.','warn');return;}
+  _students[i]=buildStudent(data,_students[i].email);
+  if(_detail&&_detail.userId===id)openDetail(i);
+}
+// Save one edited bet or bonus into the student's newest data, so nothing they (or the app view) saved since is lost.
+// If the student changed that same record since it was loaded here, theirs stands.
+async function saveStudentRecord(kind,was,rec){
+  for(let n=0;n<4;n++){
+    const{data:row,error}=await supa.from('user_data').select('data,updated_at').eq('user_id',_detail.userId).single();
+    if(error)return{error};
+    const list=(row.data&&row.data[kind])||[];
+    if(JSON.stringify(list.find(x=>x.id===rec.id))!==JSON.stringify(was)){
+      await refreshStudent(_detail.userId);
+      return{error:{message:'the student changed this one in the meantime. Their latest is showing now.'}};
+    }
+    const data={...row.data,[kind]:list.map(x=>x.id===rec.id?rec:x)};
+    const q=supa.from('user_data').update({data,updated_at:new Date().toISOString()}).eq('user_id',_detail.userId);
+    const{data:hit,error:e2}=await(row.updated_at===null?q.is('updated_at',null):q.eq('updated_at',row.updated_at)).select('user_id');
+    if(e2)return{error:e2};
+    if(hit&&hit.length)return{data};
+  }
+  return{error:{message:'the student is saving right now, try again'}};
+}
 function openDetail(idx){
   _detail=_students[idx];
   const s=_detail,st=s.stats;
+  renderWeekly(s);
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email?'Email: '+s.email:'ID: '+s.userId);
   document.getElementById('d-cp').textContent=cpLabel(s);
@@ -1718,12 +1838,10 @@ async function saveEditBet(betId){
   const updated={...b,date,bookieId,stake,fixedOdds,bsp,result,updatedAt:new Date().toISOString()};
   if(isNP)updated.nonPromoType=typeEl?.value||b.nonPromoType;
   else updated.promoId=typeEl?.value||b.promoId;
-  const newBets=[..._detail.data.bets];
-  newBets[bIdx]=updated;
-  const newData={..._detail.data,bets:newBets};
-  const{error}=await supa.from('user_data').update({data:newData,updated_at:new Date().toISOString()}).eq('user_id',_detail.userId);
+  const{data:newData,error}=await saveStudentRecord('bets',b,updated);
   if(error){toast('Error saving: '+error.message,'err');return;}
-  _detail.data.bets=newBets;
+  const newBets=newData.bets;
+  _detail.data=newData;
   _detail.bets=newBets.filter(x=>!x.deleted);
   reRenderBetTab(isNP?'np':'promo');
   toast('Bet updated','ok');
@@ -1944,12 +2062,10 @@ async function saveEditBonus(bonId){
   const result=document.getElementById('ebn-res-'+bonId)?.value||b.result;
   const createdAt=dateVal?(dateVal+'T00:00:00.000Z'):b.createdAt;
   const updated={...b,createdAt,bookieId,bonusAmount,layStake:layStake||null,layOdds:layOdds||null,fixedOdds:fixedOdds||null,result,updatedAt:new Date().toISOString()};
-  const newBonuses=[..._detail.data.bonuses];
-  newBonuses[bIdx]=updated;
-  const newData={..._detail.data,bonuses:newBonuses};
-  const{error}=await supa.from('user_data').update({data:newData,updated_at:new Date().toISOString()}).eq('user_id',_detail.userId);
+  const{data:newData,error}=await saveStudentRecord('bonuses',b,updated);
   if(error){toast('Error saving: '+error.message,'err');return;}
-  _detail.data.bonuses=newBonuses;
+  const newBonuses=newData.bonuses;
+  _detail.data=newData;
   _detail.bonuses=newBonuses.filter(x=>x.result!=='split'&&!x.deleted);
   reRenderBonusTab();
   toast('Bonus updated','ok');
