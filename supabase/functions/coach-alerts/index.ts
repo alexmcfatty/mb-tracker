@@ -1,6 +1,6 @@
 // Supabase Edge Function: coach-alerts
-// Sends coach alerts to Telegram: a student way out of criteria, a new sign-up waiting, a daily brief, and a
-// check that the site still works. Which alerts are on lives in coach_settings (key "alerts"), switched in the
+// Sends coach alerts to Telegram: a student way out of criteria, a new sign-up waiting, a daily brief, the
+// weekly student reviews, and a check that the site still works. Which alerts are on lives in coach_settings (key "alerts"), switched in the
 // coach dashboard under "Phone alerts".
 //
 // Two kinds of caller:
@@ -37,13 +37,13 @@ const DAY = 86400000;
 
 const DEFAULTS: Record<string, boolean> = {
   new_signup: true, waiting: true, way_out: true, bonus_low: true, out_range: false,
-  first_bet: false, daily_brief: true, smoke_fail: true,
+  first_bet: false, daily_brief: true, smoke_fail: true, weekly_review: true,
 };
 // Minimum seconds between runs of each scheduled mode
 const GATE: Record<string, number> = { scan: 240, smoke: 1500, brief: 21600 };
 
 type Prefs = { chat_id: number | null; on: Record<string, boolean> };
-type Alert = { kind: string; key: string; text: string };
+type Alert = { kind: string; key: string; text: string; html?: boolean };
 
 async function getPrefs(): Promise<Prefs> {
   const { data } = await admin.from("coach_settings").select("value").eq("key", "alerts").maybeSingle();
@@ -62,9 +62,10 @@ async function telegram(method: string, payload: unknown, get = false) {
   return resp.ok && j.ok ? { ok: true, result: j.result } : { ok: false, error: j.description || `Telegram error ${resp.status}` };
 }
 
-async function send(chatId: number, text: string) {
-  return await telegram("sendMessage", { chat_id: chatId, text: text.slice(0, 3900), disable_web_page_preview: true });
+async function send(chatId: number, text: string, html = false) {
+  return await telegram("sendMessage", { chat_id: chatId, text: html ? text : text.slice(0, 3900), disable_web_page_preview: true, ...(html ? { parse_mode: "HTML" } : {}) });
 }
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const nameCache = new Map<string, { name: string; email: string }>();
 async function who(userId: string) {
@@ -144,6 +145,10 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
   }
   // Price rules
   if (prefs.on.way_out || prefs.on.bonus_low || prefs.on.out_range) alerts.push(...await criteriaFindings(3, prefs.on));
+  // Sunday write-ups. A problem here must not stop the other alerts.
+  if (prefs.on.weekly_review) {
+    try { alerts.push(...await weeklyReviews()); } catch (e) { console.error((e as Error).message); }
+  }
   // First bet
   if (prefs.on.first_bet) {
     const { rows } = await loadStudents();
@@ -155,6 +160,25 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
     }
   }
   return alerts;
+}
+
+// Weekly reviews: the Sunday write-ups in weekly_reports, one message per student, to the coach only.
+// If the write-up came with a message for the student (details.student_message), it is added as a block to copy
+// into the student's own chat. Nothing is ever sent to a student from here.
+const VERDICTS: Record<string, string> = { ready: "✅ Ready to bump", not_yet: "🟡 Not yet", check_in: "🔴 Needs a check-in" };
+async function weeklyReviews(): Promise<Alert[]> {
+  const { data, error } = await admin.from("weekly_reports").select("user_id,week_of,checkpoint,verdict,summary,details")
+    .gte("created_at", new Date(Date.now() - 2 * DAY).toISOString()).order("verdict");
+  if (error) throw new Error("weekly_reports: " + error.message);
+  const out: Alert[] = [];
+  for (const r of (data || []) as { user_id: string; week_of: string; checkpoint: number | null; verdict: string; summary: string; details: { student_message?: unknown } | null }[]) {
+    const { name } = await who(r.user_id);
+    const draft = typeof r.details?.student_message === "string" ? r.details.student_message.trim() : "";
+    let text = `<b>📋 ${esc(name)}</b>\n${VERDICTS[r.verdict] || esc(r.verdict)}${r.checkpoint ? ` · CP${r.checkpoint}` : ""} · week of ${esc(r.week_of)}\n\n${esc(r.summary.slice(0, 1800))}`;
+    if (draft) text += `\n\n<b>Message for them, if you want to send it:</b>\n<pre>${esc(draft.slice(0, 1200))}</pre>`;
+    out.push({ kind: "weekly_review", key: `weekly:${r.user_id}:${r.week_of}`, text, html: true });
+  }
+  return out;
 }
 
 async function briefText(): Promise<string> {
@@ -191,6 +215,12 @@ async function briefText(): Promise<string> {
   } else lines.push(`Nobody has been quiet for ${QUIET_DAYS}+ days.`);
   const crit = await criteriaFindings(1, { way_out: true, bonus_low: true, out_range: false });
   lines.push(crit.length ? `Out of criteria in the last day: ${crit.length} (${crit.slice(0, 3).map((c) => c.text.replace(/^⚠️ /, "")).join("; ")}).` : "Nothing out of criteria in the last day.");
+  // Monday's brief (Sunday evening UTC): say so if the Sunday reviews never got written
+  if (new Date(now).getUTCDay() === 0) {
+    const { count: written, error } = await admin.from("weekly_reports").select("user_id", { count: "exact", head: true }).gte("created_at", new Date(now - 2 * DAY).toISOString());
+    if (error) lines.push("⚠️ Couldn't check this week's student reviews.");
+    else if (!written) lines.push("⚠️ This week's student reviews were not written. Open Claude on the Mac and run weekly-checkpoint-report.");
+  }
   return lines.join("\n");
 }
 
@@ -241,7 +271,7 @@ async function gate(mode: string): Promise<boolean> {
 async function run(mode: string, dry: boolean) {
   const prefs = await getPrefs();
   const results: { kind: string; text: string; status: string }[] = [];
-  const deliver = async (kind: string, key: string | null, text: string) => {
+  const deliver = async (kind: string, key: string | null, text: string, html = false) => {
     if (!prefs.on[kind]) return;
     if (dry) { results.push({ kind, text, status: "would send" }); return; }
     if (!prefs.chat_id) { results.push({ kind, text, status: "not connected" }); return; }
@@ -249,14 +279,14 @@ async function run(mode: string, dry: boolean) {
       const { data: seen } = await admin.from("coach_alert_log").select("key").eq("key", key).maybeSingle();
       if (seen) return;
     }
-    const r = await send(prefs.chat_id, text);
+    const r = await send(prefs.chat_id, text, html);
     results.push({ kind, text, status: r.ok ? "sent" : "failed: " + r.error });
     if (r.ok && key) await admin.from("coach_alert_log").upsert({ key, sent_at: new Date().toISOString() });
   };
   if (mode === "scan") {
     for (const a of await scanAlerts(prefs)) {
       if (dry) { results.push({ kind: a.kind, text: a.text, status: "would send" }); continue; }
-      await deliver(a.kind, a.key, a.text);
+      await deliver(a.kind, a.key, a.text, a.html);
     }
   } else if (mode === "brief") {
     await deliver("daily_brief", null, await briefText());
