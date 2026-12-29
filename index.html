@@ -200,6 +200,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 }
 #cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
 body.cv #cv-bar{display:flex}
+body:not(.cv) .cv-only{display:none}
 body.cv .nav{top:46px}
 body.cv #auth-nav,body.cv #scan-btn{display:none}
 body.cv:not(.cv-edit) .nav-tab[data-tab="logbet"],body.cv:not(.cv-edit) .nav-tab[data-tab="settings"]{display:none}
@@ -522,6 +523,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="dsec-hdr" onclick="toggleDataSec('bybookie')"><span id="dchev-bybookie" class="dsec-chev">▶</span><h3>By Bookie</h3></div>
     <div id="data-bybookie-stats"></div>
     <div id="dsec-bybookie" style="display:none"><div class="card"><div class="tw" id="data-bybookie"></div></div></div>
+  </div>
+  <div class="data-section cv-only">
+    <h3>Profit by Bookie</h3>
+    <div id="data-bookies-stats"></div>
+    <div class="card"><div class="tw" id="data-bookies"></div></div>
   </div>
   <div class="data-section">
     <div class="dsec-hdr" onclick="toggleDataSec('weekly')"><span id="dchev-weekly" class="dsec-chev">▶</span><h3>Weekly Averages</h3></div>
@@ -2368,7 +2374,8 @@ function renderData(){
   renderBonusData(bonuses,cfg);
   renderPromoData(bets,bonuses,cfg);
   renderNonPromoData(bets,cfg);
-  renderBookieData(bets,cfg);
+  renderBookieRatio();
+  renderBookieData(bets,bonuses,cfg);
   renderWeeklyAvg(bets,bonuses,cfg);
 }
 
@@ -2544,7 +2551,7 @@ function renderPromoData(bets,bonuses,cfg){
 
 function sum(rows,key){return rows.reduce((s,r)=>s+(r[key]||0),0)}
 
-function renderBookieData(bets,cfg){
+function renderBookieRatio(){
   const allBk=ls(K.bookies,[]);
   const el=document.getElementById('data-bybookie');
   const statsEl=document.getElementById('data-bybookie-stats');
