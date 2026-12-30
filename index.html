@@ -1114,7 +1114,7 @@ function _allData(){const d={};Object.entries(K).forEach(([k,v])=>{const val=loc
 // SAVING SAFELY. A save sends everything on this device and replaces the saved copy, so three things must hold first:
 // the account's saved copy has been loaded and merged in (_loadedFor), the data on this device belongs to that account
 // (mb_owner), and no other save is running. Anything that can't be sent yet is tried again instead of dropped.
-let _loadedFor=null,_syncAgain=false,_syncFails=0,_seeding=false;
+let _isNew=false,_loadedFor=null,_syncAgain=false,_syncFails=0,_seeding=false;
 const _unsent=new Set();   // storage keys changed here since the last save that worked
 const OWNER_KEY='mb_owner',LOADED_KEY='mb_loaded';   // whose data is on this device, and who it has been fully loaded for
 // Only counts once this account's saved copy has reached this device. Before that, what is here is just starting values.
@@ -1140,7 +1140,7 @@ async function supaSync(){
   _isSyncing=true;
   const sending=[..._unsent];_unsent.clear();
   let failed=true;
-  try{const r=await supa.from('user_data').upsert({user_id:id,data:_allData(),updated_at:new Date().toISOString()});failed=!!(r&&r.error);}catch(e){}
+  try{const r=await supa.from('user_data')[_isNew?'insert':'upsert']({user_id:id,data:_allData(),updated_at:new Date().toISOString()});failed=!!(r&&r.error);}catch(e){}
   if(failed){
     _isSyncing=false;_syncAgain=false;
     if(!_syncUser||_syncUser.id!==id)return;   // someone else has signed in since; this was the last person's
@@ -1148,7 +1148,7 @@ async function supaSync(){
     if(_loadedFor===id)_loadedFor=null;   // others may have saved since, so load and merge before the next try
     _retrySync();return;
   }
-  _syncFails=0;
+  _syncFails=0;_isNew=false;localStorage.setItem(LOADED_KEY,id);
   setTimeout(()=>{_isSyncing=false;if(_syncAgain){_syncAgain=false;scheduleSync();}},2000);
 }
 // ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
@@ -1210,13 +1210,15 @@ async function supaLoad(){
   try{({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
   // Someone else signed in while this was loading: their own load is on its way, so leave this one out
   if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
-  if(!error||error.code==='PGRST116'){_loadedFor=id;localStorage.setItem(LOADED_KEY,id);}   // PGRST116: a new account with nothing saved yet
+  _isNew=!!error&&error.code==='PGRST116';_loadedFor=null;
+  if(_isNew)_loadedFor=id;   // not yet marked as loaded: a sign-in that ran out also gets 'nothing saved', so the first save must be an insert
   if(error){
     _isLoading=false;
-    if(_syncPending){_syncPending=false;scheduleSync();}
+    if(_syncPending||!_isNew){_syncPending=false;if(_isNew)scheduleSync();else{clearTimeout(_syncTimer);_syncTimer=setTimeout(supaSync,4000);}}
     return;
   }
   if(!data||!data.data||!Object.keys(data.data).length){
+    _loadedFor=id;localStorage.setItem(LOADED_KEY,id);
     _isLoading=false;
     await supaSync();
     return;
@@ -1224,6 +1226,7 @@ async function supaLoad(){
   const d=data.data;
   const MERGE_KEYS=new Set(['bets','bonuses','txns','bankTxns']);
   let didMerge=false;
+  try{
   Object.entries(K).forEach(([k,storageKey])=>{
     if(d[k]===undefined)return;
     if(MERGE_KEYS.has(k)&&Array.isArray(d[k])){
@@ -1249,6 +1252,8 @@ async function supaLoad(){
       localStorage.setItem(storageKey,JSON.stringify(d[k]));
     }
   });
+  localStorage.setItem(LOADED_KEY,id);_loadedFor=id;
+  }catch(e){_isLoading=false;_syncPending=false;toast('This device is out of room, so your tracker could not load. Nothing was changed.','warn');_retrySync();return;}
   _isLoading=false;
   if(didMerge||_syncPending){_syncPending=false;scheduleSync();}
 }
