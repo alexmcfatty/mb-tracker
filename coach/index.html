@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Coach Dashboard</title>
 <link rel="manifest" href="/coach/coach-manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -222,7 +222,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
   .lwrap.cards .lstat-sel{font-size:14px;padding:8px}
   .lwrap.cards .btn{padding:9px 12px;font-size:12px}
 }
-@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap}}
+@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap;gap:8px 12px;padding-top:9px;padding-bottom:9px}.btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}.mclose{top:4px;right:6px;width:44px;height:44px}.cp-row{flex-wrap:wrap}.d-more summary{padding:8px 0;margin-bottom:0}summary.btn{display:inline-flex;align-items:center}.vtab{padding:14px 14px}}
 </style>
 </head>
 <body>
@@ -821,11 +821,27 @@ function renderFlags(s){
   }).join('');
 }
 
+// Splits made before 12 Nov 2026 saved a deposit match's parts with the plain type 'split', so they dropped out of EV and the
+// deposit totals. Read the type off the bonus they were split from. For showing only: the saved records are never changed.
+function withSplitTypes(all){
+  const live=all.filter(b=>b.result==='split'&&!b.deleted&&!b.parentBetId),memo=new Map();
+  const sec=b=>Math.floor(new Date(b.createdAt)/1000);
+  const typeOf=(b,depth)=>{
+    if(b.sourceType!=='split'||b.parentBetId||depth>20)return b.sourceType;
+    if(memo.has(b))return memo.get(b);
+    // Parts of one split are made together at one bookie. The bonus they came from is older and at least as big as their sum.
+    const total=all.filter(x=>x.sourceType==='split'&&!x.parentBetId&&x.bookieId===b.bookieId&&Math.abs(sec(x)-sec(b))<=1).reduce((s,x)=>s+(+x.bonusAmount||0),0);
+    const from=live.filter(x=>x.id!==b.id&&x.bookieId===b.bookieId&&sec(x)<sec(b)&&(+x.bonusAmount||0)>=total-0.2).sort((x,y)=>new Date(y.createdAt)-new Date(x.createdAt));
+    const p=from.find(x=>Math.abs(x.bonusAmount-total)<=0.2)||from[0];
+    const t=p?typeOf(p,depth+1):b.sourceType;memo.set(b,t);return t;
+  };
+  return all.map(b=>{const t=b.sourceType==='split'?typeOf(b,0):b.sourceType;return t===b.sourceType?b:{...b,sourceType:t}});
+}
 function buildStudent(row,authEmail){
   const d=row.data||{};
   const settings=d.settings||{};
   const bets=(d.bets||[]).filter(b=>!b.deleted);
-  const bonuses=(d.bonuses||[]).filter(b=>b.result!=='split'&&!b.deleted);
+  const bonuses=withSplitTypes(d.bonuses||[]).filter(b=>b.result!=='split'&&!b.deleted);
   const bookies=d.bookies||[];
   const promos=d.promos||[];
   const agentHistory=d.agentHistory||[];
@@ -853,7 +869,9 @@ function buildStudent(row,authEmail){
   const extraction=bonFaceForExt>0?(bonPforExt/bonFaceForExt*100):null;
   const bonusFace=bonuses.reduce((a,b)=>a+(parseFloat(b.bonusAmount)||0),0);
   // Deposit match bonuses add real EV not captured in bet EV above
-  const _dmExtR=(extraction!=null?extraction:80)/100;
+  // Valued at the student's own rate on other bonuses, the same sum as Total EV in their app
+  const _dmBase=btoBase.filter(b=>b.sourceType!=='deposit_match'),_dmFace=_dmBase.reduce((s,b)=>s+(parseFloat(b.bonusAmount)||0),0);
+  const _dmExtR=((_dmFace>0?_dmBase.reduce((s,b)=>s+_bonPnl(b),0)/_dmFace*100:0)||settings.extractionRate||83)/100;
   totalEV+=bonuses.filter(b=>b.sourceType==='deposit_match').reduce((s,b)=>s+(parseFloat(b.bonusAmount)||0)*_dmExtR,0);
 
   const settled=nonVoid.filter(b=>b.result&&b.result!=='Pending');
@@ -863,7 +881,7 @@ function buildStudent(row,authEmail){
   const turnover=settled.reduce((a,b)=>a+(b.stake||0),0);
   const activeBk=bookies.filter(b=>b.active).length;
 
-  const monthly=buildMonthly(bets,bonuses,promos,d.adj||[],settings);
+  const monthly=buildMonthly(bets,bonuses,promos,d.adj||[],settings,_dmExtR);
   const bookieBreakdown=buildBookieBreakdown(bets,bonuses,bookies);
 
   const statsObj={totalPnl,betP,bonP,adj,totalEV,npEV,prEV,extraction,bonusFace,bonFaceForExt,
@@ -877,7 +895,7 @@ function buildStudent(row,authEmail){
   return studentObj;
 }
 
-function buildMonthly(bets,bonuses,promos,adj,settings){
+function buildMonthly(bets,bonuses,promos,adj,settings,dmRate){
   const dates=bets.map(b=>b.date).filter(Boolean).concat(bonuses.map(b=>b.createdAt).filter(Boolean));
   if(!dates.length)return[];
   const min=new Date(Math.min(...dates.map(d=>new Date(d))));
@@ -886,16 +904,18 @@ function buildMonthly(bets,bonuses,promos,adj,settings){
   while(cur<=now){
     const y=cur.getFullYear(),m=cur.getMonth();
     const mb=bets.filter(b=>{if(!b.date)return false;const d=new Date(b.date);return d.getFullYear()===y&&d.getMonth()===m});
-    const mn=bonuses.filter(b=>{if(!b.createdAt)return false;const d=new Date(b.createdAt);return d.getFullYear()===y&&d.getMonth()===m&&b.result!=='Pending'});
+    const mAll=bonuses.filter(b=>{if(!b.createdAt)return false;const d=new Date(b.createdAt);return d.getFullYear()===y&&d.getMonth()===m});
+    const mn=mAll.filter(b=>b.result!=='Pending');
     const ma=(adj||[]).filter(a=>{if(!a.date)return false;const d=new Date(a.date+'T00:00:00');return d.getFullYear()===y&&d.getMonth()===m});
     const cashP=mb.reduce((s,b)=>s+_betPnl(b),0);
     const bonP=mn.reduce((s,b)=>s+_bonPnl(b),0);
     const adjP=ma.reduce((s,a)=>s+(parseFloat(a.amount)||0),0);
-    const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0);
+    const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0)
+      +mAll.reduce((s,b)=>s+(b.sourceType==='deposit_match'?(parseFloat(b.bonusAmount)||0)*dmRate:0),0);
     const turnover=mb.filter(b=>b.result!=='Void'&&b.result!=='Pending').reduce((s,b)=>s+(b.stake||0),0);
     const total=cashP+bonP+adjP;cum+=total;
     const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
-    if(mb.length||mn.length||adjP)rows.push({lbl,bets:mb.length,turnover,cashP,bonP,total,ev,cum});
+    if(mb.length||mAll.length||adjP)rows.push({lbl,bets:mb.length,turnover,cashP,bonP,total,ev,cum});
     cur=new Date(y,m+1,1);
   }
   return rows;
@@ -1940,6 +1960,7 @@ function toggleTheme(){
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
 function showView(v){
+  const vt=document.getElementById('vtab-'+v);if(vt&&vt.parentNode.scrollWidth>vt.parentNode.clientWidth)vt.parentNode.scrollLeft=vt.offsetLeft-vt.parentNode.offsetLeft-40;   // phones: keep the open tab in sight
   document.getElementById('view-empire').style.display=v==='empire'?'block':'none';
   document.getElementById('vtab-empire').classList.toggle('active',v==='empire');
   if(v==='empire')loadEmpire();
