@@ -403,7 +403,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     </div>
     <label>Message asking the student</label><textarea id="rf-ask" style="min-height:130px"></textarea>
     <label>Message they can send their mate</label><textarea id="rf-mate" style="min-height:130px"></textarea>
-    <div class="msub" style="margin-bottom:10px"><b>{name}</b>, <b>{mark}</b>, <b>{reward}</b>, <b>{off}</b> and <b>{link}</b> fill themselves in. Only offer the thank you to people who have already joined. Never use it to get someone to join.</div>
+    <div class="msub" style="margin-bottom:10px"><b>{name}</b>, <b>{mark}</b>, <b>{reward}</b>, <b>{off}</b> and <b>{link}</b> fill themselves in. Put 0 for nothing off the mate's price, and the words in [square brackets] are left out. Only offer the thank you to people who have already joined. Never use it to get someone to join.</div>
     <button class="btn btn-p" id="rf-save" style="width:100%;padding:10px" onclick="saveRefer()">Save</button>
     <div class="auth-err" id="rf-err"></div>
   </div>
@@ -1751,8 +1751,8 @@ async function copyPayMsg(){
 // lead's notes: "Heard of us: ref-1a2b3" from the link, or "Sent by ref-1a2b3." when a coach picks it. Settings, who has
 // been asked and who has been thanked live in coach_settings. Student records are only read here.
 const REF_RE=/\bref-([0-9a-f]{5})\b/i;
-const REFER_ASK="Hey {name}, you've passed {mark} in profit, that's a bloody good effort.\n\nQuick one, is there a mate who'd be good at this? Someone organised who'd actually stick to the steps. If they join, they get {off} off and we'll send you {reward} to say thanks.\n\nEasiest way is to check they're keen, then put the three of us in a chat and I'll take it from there. No stress if nobody comes to mind.";
-const REFER_MATE="Hey mate, I've been learning matched betting with Alex and Lenny. They coach you one on one, and I reckon you'd be good at it.\n\nIt's not free money. You need to be 18+, stay organised, and have some money you could afford to lose. If you join through me you get {off} off, and I get {reward} too, just so you know.\n\nWant me to put you in a chat with them? Or have a look at the free walkthrough first: {link}";
+const REFER_ASK="Hey {name}, you've passed {mark} in profit, that's a bloody good effort.\n\nQuick one, is there a mate who'd be good at this? Someone organised who'd actually stick to the steps. If they join, [they get {off} off and ]we'll send you {reward} to say thanks.\n\nEasiest way is to check they're keen, then put the three of us in a chat and I'll take it from there. No stress if nobody comes to mind.";
+const REFER_MATE="Hey mate, I've been learning matched betting with Alex and Lenny. They coach you one on one, and I reckon you'd be good at it.\n\nIt's not free money. You need to be 18+, stay organised, and have some money you could afford to lose. If you join through me [you get {off} off, and ]I get {reward}[ too], just so you know.\n\nWant me to put you in a chat with them? Or have a look at the free walkthrough first: {link}";
 let _refer={on:false},_referLog={asked:{},thanked:{}};
 function readRefer(rows){
   const v=k=>((rows||[]).find(r=>r.key===k)||{}).value||{},g=v('referral_log');
@@ -1771,7 +1771,8 @@ const refMark=s=>Math.max(Number(_refer.mark)||0,...MONEY_MARKS.filter(m=>s.stat
 function refFill(tpl,s){
   const n=/@|…/.test(s.displayName)?'':String(s.displayName||'').trim().split(' ')[0];
   const v={name:n||'mate',mark:refDollars(refMark(s)),reward:refDollars(_refer.reward),off:refDollars(_refer.off),link:refLink(s)};
-  return String(tpl).replace(/\{(name|mark|reward|off|link)\}/g,(_,k)=>v[k]);
+  // [square brackets] hold the wording about money off, left out when there is none
+  return String(tpl).replace(/\[([^\]]*)\]/g,Number(_refer.off)?'$1':'').replace(/\{(name|mark|reward|off|link)\}/g,(_,k)=>v[k]);
 }
 const refPaid=l=>_pipe.some(p=>p.paid&&(p.lead_id===l.id||(p.email&&l.email&&_em(p.email)===_em(l.email))));
 const refOwed=()=>_leads.filter(l=>l.status==='Joined'&&!_referLog.thanked[l.id]&&refSender(l)&&refPaid(l));
@@ -1796,7 +1797,7 @@ function renderRefer(s){
 }
 async function referCopy(id,what){
   const s=_students.find(x=>x.userId===id);if(!s)return;
-  const text=what==='link'?refLink(s):refFill(what==='ask'?_refer.ask:_refer.mate,s);
+  const text=what==='link'?refLink(s):refFill(what==='ask'?_refer.ask||REFER_ASK:_refer.mate||REFER_MATE,s);
   const early=what==='ask'&&s.stats.totalPnl<Number(_refer.mark);
   try{await navigator.clipboard.writeText(text);toast(early?'Copied, but they haven\'t passed '+refDollars(_refer.mark)+' yet, so change the first line':'Copied',early?'err':'ok');}
   catch(e){prompt('Copy this:',text);}
