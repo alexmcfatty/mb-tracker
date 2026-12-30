@@ -1834,6 +1834,20 @@ function scanUse(i){
   document.getElementById('f-date').scrollIntoView({behavior:'smooth',block:'center'});
 }
 
+// Says what is wrong with a bet's numbers, or '' if they are fine. Odds of 1 or less can't be real odds.
+function badNumbers(stake,odds,bsp,needOdds){
+  if(!(stake>0))return'Stake must be more than 0';
+  if(odds==null||isNaN(odds)){if(needOdds)return'Fill in the odds';}
+  else if(odds<=1)return'Odds must be more than 1';
+  if(bsp!=null&&!isNaN(bsp)&&bsp<=1)return'BSP must be more than 1';
+  return'';
+}
+// The bookie someone typed: an exact name, or part of a name when only one bookie fits
+function findBookie(text,list){
+  const t=(text||'').trim().toLowerCase(),n=b=>(b.alias||b.name).toLowerCase();if(!t)return null;
+  const same=list.filter(b=>n(b)===t);if(same.length)return same.find(b=>b.active)||same[0];
+  const part=list.filter(b=>b.active&&n(b).includes(t));return part.length===1?part[0]:null;
+}
 function saveBet(){
   if(!navigator.onLine){toast('No internet — bet not logged','warn');return;}
   const date=document.getElementById('f-date').value;
@@ -1851,6 +1865,7 @@ function saveBet(){
   else{nonPromoType=document.getElementById('f-nonpromo-type').value.trim()||'Other'}
   if(betCat==='non-promo'&&!bsp&&(selResult||'Pending')!=='Pending'){toast('BSP is required for non-promo bets','warn');document.getElementById('f-bsp')?.focus();return}
   if(!date||!bookieId||!stake||!fixedOdds){toast(bookieId?'Fill date, stake and odds':'Bookie not found — check spelling','warn');return}
+  const bad=badNumbers(stake,fixedOdds,bsp,true);if(bad){toast(bad,'warn');return}
   const result=selResult||'Pending';
   const bet={id:uid(),date,bookieId,promoId,nonPromoType,betCategory:betCat,stake,fixedOdds,bsp,result,notes,createdAt:now(),updatedAt:now()};
   const bets=ls(K.bets,[]);bets.push(bet);ss(K.bets,bets);
@@ -1871,7 +1886,7 @@ window._sel=new Set();window._editR={};
 function editBet(id){
   const bets=ls(K.bets,[]);const b=bets.find(x=>x.id===id);if(!b)return;
   const bookies=ls(K.bookies,[]).filter(x=>x.active);const promos=ls(K.promos,[]);
-  const bk=bookies.find(x=>x.id===b.bookieId);
+  const bk=ls(K.bookies,[]).find(x=>x.id===b.bookieId);
   const bkVal=bk?(bk.alias||bk.name):'';
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
@@ -1911,12 +1926,17 @@ function saveEditedBet(id){
   const odds=parseFloat(document.getElementById(`ed-odds-${id}`)?.value)||null;
   const bsp=parseFloat(document.getElementById(`ed-bsp-${id}`)?.value)||null;
   const result=window._editR[id]||b.result;
-  if(date)b.date=date;
-  if(bkVal){const bk=bookies.find(x=>(x.alias||x.name).toLowerCase()===bkVal.toLowerCase())||bookies.find(x=>(x.alias||x.name).toLowerCase().includes(bkVal.toLowerCase()));if(bk)b.bookieId=bk.id;}
-  if(typeVal){if(b.betCategory==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());if(pr)b.promoId=pr.id;}else b.nonPromoType=typeVal;}
-  const prevResult=b.result;
+  const all=ls(K.bookies,[]),own=all.find(x=>x.id===b.bookieId);
+  // Unchanged name: keep the same account, even if two share a name or this one is switched off
+  const bk=!bkVal||(own&&(own.alias||own.name).toLowerCase()===bkVal.toLowerCase())?own:findBookie(bkVal,all);
+  if(bkVal&&!bk){toast('Bookie not found — check spelling','warn');return}
+  const badN=badNumbers(stake||b.stake,odds,bsp,result==='Win');if(badN){toast(badN,'warn');return}
   if(b.betCategory==='non-promo'&&!bsp&&result!=='Pending'){toast('BSP is required before setting a result on non-promo bets','warn');document.getElementById(`ed-bsp-${id}`)?.focus();return}
   const oldSnap={...b};
+  if(date)b.date=date;
+  if(bk)b.bookieId=bk.id;
+  if(typeVal){if(b.betCategory==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());if(pr)b.promoId=pr.id;}else b.nonPromoType=typeVal;}
+  const prevResult=b.result;
   if(stake)b.stake=stake;b.fixedOdds=odds;b.bsp=bsp;b.result=result;b.updatedAt=now();
   ss(K.bets,bets);
   applyBetPnlToBalance(oldSnap,-1);applyBetPnlToBalance(b,1);
@@ -1924,6 +1944,11 @@ function saveEditedBet(id){
     const bonuses=ls(K.bonuses,[]);
     bonuses.push({id:uid(),parentBetId:b.id,bookieId:b.bookieId,bonusAmount:b.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:new Date().toISOString()});
     ss(K.bonuses,bonuses);toast('Bonus triggered!','info');
+  }else if(prevResult==='Bonus'&&result!=='Bonus'){
+    // The bet no longer gave a bonus, so take back the one it made, unless some of it has been used
+    const bonuses=ls(K.bonuses,[]),mine=bonuses.filter(x=>x.parentBetId===id&&!x.deleted&&x.result!=='split');
+    if(mine.length&&mine.every(x=>x.result==='Pending')){const t=now();mine.forEach(x=>{x.deleted=true;x.updatedAt=t;});ss(K.bonuses,bonuses);toast('Bet updated and its bonus removed');}
+    else toast(mine.length?'Bet updated. Its bonus was already used, so it is still under Bonuses':'Bet updated',mine.length?'warn':'ok');
   }else toast('Bet updated');
   renderTodayBets();renderPendingBets();
 }
@@ -2099,7 +2124,8 @@ function removeBatchRow(i){const t=document.getElementById('brow-'+i);if(t)t.rem
 function clearBatch(){const s=document.getElementById('batch-form-section');s.innerHTML='';s.style.display='none';}
 function saveBatchBets(){
   const bookies=ls(K.bookies,[]);const promos=ls(K.promos,[]);
-  const allBets=ls(K.bets,[]);let saved=0;
+  const allBets=ls(K.bets,[]);let saved=0,firstBad='';
+  const mark=(id,bad)=>{const el=document.getElementById(id);if(el)el.style.borderColor=bad?'var(--down)':'';};
   document.querySelectorAll('#batch-table tbody tr').forEach(tr=>{
     const i=tr.id.replace('brow-','');
     const date=document.getElementById(`br-date-${i}`)?.value;
@@ -2109,14 +2135,19 @@ function saveBatchBets(){
     const stake=parseFloat(document.getElementById(`br-stake-${i}`)?.value);
     const odds=parseFloat(document.getElementById(`br-odds-${i}`)?.value)||null;
     const bsp=parseFloat(document.getElementById(`br-bsp-${i}`)?.value)||null;
-    if(!date||!bkVal||!stake)return;
-    const bk=bookies.find(b=>(b.alias||b.name).toLowerCase()===bkVal.toLowerCase())||bookies.find(b=>(b.alias||b.name).toLowerCase().includes(bkVal.toLowerCase()));
+    if(!bkVal&&!stake&&!odds)return;   // an empty row
+    const bk=findBookie(bkVal,bookies);
     let promoId=null,nonPromoType=null;
     if(cat==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());promoId=pr?.id||null;}
     else nonPromoType=typeVal||'horses';
-    allBets.push({id:uid(),date,bookieId:bk?.id||null,promoId,nonPromoType,betCategory:cat,stake,fixedOdds:odds,bsp,result:'Pending',notes:'',createdAt:new Date().toISOString()});
+    const noPromo=cat==='promo'&&!promoId;
+    mark(`br-date-${i}`,!date);mark(`br-bookie-${i}`,!bk);mark(`br-type-${i}`,noPromo);mark(`br-stake-${i}`,!(stake>0));mark(`br-odds-${i}`,!(odds>1));mark(`br-bsp-${i}`,bsp!=null&&bsp<=1);
+    const why=!date?'Fill in the date':!bk?(bkVal?'Bookie not found: '+bkVal:'Fill in the bookie'):noPromo?'Promo type not found'+(typeVal?': '+typeVal:''):badNumbers(stake,odds,bsp,true);
+    if(why){firstBad=firstBad||why;return;}
+    allBets.push({id:uid(),date,bookieId:bk.id,promoId,nonPromoType,betCategory:cat,stake,fixedOdds:odds,bsp,result:'Pending',notes:'',createdAt:new Date().toISOString()});
     saved++;
   });
+  if(firstBad){toast(firstBad+'. Nothing saved yet, fix the red boxes','warn');return;}
   if(!saved){toast('Nothing to save','warn');return;}
   ss(K.bets,allBets);toast(`${saved} bet${saved>1?'s':''} added as Pending`);
   clearBatch();renderTodayBets();renderPendingBets();
@@ -2127,6 +2158,9 @@ function settleBet(id,result,bspStr){
   const bspFromParam=bspStr?parseFloat(bspStr):null;
   const bspFromEl=document.getElementById('sbsp-'+id)?.value?parseFloat(document.getElementById('sbsp-'+id).value):null;
   const bsp=bspFromParam||bspFromEl||b.bsp||null;
+  if(b.result!=='Pending')return;   // already settled, for example a double tap
+  if(result==='Win'&&!(b.fixedOdds>1)){toast('This bet has no odds. Press Edit in Bet History and add them first','warn');return;}
+  if(bsp!=null&&bsp<=1){toast('BSP must be more than 1','warn');return;}
   if(b.betCategory==='non-promo'&&!bsp){toast('BSP is required for non-promo bets','warn');document.getElementById('sbsp-'+id)?.focus();return;}
   b.result=result;if(bsp)b.bsp=bsp;b.updatedAt=now();
   ss(K.bets,bets);
@@ -2157,12 +2191,12 @@ function hideDMForm(){document.getElementById('dm-form').style.display='none'}
 
 function addDepositMatch(){
   const bookieName=document.getElementById('dm-bookie').value.trim();
-  const bk=ls(K.bookies,[]).find(b=>b.active&&(b.alias||b.name)===bookieName);
+  const bk=ls(K.bookies,[]).find(b=>b.active&&(b.alias||b.name).toLowerCase()===bookieName.toLowerCase());
   const bookieId=bk?.id;
   const amount=parseFloat(document.getElementById('dm-amount').value);
   const notes=document.getElementById('dm-notes').value.trim();
   const dateVal=document.getElementById('dm-date').value||new Date().toISOString().slice(0,10);
-  if(!bookieId||!amount){toast('Enter bookie and amount','warn');return}
+  if(!bookieId||!(amount>0)){toast(bookieName&&!bookieId?'Bookie not found — check spelling':'Enter bookie and amount','warn');return}
   const createdAt=dateVal+'T'+new Date().toISOString().slice(11);
   const dmType=document.getElementById('dm-type')?.value||'deposit_match';const bonus={id:uid(),parentBetId:null,bookieId,bonusAmount:amount,fixedOdds:null,bsp:null,result:'Pending',sourceType:dmType,bonusType:'Horses',notes,date:dateVal,createdAt,updatedAt:now()};
   const bonuses=ls(K.bonuses,[]);bonuses.push(bonus);ss(K.bonuses,bonuses);
@@ -2519,12 +2553,12 @@ function confirmCustomSplit(){
   const amt=parseFloat(parseFloat(document.getElementById('split-amount').value).toFixed(2));
   const rem=parseFloat((b.bonusAmount-amt).toFixed(2));
   if(!amt||amt<=0||amt>=b.bonusAmount){toast('Enter a valid amount less than total','warn');return}
-  b.result='split';
+  b.result='split';b.updatedAt=now();
   // The amount being used now
-  bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:amt,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+  bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:amt,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   // The remainder stays pending
   if(rem>0){
-    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:rem,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:rem,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   }
   ss(K.bonuses,bonuses);closeSplitModal();
   toast(`${fmt$(amt)} ready to place, ${fmt$(rem)} stays pending`,'info');
@@ -2573,12 +2607,12 @@ function confirmEqualSplit(){
   const bonuses=ls(K.bonuses,[]);
   const b=bonuses.find(x=>x.id===splitTarget);
   if(!b)return;
-  b.result='split';
+  b.result='split';b.updatedAt=now();
   const each=parseFloat((b.bonusAmount/n).toFixed(2));
   for(let i=0;i<n;i++){
-    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:each,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:i===n-1?Math.round((b.bonusAmount-each*(n-1))*100)/100:each,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   }
-  ss(K.bonuses,bonuses);closeSplitModal();toast(`Split into ${n} × ${fmt$(each)}`,'info');renderBonuses();
+  ss(K.bonuses,bonuses);closeSplitModal();toast(`Split into ${n} parts of about ${fmt$(each)}`,'info');renderBonuses();
 }
 
 document.getElementById('split-modal').addEventListener('click',e=>{if(e.target===document.getElementById('split-modal'))closeSplitModal()});
