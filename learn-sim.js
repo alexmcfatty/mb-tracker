@@ -57,7 +57,7 @@
   // ---- UI helpers
   function h(tag,css,text){const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e;}
   function btn(label,onclick,primary){
-    const b=h('button','font:inherit;cursor:pointer;padding:10px 14px;border-radius:8px;text-align:left;width:100%;border:1px solid var(--bdr);background:'+(primary?'var(--acc)':'var(--surf2)')+';color:'+(primary?'#fff':'var(--tx)'),label);
+    const b=h('button','font:inherit;cursor:pointer;padding:10px 14px;border-radius:8px;text-align:left;width:100%;border:1px solid var(--bdr);background:'+(primary?'var(--acc)':'var(--surf2)')+';color:'+(primary?'var(--on)':'var(--tx)'),label);
     b.type='button';b.addEventListener('click',onclick);return b;
   }
   let root,body,state;
@@ -165,7 +165,7 @@
     if(r.unmatched){
       return feedback(r,right,right?'Right order':'Order matters',lines,'Continue',()=>twist(r,hh));
     }
-    lines.push('Your lay matched straight away. Now log it: tap Log Lay Bet in the tracker, using the odds and lay price you actually got.');
+    lines.push('Your lay matched straight away. Now log it: open the Bonuses tab, find the bonus and enter the back odds, lay odds and lay stake you actually got.');
     feedback(r,right,right?'Right order, and the lay matched':'Order matters, but your lay matched',lines,'Next round',nextRound);
   }
   function twist(r,hh){

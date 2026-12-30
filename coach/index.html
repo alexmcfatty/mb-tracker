@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coach">
 <link rel="apple-touch-icon" href="/coach-icon-192.png?v=2">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <style>
 :root{--bg:#0f172a;--surf:#1e293b;--bdr:#334155;--bdr2:#263348;--tx:#e2e8f0;--tx2:#cbd5e1;--tx3:#94a3b8;--tx4:#64748b;--tx5:#475569;--inp:#0f172a;--g:#22c55e;--r:#ef4444;--am:#f59e0b;--bl:#60a5fa;--pu:#a78bfa}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -347,7 +347,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 
 <div class="modal" id="ubkmodal">
   <div class="mbox" style="max-width:520px">
-    <button class="mclose" onclick="closeUserBackups()">\u2715</button>
+    <button class="mclose" onclick="closeUserBackups()">✕</button>
     <div class="mtitle">Account backups</div>
     <div class="msub" style="margin-bottom:10px" id="ubk-sub"></div>
     <div id="ubk-list" style="max-height:340px;overflow-y:auto;font-size:13px"></div>
@@ -400,7 +400,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 <!-- Pipeline Modal -->
 <div class="modal" id="pipemodal">
   <div class="mbox lform" style="max-width:520px">
-    <button class="mclose" onclick="closePipe()">✕</button>
+    <button class="mclose" onclick="leavePipe()">✕</button>
     <div class="mtitle" id="p-title">Add person</div>
     <div class="msub" style="margin-bottom:14px">Shared with the other coach. Only coaches can see this.</div>
     <div class="lgrid2">
@@ -430,7 +430,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 <!-- Lead Modal -->
 <div class="modal" id="leadmodal">
   <div class="mbox lform" style="max-width:520px">
-    <button class="mclose" onclick="closeLead()">✕</button>
+    <button class="mclose" onclick="leaveLead()">✕</button>
     <div class="mtitle" id="l-title">Add lead</div>
     <div class="msub" style="margin-bottom:14px">Shared with the other coach. Only coaches can see leads.</div>
     <div class="lgrid2">
@@ -766,9 +766,9 @@ function renderFlags(s){
       <div class="flag-icon">${f.icon}</div>
       <div class="flag-body">
         <div class="flag-title">${isRes?'<s>':'' }${f.title}${isRes?'</s>':''}</div>
-        <div class="flag-desc">${f.desc}</div>
+        <div class="flag-desc">${escL(f.desc)}</div>
         <div class="flag-actions">
-          <button class="flag-resolve-btn" onclick="toggleResolved('${s.userId}','${f.key.replace(/'/g,"\\'")}')">${btnLabel}</button>
+          <button class="flag-resolve-btn" onclick="toggleResolved('${s.userId}','${escL(f.key.replace(/\\/g,'\\\\').replace(/'/g,"\\'"))}')">${btnLabel}</button>
           ${isRes?'<span class="flag-resolved-label">Resolved</span>':''}
         </div>
       </div>
@@ -1279,7 +1279,7 @@ function renderGrid(){
     const resolvedCount=[...resolved].filter(k=>s.flags.some(f=>f.key===k)).length;
     const hasAgentChat=s.agentHistory&&s.agentHistory.length>0;
     return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
-      <div class="sc-name">${lbChips}${s.displayName} ${codeTag('S',s.userId)}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
+      <div class="sc-name">${lbChips}${escL(s.displayName)} ${codeTag('S',s.userId)}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
       <div class="sc-sub">Last active: ${lastActive} · ${cpLabel(s)}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
       <div class="sc-stats">
         <div class="ss"><div class="ss-lbl">P&amp;L</div><div class="ss-val" style="color:${fmtC(st.totalPnl)}">${fmt$0(st.totalPnl)}</div></div>
@@ -1403,6 +1403,7 @@ async function adjCP(delta){
   if(!_detail)return;
   const s=_detail,newCp=Math.max(1,(s.checkpoint||1)+delta);
   if(newCp===s.checkpoint)return;
+  if(!confirm(`Move ${s.displayName} ${delta>0?'up':'back'} to checkpoint ${newCp}?`))return;
   // Server-side change of ONLY settings.checkpoint, so the rest of the student's data can never be overwritten
   const{error}=await supa.rpc('coach_set_student_settings',{target:s.userId,new_checkpoint:newCp});
   if(error){toast('Error: '+error.message,'err');return;}
@@ -1412,10 +1413,16 @@ async function adjCP(delta){
   renderGrid();
 }
 
+// Redraw the home figures, unless a coach is part-way through editing goals or picking students
+function refreshHome(){
+  if(document.getElementById('view-empire').style.display!=='none'&&!_empEditGoals&&!_empPicker)renderEmpire();
+}
 function setupRealtime(){
   if(_rtActive)return;_rtActive=true;
   _ch=supa.channel('coach-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data'},payload=>{
     const row=payload.new;if(!row)return;
+    // Supabase leaves big fields out of live messages over 1 MB, so fetch that student instead of showing them empty
+    if(!row.data){refreshStudent(row.user_id).then(()=>{renderGrid();refreshHome();});return;}
     const existing=_students.find(s=>s.userId===row.user_id);
     const oldCp=existing?.checkpoint||1;
     const updated=buildStudent(row,existing?.email||null);
@@ -1426,14 +1433,14 @@ function setupRealtime(){
       _notifs.unshift(n);document.getElementById('ndot').style.display='inline-block';
       toast('🎓 '+n.name+' advanced to CP '+n.to,'ok');renderNotifs();
     }
-    renderGrid();
+    renderGrid();refreshHome();
   }).subscribe();
 }
 
 function renderNotifs(){
   const el=document.getElementById('nlist');
   if(!_notifs.length){el.innerHTML='<div class="empty">No notifications yet</div>';return;}
-  el.innerHTML=_notifs.slice(0,20).map(n=>`<div class="nitem"><div>🎓 <b>${n.name}</b> advanced CP ${n.from} → CP ${n.to}</div><div class="ntime">${n.time}</div></div>`).join('');
+  el.innerHTML=_notifs.slice(0,20).map(n=>`<div class="nitem"><div>🎓 <b>${escL(n.name)}</b> advanced CP ${n.from} → CP ${n.to}</div><div class="ntime">${n.time}</div></div>`).join('');
 }
 function toggleNotifs(){
   const p=document.getElementById('npanel');p.style.display=p.style.display==='none'?'block':'none';
@@ -1936,6 +1943,16 @@ async function resendSetup(id){
   if(res.emailSent)toast('New link sent','ok');
   else toast('The email did not send: '+(res.emailError||'unknown error')+'. Tell them yourself.','err');
 }
+// Forms with typing in them ask before closing if anything changed since they opened
+const _formWas={};
+const formNow=id=>JSON.stringify([...document.querySelectorAll('#'+id+' input,#'+id+' select,#'+id+' textarea')].map(e=>e.type==='checkbox'?e.checked:e.value));
+function formOpened(id){_formWas[id]=formNow(id);}
+function formLeaveOk(id){return formNow(id)===_formWas[id]||confirm('Close without saving your changes?');}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||_appId)return;
+  const open=[...document.querySelectorAll('.modal.open')].pop();
+  if(open)open.querySelector('.mclose')?.click();
+});
 function openLead(id){
   fillLeadSelects();
   const l=id?_leads.find(x=>x.id===id):null;
@@ -1955,10 +1972,11 @@ function openLead(id){
   document.getElementById('l-save').disabled=false;
   document.getElementById('l-del').style.display=l?'block':'none';
   document.getElementById('l-pay').style.display=l?'block':'none';
-  document.getElementById('leadmodal').classList.add('open');
+  document.getElementById('leadmodal').classList.add('open');formOpened('leadmodal');
   if(!l)setTimeout(()=>document.getElementById('l-name').focus(),50);
 }
 function closeLead(){document.getElementById('leadmodal').classList.remove('open');}
+function leaveLead(){if(formLeaveOk('leadmodal'))closeLead();}
 function leadStatusChanged(){
   const st=document.getElementById('l-status').value;
   if(st==='Joined'&&!document.getElementById('l-joined').value)document.getElementById('l-joined').value=todayISO();
@@ -2111,10 +2129,11 @@ function openPipe(id){
   document.getElementById('p-err').textContent='';
   document.getElementById('p-save').disabled=false;
   document.getElementById('p-del').style.display=p?'block':'none';
-  document.getElementById('pipemodal').classList.add('open');
+  document.getElementById('pipemodal').classList.add('open');formOpened('pipemodal');
   if(!p)setTimeout(()=>document.getElementById('p-name').focus(),50);
 }
 function closePipe(){document.getElementById('pipemodal').classList.remove('open');}
+function leavePipe(){if(formLeaveOk('pipemodal'))closePipe();}
 function pipePaidChanged(){
   if(document.getElementById('p-paid').value==='1'&&!document.getElementById('p-paiddate').value)document.getElementById('p-paiddate').value=todayISO();
 }
@@ -2420,8 +2439,8 @@ function toast(msg,type='ok'){
 }
 document.getElementById('dmodal').addEventListener('click',function(e){if(e.target===this)closeDetail();});
 document.getElementById('addmodal').addEventListener('click',function(e){if(e.target===this)closeAddStudent();});
-document.getElementById('leadmodal').addEventListener('click',function(e){if(e.target===this)closeLead();});
-document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)closePipe();});
+document.getElementById('leadmodal').addEventListener('click',function(e){if(e.target===this)leaveLead();});
+document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)leavePipe();});
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 </body>
