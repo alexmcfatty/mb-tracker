@@ -206,7 +206,7 @@ root.startOdds=function(el,host){
     const stake=b.ev>0?host.kelly(b.odds,b.fair):null;
     const sel=pickName(b.name,b.mk,b.line)+(b.mk==='spreads'?' '+sg(b.own):'');
     return `<article class="od-bet"><div class="od-ev ${b.ev>0?'g':'mu'}">${b.ev>0?'+':''}${(b.ev*100).toFixed(1)}%</div>`+
-      `<div><b>${esc(sel)}</b><p><strong>${esc(bookName(b.book))} ${b.odds.toFixed(2)}</strong>, fair ${b.fair.toFixed(2)}${stake?', stake $'+stake.toFixed(0):''}</p>`+
+      `<div><b>${esc(sel)}</b><p><strong>${esc(bookName(b.book))} ${b.odds.toFixed(2)}</strong>, fair ${b.fair.toFixed(2)} (${esc(b.used.map(bookName).join(', '))})${stake?', stake $'+stake.toFixed(0):''}</p>`+
       `<p>${esc(b.g.away)} at ${esc(b.g.home)}, ${when(b.g.start)}</p></div>`+
       `<div class="od-act">${b.link?`<a class="od-btn" href="${esc(b.link)}" target="_blank" rel="noopener">Open</a>`:''}${b.ev>0?`<button type="button" class="od-btn" data-act="log" data-v="${i}">Log bet</button>`:''}</div></article>`;
   }
@@ -228,7 +228,8 @@ root.startOdds=function(el,host){
     if(!data){b.innerHTML='<div class="od-empty">Getting odds…</div>';return}
     const warn=err?`<div class="od-empty" style="margin-bottom:12px">${esc(err)} Showing the last prices.</div>`:'';
     if(S.view==='ev'){b.innerHTML=warn+evBody();return}
-    const cards=data.events.map(gameCard).filter(Boolean).join('');
+    // games already under way are left out: their prices move too fast for a feed
+    const cards=data.events.filter(g=>host.fixed||Date.parse(g.start)>Date.now()).map(gameCard).filter(Boolean).join('');
     b.innerHTML=warn+(cards?'<div class="od-games">'+cards+'</div>':'<div class="od-empty">No prices for this market right now. The sport may be out of season.</div>');
   }
   const draw=()=>{top();settings();body()};
