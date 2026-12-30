@@ -1114,7 +1114,7 @@ async function maybeTour(){
 function openTour(){
   if(window.startTour){window.startTour();return;}
   const el=document.createElement('script');
-  el.src='app-tour.js?v=1';
+  el.src='app-tour.js?v=2';
   el.onload=()=>window.startTour();
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
@@ -2282,7 +2282,7 @@ function confirmCustomSplit(){
 }
 
 function getBonusTurnoverMethod(){
-  return localStorage.getItem('mb_bonus_method')||'nolay';
+  return localStorage.getItem('mb_bonus_method')||'lay';   // the course always lays; No Lay only if someone picks it
 }
 function setBonusTurnoverMethod(method){
   localStorage.setItem('mb_bonus_method',method);
