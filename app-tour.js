@@ -49,7 +49,7 @@
     {part:'Log a bet',tab:'logbet',at:'#pending-bets-list',open:exampleBet,title:'Settle it when it finishes',
       body:()=>'Pending bets wait here. Tap <b>W</b> for a win, <b>L</b> for a loss, <b>B</b> if you got a bonus bet back, or <b>V</b> if it was voided.'+(phone()?' On a phone, swipe the row sideways to reach the buttons.':'')},
     {part:'Log a bet',tab:'logbet',at:'#today-bets',up:true,title:'Made a mistake?',
-      body:'Every bet you log shows in Bet History, where you can edit or delete it.'},
+      body:'Every bet you log shows in Bet History. Tap <b>Edit</b> on it to change it, or to find the bin that deletes it.'},
     {part:'Log a bet',tab:'bonuses',at:'#pending-list',open:exampleBonus,title:'Your bonus bets land here',
       body:'When you tap Bonus or B, the bonus bet appears in this tab by itself. Once you have used it, fill in its odds and tap <b>Win</b> or <b>Loss</b>.<br><br>For a deposit bonus, use <b>+ Add Bonus</b> above this list.'},
     {part:'Log a bet',tab:'balances',at:'.nav-tab[data-tab="balances"]',title:'Keep your balances right',
