@@ -127,6 +127,7 @@ canvas{max-height:220px}
 .lbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .lbar input,.lbar select,.lform select,.lform textarea,.lform input[type=date],.lstat-sel{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit}
 .lbar input{width:220px;margin:0}
+.lbar input[type=checkbox]{width:16px;height:16px;flex-shrink:0}
 .lwrap{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;overflow-x:auto}
 .lwrap table{font-size:12px;min-width:900px}
 .lwrap th{padding:10px 10px}.lwrap td{padding:9px 10px;vertical-align:top}
@@ -199,6 +200,28 @@ body.light{--bg:#f4f5f6;--surf:#ffffff;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e
 body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .emp-note{font-size:12px;color:var(--am);margin-bottom:12px}
 .vtab{margin-bottom:0}
+.td{border-left:2px solid #ff3b2f;background:var(--surf);padding:14px 16px;margin:0 0 26px}
+.td-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:15px;font-weight:700;margin-bottom:4px}.td-h span{font-size:11px;font-weight:500;color:var(--tx4)}
+.td-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bdr2)}
+.td-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.5;color:var(--tx3)}.td-txt b{display:block;font-size:13.5px;color:var(--tx);overflow-wrap:anywhere}.td-txt b i{font-style:normal;font-weight:500;font-size:11px;color:var(--tx5)}
+.td-btns{display:flex;gap:6px;flex-shrink:0}
+.td-more{background:none;border:0;border-top:1px solid var(--bdr2);width:100%;padding:11px 0 0;color:var(--bl);font-size:12px;font-weight:600;cursor:pointer;text-align:left}
+@media(max-width:700px){
+  .td-row{flex-wrap:wrap}.td-txt{flex:1 0 100%}.td-btns{width:100%}.td-btns .btn{padding:10px 13px;font-size:12px}.td-btns .btn:last-child{margin-left:auto}
+  /* Leads and Pipeline: each person is a block with labels, so nothing sits off the side */
+  .lwrap.cards{overflow:visible}.lwrap.cards table{min-width:0}
+  .lwrap.cards thead{display:none}.lwrap.cards table,.lwrap.cards tbody{display:block}
+  .lwrap.cards tr{display:flex;flex-wrap:wrap;gap:8px 16px;padding:14px 12px;border-bottom:1px solid var(--bdr)}
+  .lwrap.cards td{display:block;padding:0;border:0;font-size:13px;text-align:left;overflow-wrap:anywhere;min-width:0}
+  .lwrap.cards td:empty{display:none}
+  .lwrap.cards tr td,.lwrap.cards .lrow:hover td{background:none}.lwrap.cards .lrow.joined{background:#22c55e14}
+  .lwrap.cards td[data-l]:before{content:attr(data-l);display:block;color:var(--tx5);font-size:10px;margin-bottom:2px}
+  .lwrap.cards td.c-wide{flex:1 0 100%;max-width:none}
+  .lwrap.cards td.c-name{order:-1;font-size:14px}
+  .lwrap.cards .pcell input[type=checkbox]{width:24px;height:24px}
+  .lwrap.cards .lstat-sel{font-size:14px;padding:8px}
+  .lwrap.cards .btn{padding:9px 12px;font-size:12px}
+}
 @media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap}}
 </style>
 </head>
@@ -247,13 +270,15 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
       <div class="vtab" id="vtab-bookies" onclick="showView('bookies')">Bookies &amp; promos</div>
     </div>
-    <div id="view-empire" style="display:none"><div id="empire"></div></div>
+    <div id="view-empire" style="display:none"><div id="today"></div><div id="empire"></div></div>
     <div id="view-students">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <div style="font-size:18px;font-weight:700">Students</div>
       <div style="font-size:12px;color:var(--tx4)" id="scount"></div>
     </div>
     <div class="lbar">
+      <input type="text" id="ssearch" placeholder="Search name, email or code" oninput="renderGrid()">
+      <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
       <select id="sfowner" onchange="renderGrid()"></select>
       <select id="sfstatus" onchange="renderGrid()"></select>
       <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
@@ -276,7 +301,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
         <select id="lfsource" onchange="renderLeads()"><option value="">All sources</option></select>
       </div>
       <div id="lloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
-      <div class="lwrap"><table><thead><tr>
+      <div class="lwrap cards"><table><thead><tr>
         <th>Lead date</th><th>Name</th><th>Phone</th><th>Email</th><th>Source</th><th>Status</th><th>Sales call</th><th>Call link</th><th>Notes</th><th>Joined</th>
       </tr></thead><tbody id="lbody"></tbody></table></div>
     </div>
@@ -297,7 +322,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
         </select>
       </div>
       <div id="ploading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
-      <div class="lwrap"><table><thead><tr>
+      <div class="lwrap cards"><table><thead><tr>
         <th>Name</th><th>Joined</th><th>Paid</th><th>Form</th><th>Email sent</th><th>Telegram</th><th>Call</th><th>In app</th><th>First bet</th><th>CP</th><th>Progress</th><th>Notes</th>
       </tr></thead><tbody id="pbody"></tbody></table></div>
     </div>
@@ -607,6 +632,17 @@ async function doSignOut(){
 supa.auth.onAuthStateChange(async(event,session)=>{if(session?.user&&!_user){const coach=await isCoach(session.user.email);if(coach){_user=session.user;showMain();}}});
 function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents().then(()=>showView('empire'));setupRealtime();}
 
+// Real names, from Pipeline first and then Leads, by email. Two people with the same name also show their email.
+let _names={};
+const _em=e=>String(e||'').trim().toLowerCase();
+function setNames(leads,pipe){
+  const m={};
+  (leads||[]).forEach(x=>{if(_em(x.email)&&(x.name||'').trim())m[_em(x.email)]=x.name.trim();});
+  (pipe||[]).forEach(x=>{if(_em(x.email)&&(x.name||'').trim())m[_em(x.email)]=x.name.trim();});
+  const n={};Object.values(m).forEach(v=>{n[v.toLowerCase()]=(n[v.toLowerCase()]||0)+1;});
+  _names={};Object.entries(m).forEach(([e,v])=>{_names[e]=n[v.toLowerCase()]>1?v+' ('+e+')':v;});
+}
+const nameFor=e=>_names[_em(e)]||null;
 async function loadStudents(){
   document.getElementById('sloading').style.display='block';document.getElementById('sgrid').innerHTML='';
   const emailMap={};
@@ -616,7 +652,12 @@ async function loadStudents(){
   // fetch coach email list so we can exclude them from the student grid
   const{data:coachRows}=await supa.from('coach_users').select('email');
   const coachEmails=new Set((coachRows||[]).map(r=>r.email.toLowerCase()));
-  _coachList=[...coachEmails].sort();
+  // Each coach can only read their own row there, so add anyone who has already saved something here (contacts, owners, leads)
+  const[ldAll,ppAll]=await Promise.all([supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false}),supa.from('pipeline').select('*')]);
+  if(!ldAll.error)_leads=ldAll.data||[];
+  if(!ppAll.error)_pipe=ppAll.data||[];
+  setNames(_leads,_pipe);
+  [..._leads,..._pipe].forEach(x=>{if(/@/.test(x.created_by||''))coachEmails.add(_em(x.created_by));});
   const{data,error}=await supa.from('user_data').select('user_id,data,updated_at').order('updated_at',{ascending:false});
   if(error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+error.message+'</div>';return;}
   _students=(data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
@@ -634,12 +675,16 @@ async function loadStudents(){
   const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
   const{data:fRows}=await supa.from('free_users').select('user_id');
   _free=new Set((fRows||[]).map(r=>r.user_id));
+  Object.values(_labels).forEach(l=>{if(l.coach_email)coachEmails.add(_em(l.coach_email));});
+  Object.values(_contacts).forEach(c=>{if(c.contacted_by)coachEmails.add(_em(c.contacted_by));});
+  _coachList=[...coachEmails].sort();
   await loadReports();renderWeeklySummary();
   fillLabelFilters();
   if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
-  renderGrid();
+  _todayReady=true;renderGrid();
+  loadFreeProgress().then(()=>{renderToday();});
 }
 
 // ── FORMULAS ───────────────────────────────────────────────────────────────
@@ -785,7 +830,7 @@ function buildStudent(row,authEmail){
   const promos=d.promos||[];
   const agentHistory=d.agentHistory||[];
   const email=authEmail||settings.email||null;
-  const displayName=email||row.user_id.slice(0,8)+'…';
+  const displayName=nameFor(email)||email||row.user_id.slice(0,8)+'…';
   const checkpoint=settings.checkpoint||1;
 
   const betP=bets.reduce((s,b)=>s+_betPnl(b),0);
@@ -1002,14 +1047,82 @@ function renderEmpire(){
   el.innerHTML=out;
 }
 
+// ── TODAY ──────────────────────────────────────────────────────────────────
+// Everything waiting on a coach, in one list, worked out from what is already on this dashboard. It only reads.
+// "Done" hides a row on this device until tomorrow, or until something about it changes.
+let _todayReady=false,_todayAll=false;
+const TODAY_SHOW=8;
+function _todayDone(){try{const d=JSON.parse(localStorage.getItem('coach_today_done')||'{}');return d.day===todayISO()&&Array.isArray(d.ids)?d.ids:[];}catch{return[];}}
+function todayDone(id){localStorage.setItem('coach_today_done',JSON.stringify({day:todayISO(),ids:[..._todayDone(),id]}));renderToday();}
+function todayUndo(){localStorage.removeItem('coach_today_done');renderToday();}
+const _daysOld=t=>t?Math.floor((Date.now()-new Date(t))/86400000):null;
+const _quiet=n=>n===null?'':n<=0?'today':n===1?'yesterday':n+' days ago';
+// The review that counts: the newest of the Sunday report and a mid-week one, if it is from the last 8 days
+function currentReview(s){
+  const a=(_reports[s.userId]||[])[0],b=_nowReviews[s.userId];
+  const r=a&&b?(new Date(b.created_at)>new Date(a.created_at)?b:a):a||b;
+  return r&&_daysOld(r.created_at)<=8?r:null;
+}
+function todayItems(){
+  const out=[],add=(rank,id,who,why,btns,owner)=>out.push({rank,id,who,why,btns,owner});
+  const b=(label,go,main)=>({label,go,main});
+  // Free sign-ups who can't get in until someone approves them
+  _leads.filter(l=>l.source==='Free sign-up'&&l.email&&l.status==='New'&&!/Approved/.test(l.notes||'')).forEach(l=>
+    add(1,'approve:'+l.id,l.name,'Signed up '+_quiet(_daysOld(l.created_at))+' and can\'t get in until you approve them.',[b('Approve',`approveLead('${l.id}')`,1)]));
+  // Students
+  const red=new Map(attentionRows().map(r=>[r.s.userId,r]));
+  _students.forEach((s,i)=>{
+    const lb=labelOf(s.userId);
+    if(isRemoved(s.userId)||lb.status!=='Active')return;
+    const v=currentReview(s),open=b('Open',`openDetail(${i})`),c=_contacts[s.userId],r=red.get(s.userId);
+    if(v&&v.verdict==='ready'&&!s.settings.cpDone&&(!v.checkpoint||Number(v.checkpoint)===Number(s.checkpoint)))
+      add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1}],lb.coach_email);
+    const ask=v&&v.verdict==='check_in'&&!(c&&new Date(c.contacted_at)>new Date(v.created_at));
+    if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
+      [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Contacted',`markContacted('${s.userId}')`,1),open],lb.coach_email);
+  });
+  // Leads: people on the free walkthrough, then everyone else still open
+  _leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').forEach(l=>{
+    const st=l.source==='Free sign-up'?freeStage(l):null,edited=_daysOld(l.updated_at||l.created_at);
+    const open=b('Open',`openLead('${l.id}')`);
+    if(l.source==='Free sign-up'&&l.status==='New'&&!st)return; // waiting for approval, or progress still loading
+    if(st&&l.status==='New'){
+      const seen=_daysOld(st.p.lastActive||l.created_at);
+      if(st.n===4&&seen<=45)add(2,'free:'+l.id+':4',l.name,'Finished the free walkthrough. Good time to offer a call.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
+      else if(st.n<4&&seen>=2&&seen<=30)add(4,'free:'+l.id+':'+st.n,l.name,'Free walkthrough: '+st.label.toLowerCase()+(st.p.lastActive?', last active ':', signed up ')+_quiet(seen)+'.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
+      return;
+    }
+    if(edited>=3&&edited<=60)add(5,'lead:'+l.id+':'+l.status,l.name,(l.status==='New'?'New lead, not followed up':l.status)+'. Last updated '+_quiet(edited)+'.',[{...open,main:1}]);
+  });
+  // New students whose payment or set-up isn't finished
+  _pipe.forEach(p=>{
+    const age=_daysOld(p.joined_date),s=pipeStudent(p);
+    if(age===null||age>60||(s&&(isRemoved(s.userId)&&!_free.has(s.userId)||labelOf(s.userId).status!=='Active')))return;
+    const left=[];
+    if(!p.paid)left.push('not paid');
+    if(!s)left.push(p.email?'not in the app yet':'no email saved');
+    PIPE_STEPS.forEach(([k,n])=>{if(!p[k])left.push(({form_filled:'form',welcome_sent:'welcome email',telegram_added:'Telegram',call_done:'call'})[k]+' not ticked');});
+    if(s&&!s.bets.length&&age>=3)left.push('no bets logged');
+    if(left.length)add(p.paid&&s?6:3.5,'pipe:'+p.id+':'+left.join(),p.name,'Joined '+_quiet(age)+'. Left to do: '+left.join(', ')+'.',[b('Open',`openPipe('${p.id}')`,1)]);
+  });
+  return out.sort((x,y)=>x.rank-y.rank);
+}
+function renderToday(){
+  const el=document.getElementById('today');if(!el||!_todayReady)return;
+  const done=new Set(_todayDone()),all=todayItems(),items=all.filter(x=>!done.has(x.id)),hid=all.length-items.length;
+  const shown=_todayAll?items:items.slice(0,TODAY_SHOW);
+  const back=hid?` · <a style="cursor:pointer;color:var(--bl)" onclick="todayUndo()">Bring back ${hid} done</a>`:'';
+  el.innerHTML=`<div class="td"><div class="td-h">Today<span>${items.length?items.length+' to do':'Nothing waiting on you'}${back}</span></div>`
+    +shown.map(x=>`<div class="td-row"><div class="td-txt"><b>${escL(x.who)}${x.owner?` <i>· ${escL(ownerName(x.owner))}</i>`:''}</b>${escL(x.why)}</div><div class="td-btns">${x.btns.map(t=>`<button class="btn btn-xs ${t.main?'btn-p':'btn-s'}" onclick="${t.go}">${t.label}</button>`).join('')}<button class="btn btn-xs btn-s" data-done="${escL(x.id)}" onclick="todayDone(this.dataset.done)" title="Hide until tomorrow">Done</button></div></div>`).join('')
+    +(items.length>TODAY_SHOW?`<button class="td-more" onclick="_todayAll=!_todayAll;renderToday()">${_todayAll?'Show fewer':'Show all '+items.length}</button>`:'')+'</div>';
+}
+
 // ── NEEDS ATTENTION ────────────────────────────────────────────────────────
 function daysAgoText(iso){
   const d=Math.floor((Date.now()-new Date(iso))/86400000);
   return d<=0?'today':d===1?'yesterday':d+' days ago';
 }
-function renderAttention(){
-  const el=document.getElementById('attn');
-  if(!el)return;
+function attentionRows(){
   const rows=[];
   _students.forEach((s,i)=>{
     const lb=labelOf(s.userId);
@@ -1025,8 +1138,13 @@ function renderAttention(){
     if(c&&(Date.now()-new Date(c.contacted_at))<ATTN_SNOOZE_DAYS*86400000)return;
     rows.push({s,i,reds,c});
   });
+  return rows.sort((a,b)=>b.reds.length-a.reds.length);
+}
+function renderAttention(){
+  const el=document.getElementById('attn');
+  if(!el)return;
+  const rows=attentionRows();
   if(!rows.length){el.innerHTML='';return;}
-  rows.sort((a,b)=>b.reds.length-a.reds.length);
   el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Contacted clears inactivity until they bet again; other flags come back after ${ATTN_SNOOZE_DAYS} days.</span></div>`
     +rows.map(r=>`<div class="attn-row">
       <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)} ${codeTag('S',r.s.userId)}${labelOf(r.s.userId).coach_email?` <span style="font-weight:500;font-size:10px;color:var(--tx5)">· ${escL(ownerName(labelOf(r.s.userId).coach_email))}</span>`:''}</div>
@@ -1046,7 +1164,7 @@ async function markContacted(userId){
   _contacts[userId]=row;
   const s=_students.find(x=>x.userId===userId);
   toast('Marked '+(s?s.displayName:'student')+' as contacted','ok');
-  renderAttention();
+  renderAttention();renderToday();
   if(_detail&&_detail.userId===userId)_refreshContactedBtn(_detail);
 }
 function _refreshContactedBtn(s){
@@ -1078,6 +1196,7 @@ async function setRemoved(userId,removed){
 const ownerName=e=>e?String(e).split('@')[0]:'';
 const coachOptLabel=e=>ownerName(e)+(_user&&_user.email&&e===_user.email.toLowerCase()?' (you)':'');
 function fillLabelFilters(){
+  const so=localStorage.getItem('coach_sort');if(SORTS[so])document.getElementById('ssort').value=so;
   const o=document.getElementById('sfowner'),s=document.getElementById('sfstatus');
   const ov=o.value,sv=s.value;
   o.innerHTML='<option value="">All coaches</option><option value="none">No coach yet</option>'+_coachList.map(e=>`<option value="${escL(e)}">${escL(coachOptLabel(e))}</option>`).join('');
@@ -1103,7 +1222,14 @@ async function saveLabel(userId,patch){
   renderGrid();
   return true;
 }
+const SORTS={recent:()=>0,quiet:(a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0),profit:(a,b)=>b.stats.totalPnl-a.stats.totalPnl,loss:(a,b)=>a.stats.totalPnl-b.stats.totalPnl,
+  cp:(a,b)=>_cpRank(b)-_cpRank(a),cplow:(a,b)=>_cpRank(a)-_cpRank(b),flags:(a,b)=>_redN(b)-_redN(a),name:(a,b)=>a.displayName.localeCompare(b.displayName)};
+const _cpRank=s=>s.settings.cpDone?999:Number(s.checkpoint)||1;
+const _redN=s=>{const r=resolvedFor(s);return s.flags.filter(f=>f.sev==='red'&&!r.has(f.key)).length;};
+function saveSort(){localStorage.setItem('coach_sort',document.getElementById('ssort').value);renderGrid();}
 function studentHidden(s){
+  const q=document.getElementById('ssearch').value.toLowerCase().trim();
+  if(q&&![s.displayName,s.email,botCode('S',s.userId)].some(x=>(x||'').toLowerCase().includes(q)))return true;
   const l=labelOf(s.userId);
   if(isRemoved(s.userId)&&!document.getElementById('sftest').checked)return true;
   const fs=document.getElementById('sfstatus').value;if(fs&&l.status!==fs)return true;
@@ -1178,6 +1304,7 @@ async function reviewNow(s){
     else{_nowReviews[s.userId]=data.review;toast('Review ready for '+s.displayName,'ok');}
   }catch(e){msg='Could not reach the reviewer. Try again.';}
   _reviewing.delete(s.userId);
+  renderToday();
   if(msg)toast(msg,'err');
   if(_detail&&_detail.userId===s.userId)renderWeekly(_detail);
 }
@@ -1294,12 +1421,15 @@ async function submitPw(){
 
 function renderGrid(){
   const grid=document.getElementById('sgrid');
-  renderAttention();
+  renderAttention();renderToday();
   const hiddenN=_students.filter(studentHidden).length;
   document.getElementById('scount').textContent=(_students.length-hiddenN)+' students'+(hiddenN?' · '+hiddenN+' hidden':'');
   if(!_students.length){grid.innerHTML='<div class="empty">No students found</div>';return;}
-  grid.innerHTML=_students.map((s,i)=>{
-    if(studentHidden(s))return'';
+  const sortBy=SORTS[document.getElementById('ssort').value]||SORTS.recent;
+  // Cards open by their place in _students, so keep that number while sorting
+  const list=_students.map((s,i)=>({s,i})).filter(x=>!studentHidden(x.s)).sort((a,b)=>sortBy(a.s,b.s));
+  if(!list.length){grid.innerHTML='<div class="empty">No students match.</div>';return;}
+  grid.innerHTML=list.map(({s,i})=>{
     const lb=labelOf(s.userId);
     const lbChips=(_free.has(s.userId)?'<span class="flag-chip warn">FREE</span> ':isRemoved(s.userId)?'<span class="flag-chip warn">REMOVED</span> ':'')+(lb.status!=='Active'?`<span class="flag-chip">${escL(lb.status)}</span> `:'');
     const st=s.stats;
@@ -1920,6 +2050,7 @@ async function copyNudge(id){
   catch(e){prompt('Copy this message:',text);}
 }
 function renderLeads(){
+  fillLeadSelects();renderToday();
   const q=(document.getElementById('lsearch').value||'').toLowerCase().trim();
   const fs=document.getElementById('lfstatus').value,fo=document.getElementById('lfsource').value;
   const total=_leads.length;
@@ -1933,11 +2064,11 @@ function renderLeads(){
   const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo||leadChannel(l)===fo)&&
     (!q||[l.name,l.phone,l.email,l.notes,botCode('L',l.id)].some(x=>(x||'').toLowerCase().includes(q))));
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
-    <td>${fmtLD(l.lead_date)}</td><td style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td>${escL(l.phone)}</td><td>${escL(l.email)}</td>
-    <td>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}</td><td onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
-    <td>${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
-    <td onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
-    <td class="lnotes">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td>${fmtLD(l.date_joined)}</td></tr>`).join(''):
+    <td data-l="Lead date">${fmtLD(l.lead_date)}</td><td class="c-wide c-name" style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td${l.phone?' data-l="Phone"':''}>${escL(l.phone)}</td><td${l.email?' data-l="Email"':''}>${escL(l.email)}</td>
+    <td${l.source?' data-l="Source"':''}>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}</td><td data-l="Status" onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td data-l="Sales call">${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
+    <td${l.call_link?' data-l="Call link"':''} onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
+    <td class="lnotes c-wide">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td${l.date_joined?' data-l="Joined"':''}>${fmtLD(l.date_joined)}</td></tr>`).join(''):
     `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
 }
 function freeFromLead(id){
@@ -2104,6 +2235,7 @@ async function loadPipeline(){
   renderPipeline();
 }
 function renderPipeline(){
+  renderToday();
   const q=(document.getElementById('psearch').value||'').toLowerCase().trim();
   const f=document.getElementById('pfilter').value;
   const now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -2123,20 +2255,20 @@ function renderPipeline(){
     if(f==='done')return g.done===g.total;
     return true;
   });
-  const chk=(p,k)=>`<td class="pcell" onclick="event.stopPropagation()"><input type="checkbox" ${p[k]?'checked':''} onchange="quickPipe('${p.id}','${k}',this.checked)"></td>`;
+  const chk=(p,k,n)=>`<td class="pcell" data-l="${n}" onclick="event.stopPropagation()"><input type="checkbox" ${p[k]?'checked':''} onchange="quickPipe('${p.id}','${k}',this.checked)"></td>`;
   document.getElementById('pbody').innerHTML=rows.length?rows.map(p=>{
     const s=pipeStudent(p),g=pipeProgress(p);
     const inApp=s?'<span class="g">Yes</span>':(p.email?'<span style="color:var(--am)">Not yet</span>':'<span style="color:var(--tx5)">—</span>');
     const firstBet=s?(s.bets.length?'<span class="g">Yes</span>':'<span style="color:var(--am)">No</span>'):'<span style="color:var(--tx5)">—</span>';
     const payCell=p.paid?`<span class="g">${escL(fmtMoney(p.paid_amount)||'Paid')}</span>${p.paid_date?`<div style="font-size:10px;color:var(--tx5)">${fmtLD(p.paid_date)}</div>`:''}`:'<span style="color:var(--am)">Not paid</span>';
     return`<tr class="lrow ${g.done===g.total?'joined':''}" onclick="openPipe('${p.id}')">
-      <td><div style="font-weight:600;color:var(--tx)">${escL(p.name)} ${codeTag('P',p.id)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
-      <td>${fmtLD(p.joined_date)}</td><td>${payCell}</td>
-      ${PIPE_STEPS.map(([k])=>chk(p,k)).join('')}
-      <td class="pcell">${inApp}</td><td class="pcell">${firstBet}</td>
-      <td class="pcell">${s?cpLabel(s):'<span style="color:var(--tx5)">—</span>'}</td>
-      <td><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:10px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
-      <td class="lnotes">${escL(p.notes)}</td></tr>`;
+      <td class="c-wide c-name"><div style="font-weight:600;color:var(--tx)">${escL(p.name)} ${codeTag('P',p.id)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
+      <td data-l="Joined">${fmtLD(p.joined_date)}</td><td data-l="Paid">${payCell}</td>
+      ${PIPE_STEPS.map(([k,n])=>chk(p,k,n)).join('')}
+      <td class="pcell" data-l="In app">${inApp}</td><td class="pcell" data-l="First bet">${firstBet}</td>
+      <td class="pcell" data-l="CP">${s?cpLabel(s):'<span style="color:var(--tx5)">—</span>'}</td>
+      <td data-l="Progress"><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:10px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
+      <td class="lnotes c-wide">${escL(p.notes)}</td></tr>`;
   }).join(''):`<tr><td colspan="12" class="empty">${_pipe.length?'No one matches.':'No one here yet. Mark a lead as Joined, add a student, or click + Add person.'}</td></tr>`;
 }
 async function quickPipe(id,key,val){
