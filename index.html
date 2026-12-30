@@ -229,6 +229,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="nav-tab" data-tab="bonuses">Bonuses</div>
     <div class="nav-tab" data-tab="data">Data</div>
     <div class="nav-tab" data-tab="balances">Balances</div>
+    <div class="nav-tab" data-tab="odds" style="display:none">Odds</div>
     <div class="nav-tab" data-tab="agent">Learn</div>
     <div class="nav-tab" data-tab="settings">Settings</div>
   </div>
@@ -566,6 +567,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 
 <!-- LEARN -->
+<div class="tab-pane" id="tab-odds"></div>
+
 <div class="tab-pane" id="tab-agent">
   <div style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;height:calc(100vh - 120px);padding:12px 0">
 
@@ -1138,6 +1141,50 @@ supa.auth.onAuthStateChange(async(event,session)=>{
     setupRealtimeSync();
   }
 });
+// ── ODDS TAB (odds.js) ── Coaches only: the tab shows once the server says this account is a coach, and the odds-feed
+// function checks again on every call. It reads odds and never saves anything to the tracker.
+supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{
+  const tab=document.querySelector('.nav-tab[data-tab="odds"]');
+  let ok=false;
+  if(session&&!COACHVIEW&&!READONLY){try{const{data}=await supa.rpc('is_coach');ok=data===true}catch(e){}}
+  tab.style.display=ok?'':'none';
+  if(!ok&&tab.classList.contains('active'))showTab('dashboard');
+},0)});
+function renderOdds(){
+  const el=document.getElementById('tab-odds');
+  if(el.firstChild)return; // already running: keep the screen as it was left
+  if(!window.startOdds){
+    if(document.getElementById('odds-js'))return;
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=1';
+    s.onload=renderOdds;
+    s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
+    document.body.appendChild(s);return;
+  }
+  startOdds(el,{
+    key:'mb_odds_prefs', // on this device only, not part of the synced data
+    bookies:()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.name),
+    kelly:(odds,fair)=>calcKellyStake(odds,fair),
+    log:oddsToLogBet,
+    load:async sport=>{
+      const{data,error}=await supa.functions.invoke('odds-feed',{body:{sport}});
+      if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
+      return startOdds.oddsFromArbifold(data);
+    }
+  });
+}
+// Fills the Log Bet form from the Odds tab, the way Scan slip does. Nothing is saved until a result is pressed.
+function oddsToLogBet(b){
+  showTab('logbet');setBetCat('non-promo');
+  const mine=ls(K.bookies,[]).filter(x=>x.active&&startOdds.sameBook(x.name,b.book));
+  const sports=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
+  document.getElementById('f-bookie').value=mine.length===1?(mine[0].alias||mine[0].name):'';
+  document.getElementById('f-nonpromo-type').value=sports?sports.name:'';
+  document.getElementById('f-stake').value='';document.getElementById('f-bsp').value='';
+  document.getElementById('f-odds').value=b.odds;
+  document.getElementById('notes-wrap').style.display='';document.getElementById('f-notes').value=b.note;
+  updateKellyDisplay();updateEVPreview();
+  toast((mine.length===1?'Form filled.':'Form filled. Pick the bookie account.')+' Add your stake, then press Pending.','info');
+}
 // "Sign in to start" link from the approval email: ?signin=their@email
 (async function(){
   const q=new URLSearchParams(location.search);
@@ -3651,7 +3698,7 @@ function closeVideoModal(){
 
 document.getElementById('video-modal').addEventListener('click',function(e){if(e.target===this)closeVideoModal();});
 
-const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();initAgent();},settings:renderSettings};
+const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();initAgent();},odds:renderOdds,settings:renderSettings};
 document.querySelectorAll('.nav-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
     document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
