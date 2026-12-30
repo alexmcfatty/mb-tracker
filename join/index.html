@@ -64,6 +64,7 @@ body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{colo
   <div id="form-view">
     <h1>Your first matched bets, with help</h1>
     <p class="lead">A free walkthrough inside our tracker. It takes you through two bonus bets step by step, and works out how much to put on each side. Just your name and email to start.</p>
+    <p class="lead" id="mate" style="display:none"><b>A mate sent you.</b> We've noted who, so there's nothing extra to fill in. If you'd rather talk to us first, ask your mate to put you in a chat with us.</p>
     <div class="notice"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>
     <form id="f" novalidate>
       <label for="name">Name</label><input id="name" type="text" autocomplete="name" maxlength="80">
@@ -115,6 +116,7 @@ function cameFrom(){
   return '';
 }
 const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40)||cameFrom();
+if(/^ref-[0-9a-f]{5}\b/i.test(SRC))$('mate').style.display='block';
 function ping(event){try{fetch(URL_+'/functions/v1/free-signup',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({event})}).catch(()=>{});}catch(e){}}
 ping('view');
 let started=false;
