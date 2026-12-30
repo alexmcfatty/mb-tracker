@@ -226,6 +226,32 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-val{font-size:19px}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
+/* ── DO THIS NEXT, and phone layouts ── */
+#next-card{margin-bottom:16px;border-left:2px solid var(--red)}
+.nx-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--bdr2)}
+.nx-row:last-child{border-bottom:none;padding-bottom:0}
+.nx-txt{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--tx3)}.nx-txt b{display:block;color:var(--tx);font-size:14px}
+.nx-row .btn{flex-shrink:0;padding:10px 14px}
+#luck-line{font-size:13px;line-height:1.5;color:var(--tx3);margin:-4px 0 16px}#luck-line b{color:var(--tx)}
+@media(max-width:680px){
+  .nav{flex-wrap:wrap;padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .nav-tabs{order:3;flex:1 0 100%;justify-content:space-between;margin-right:-6px}
+  .nav-tab{padding:11px 4px;font-size:10px;letter-spacing:0}
+  /* Bet lists: each bet is a block with its details wrapped under it, so nothing sits off the side */
+  .bet-cards thead{display:none}
+  .bet-cards,.bet-cards tbody{display:block}
+  .bet-cards tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 8px;border-bottom:1px solid var(--bdr)}
+  .bet-cards td{display:block;padding:0;border:0;font-size:13px;white-space:normal}
+  .bet-cards td[data-l]:before{content:attr(data-l) ' ';color:var(--tx4);font-size:11px}
+  .bet-cards td.bc-tick input{width:20px!important;height:20px!important}
+  .bet-cards td.bc-name{font-weight:700;font-size:14px;color:var(--tx)}
+  .bet-cards td.bc-wide{flex:1 0 100%}
+  .bet-cards td.bc-wide .btn{min-height:42px;flex:1;font-size:14px}
+  .bet-cards td.bc-wide .inp-sm{width:84px!important;min-height:42px;font-size:14px}
+  .bet-cards td.bc-act .btn,.bet-cards td.bc-set .btn{padding:9px 13px;font-size:12px}
+  .bet-cards td.bc-set .inp-sm{width:74px;padding:8px}
+}
+@media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
 #cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
 body.cv #cv-bar{display:flex}
 body:not(.cv) .cv-only{display:none}
@@ -363,7 +389,9 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
   <!-- Main dashboard — shown when data exists -->
   <div id="dashboard-main">
+    <div class="card" id="next-card" style="display:none"></div>
     <div class="stats-grid" id="stats-grid"></div>
+    <div id="luck-line"></div>
     <div class="charts-grid">
       <div class="card"><div class="slabel">Monthly Profit vs EV</div><canvas id="chart-monthly" height="175"></canvas></div>
       <div class="card">
@@ -681,6 +709,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
       <span style="font-size:10px;color:var(--tx5)">Shift+Enter for new line</span>
+      <span id="agent-left" role="status" style="font-size:12px;color:var(--ev)"></span>
       <button onclick="clearAgentHistory()" style="font-size:10px;color:var(--tx5);background:none;border:none;cursor:pointer;padding:0">Clear chat</button>
     </div>
   </div>
@@ -1202,7 +1231,7 @@ async function maybeTour(){
 function openTour(){
   if(window.startTour){window.startTour();return;}
   const el=document.createElement('script');
-  el.src='app-tour.js?v=2';
+  el.src='app-tour.js?v=3';
   el.onload=()=>window.startTour();
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
@@ -1296,7 +1325,7 @@ async function submitInvite(){
   const pw=document.getElementById('invite-pw').value;
   const pw2=document.getElementById('invite-pw2').value;
   const err=document.getElementById('invite-error');
-  if(pw.length<6){err.textContent='Password must be at least 6 characters';return}
+  if(pw.length<8){err.textContent='Password must be at least 8 characters';return}
   if(pw!==pw2){err.textContent='Passwords do not match';return}
   err.textContent='';
   const{error}=await supa.auth.updateUser({password:pw,data:{password_set:true}});
@@ -1357,7 +1386,7 @@ function renderChart2(){
 }
 function setChart2(mode){window._chart2Mode=mode;renderChart2();}
 function renderDashboard(){
-  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg=ls(K.settings,DEF_SETTINGS);
+  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg={...DEF_SETTINGS,...ls(K.settings,{})};
   const hasData=bets.length>0||bonuses.length>0;
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
@@ -1392,6 +1421,9 @@ function renderDashboard(){
     <div class="stat"><div class="stat-lbl">Bonus Cash</div><div class="stat-val ${bonusCash>0?'g':''}">${fmt$(bonusCash)}</div><div class="stat-sub">Pending bonus bets</div></div>
     <div class="stat"><div class="stat-lbl">Pending</div><div class="stat-val ${pending>0?'am':''}">${pending}</div><div class="stat-sub">Good Luck!</div></div>
   `;
+
+  renderNext(bets,bonuses,cfg);
+  renderLuck(bets,bonuses,extR);
 
   // Monthly chart — all months with data
   const allDates=bets.map(b=>b.date).filter(Boolean);
@@ -1455,9 +1487,86 @@ function renderDashboard(){
   const el=document.getElementById('recent-bets');
   if(!recent.length){el.innerHTML='<div class="empty">No bets logged yet</div>';return}
   let _rs=0,_rl=null;
-  el.innerHTML=`<table><thead><tr><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>Result</th></tr></thead><tbody>${recent.map(b=>{if(b.bookieId!==_rl){_rs=1-_rs;_rl=b.bookieId;}const rbg=_rs?'background:var(--row-alt)':'';const p=betPnl(b);return`<tr style="${rbg}"><td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds)}</td><td>${esc(b.bsp||'-')}</td><td class="${clr(p)}">${fmt$(p)}</td><td>${badge(b.result)}</td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>Result</th></tr></thead><tbody>${recent.map(b=>{if(b.bookieId!==_rl){_rs=1-_rs;_rl=b.bookieId;}const rbg=_rs?'background:var(--row-alt)':'';const p=betPnl(b);return`<tr style="${rbg}"><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds)}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td>${badge(b.result)}</td></tr>`}).join('')}</tbody></table>`;
 }
 
+// ── DO THIS NEXT ─────────────────────────────────────────────────────────────
+// What is waiting on the student, worked out from what they have logged. Only reads: every button just opens the right tab.
+const _localDay=t=>{const d=t?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const _daysSince=day=>Math.round((new Date(_localDay()+'T00:00:00')-new Date(day+'T00:00:00'))/86400000);
+const _plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const _agoTxt=n=>n<=0?'today':n===1?'yesterday':n+' days ago';
+// The later of the bet's own date and the day it was logged, so a bet put on this morning is never called overdue
+const _betDay=b=>{const c=b.createdAt?_localDay(b.createdAt):'';return (b.date||'')>c?b.date:(c||_localDay())};
+function nextSteps(bets,bonuses,cfg){
+  const out=[];
+  const due=bets.filter(b=>b.result==='Pending').map(b=>({b,n:_daysSince(_betDay(b))})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n);
+  if(due.length)out.push({t:_plural(due.length,'bet')+(due.length===1?' needs a result':' need results'),d:'The oldest is '+bkName(due[0].b.bookieId)+', logged '+_agoTxt(due[0].n)+'.',btn:'Settle',go:"nextGo('pending','"+(due[0].b.betCategory==='non-promo'?'non-promo':'promo')+"')"});
+  const bon=bonuses.filter(b=>b.result==='Pending').map(b=>({b,n:b.createdAt?_daysSince(_localDay(b.createdAt)):0})).sort((x,y)=>y.n-x.n);
+  if(bon.length){
+    const tot=bon.reduce((s,x)=>s+(+x.b.bonusAmount||0),0),old=bon[0];
+    out.push({t:fmt$(tot)+' in '+_plural(bon.length,'bonus bet')+' to turn into cash',d:old.n>=4?'The oldest is '+bkName(old.b.bookieId)+', from '+_agoTxt(old.n)+'. Check when it runs out.':'Use them before they run out.',btn:'Open',go:"showTab('bonuses')"});
+  }
+  const noBsp=bets.filter(b=>b.betCategory==='non-promo'&&!b.bsp&&b.result!=='Pending'&&b.result!=='Void'&&b.date&&_daysSince(b.date)<=14);
+  if(noBsp.length)out.push({t:_plural(noBsp.length,'non-promo')+' missing a BSP',d:'Without it the bet counts as no EV.',btn:'Add',go:"nextGo('history','non-promo')"});
+  // Same rule and colours as Promos vs Non-Promos on the Data tab, for bookies used in the last two weeks
+  const behind=ls(K.bookies,[]).filter(k=>k.active).map(k=>{
+    const x=bets.filter(b=>b.bookieId===k.id&&b.result!=='Void');
+    const p=x.filter(b=>b.betCategory==='promo').length,n=x.filter(b=>b.betCategory==='non-promo').length;
+    return{k,gap:p-n,ok:!p||n/p>=0.95,live:x.some(b=>b.date&&_daysSince(b.date)<=14)};
+  }).filter(r=>!r.ok&&r.live).sort((x,y)=>y.gap-x.gap);
+  if(behind.length&&!cfg.cpDone)out.push({t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+_plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'.',btn:'Log one',go:"nextGo('log','non-promo')"});
+  return out;
+}
+function renderNext(bets,bonuses,cfg){
+  const el=document.getElementById('next-card');if(!el)return;
+  if(READONLY){el.style.display='none';return}
+  const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
+  const rows=nextSteps(bets,bonuses,cfg);
+  const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
+  let h='<div class="slabel" style="margin-bottom:2px">Do this next</div>';
+  h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
+  if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
+  el.innerHTML=h;el.style.display='block';
+}
+function nextGo(where,cat){
+  showTab('logbet');setBetCat(cat);
+  const s=document.getElementById('bet-search');if(s&&s.value){s.value='';}
+  if(where==='history')setHistPreset('all',document.getElementById('lhist-all'));
+  renderTodayBets();renderPendingBets();
+  const el=document.getElementById(where==='pending'?'pending-bets-list':where==='history'?'today-bets':'cat-nonpromo-btn');
+  if(el)window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-document.querySelector('.nav').offsetHeight-60);
+}
+// Fills the question in and leaves Send to them, so nothing is used from their daily messages by accident
+function askCheckpoint(){
+  showTab('agent');
+  const i=document.getElementById('agent-input');if(!i)return;
+  if(!i.value.trim())i.value='What do I still need to do to finish my checkpoint?';
+  setTimeout(()=>{i.scrollIntoView({block:'center'});i.focus()},150);
+}
+// One plain sentence on profit against EV. Settled bets only, with unused bonus bets counted at the student's own conversion
+// rate, because EV already counts them. The range is what the odds alone would throw up about 2 times in 3 (1x) or 19 in 20 (2x).
+function luckOf(bets,bonuses,extR){
+  const done=bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void'&&b.fixedOdds>1&&b.stake>0);
+  const face=f=>bonuses.filter(f).reduce((s,b)=>s+(+b.bonusAmount||0),0);
+  const r=(extR||0)/100;
+  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+face(b=>b.result==='Pending')*r;
+  const ev=done.reduce((s,b)=>s+(betEV(b)||0),0)+face(b=>b.sourceType==='deposit_match')*r;
+  const sd=Math.sqrt(done.reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
+  return{n:done.length,diff:got-ev,sd};
+}
+function renderLuck(bets,bonuses,extR){
+  const el=document.getElementById('luck-line');if(!el)return;
+  const{n,diff,sd}=luckOf(bets,bonuses,extR);
+  if(n<10||!sd){el.textContent='';return}
+  const amt='$'+Math.abs(Math.round(diff)).toLocaleString('en-AU'),z=Math.abs(diff)/sd,on='over '+n.toLocaleString('en-AU')+' settled bets';
+  const lead=Math.abs(diff)<1?'You are right on what your bets are worth on average':`You are <b>${amt} ${diff<0?'behind':'ahead of'}</b> what your bets are worth on average`;
+  const why=diff<0
+    ?(z<=1?'That is an ordinary run of luck.':z<=2?'That is a bad run, but still within what luck can do.':'That is more than luck usually explains, so go through your recent bets with your coach.')
+    :(z<=1?'That is an ordinary run of luck.':'Some of that is good luck, so don\'t raise your stakes because of it.');
+  const held=bonuses.some(b=>b.result==='Pending')?', counting the bonus bets you haven\'t used yet':'';
+  el.innerHTML=lead+' '+on+held+'. '+why;
+}
 function getMonthlyRows(bets,bonuses,n){
   const now=new Date();
   return Array.from({length:n},(_, i)=>{
@@ -1774,11 +1883,11 @@ function editBet(id){
     <td><input class="inp-sm" type="date" id="ed-date-${id}" value="${b.date}" style="width:100px"></td>
     <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
     <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
-    <td><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
-    <td><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
-    <td><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
-    <td colspan="3"><div class="flex gap-1 items-center flex-wrap">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td><div class="flex gap-1"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${id}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${id}')">🗑</button></div></td>`;
+    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
+    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
+    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
+    <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${id}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${id}')">🗑</button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -1897,7 +2006,7 @@ function renderTodayBets(){
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${esc(b.bsp||'-')}</td><td class="${clr(p)}">${fmt$(p)}</td><td class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
 }
 
 function renderPendingBets(){
@@ -1908,11 +2017,11 @@ function renderPendingBets(){
   if(!bets.length){el.innerHTML=`<div class="empty">${_bq?'No pending bets match that search':'No pending bets'}</div>`;return}
   const cfg=ls(K.settings,DEF_SETTINGS);
   let _ps=0,_pl=null;
-  el.innerHTML=`<table><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
-    <td><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
-    <td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${esc(b.bsp||'-')}</td>
-    <td class="am">${ev!=null?fmt$(ev):'-'}</td>
-    <td><div class="flex gap-1 items-center">
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
+    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
+    <td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td>
+    <td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td>
+    <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">
       <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
       <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
       <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
@@ -2290,7 +2399,9 @@ function calcBonus(){
 }
 function deleteBonus(id,amount){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
-  const bsp=parseFloat(prompt(`Enter BSP to calculate EV loss (bonus: ${fmt$(amount)})\nLeave blank to just delete with no EV impact:`));
+  const ans=prompt(`Enter BSP to calculate EV loss (bonus: ${fmt$(amount)})\nLeave blank to just delete with no EV impact:`);
+  if(ans===null)return;   // Cancel means don't delete
+  const bsp=parseFloat(ans);
   if(!confirm('Delete this bonus?'))return;
   const bonuses=ls(K.bonuses,[]);const bd=bonuses.find(x=>x.id===id);
   if(bd){bd.deleted=true;bd.updatedAt=now();ss(K.bonuses,bonuses);}
@@ -4268,6 +4379,7 @@ async function sendAgentMsg(){
     if(payload?.error==='no_access')throw new Error("AI coaching isn't enabled for your account yet. Contact your coach.");
     if(!payload||payload.error)throw new Error(payload?.error||'Could not reach the coach');
     console.log('[coach]',payload.stop_reason,payload.blocks,payload.usage);
+    _agentLeft(payload.remaining);
     const reply=payload.reply||('Sorry, the coach had no answer for that ('+(payload.stop_reason||'unknown reason')+'). Try rephrasing and send it again.');
     typing.remove();
     appendAgentMsg('assistant',payload.stop_reason==='max_tokens'?reply+"\n\n(This reply got cut off. Type 'continue' and I'll carry on.)":reply);
@@ -4285,6 +4397,10 @@ async function sendAgentMsg(){
   }
 }
 
+function _agentLeft(n){
+  const el=document.getElementById('agent-left');
+  if(el)el.textContent=typeof n==='number'&&n<=10?(n?_plural(n,'message')+' left today':'That was your last message for today. It resets tomorrow.'):'';
+}
 async function _callCoach(body){
   const{data,error}=await supa.functions.invoke('coach-chat',{body});
   if(!error)return data;

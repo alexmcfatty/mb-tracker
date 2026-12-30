@@ -12,9 +12,9 @@
     if(ls(K.bets,[]).some(b=>b.result==='Pending'&&!b.deleted))return;
     const b=(t,c)=>`<button class="btn btn-sm" tabindex="-1" style="border:2px solid var(${c});color:var(${c});background:transparent">${t}</button>`;
     const el=$('#pending-bets-list');
-    el.innerHTML=`<table><thead><tr><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>Settle (example)</th></tr></thead><tbody><tr>
-      <td>Sportsbet</td><td>Money Back 2nd/3rd</td><td>$50.00</td><td>3.4</td>
-      <td><div class="flex gap-1 items-center">${b('W','--up')}${b('L','--down')}${b('B','--acc')}${b('V','--tx3')}</div></td></tr></tbody></table>`;
+    el.innerHTML=`<table class="bet-cards"><thead><tr><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>Settle (example)</th></tr></thead><tbody><tr>
+      <td class="bc-name">Sportsbet</td><td>Money Back 2nd/3rd</td><td data-l="Stake">$50.00</td><td data-l="Odds">3.4</td>
+      <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">${b('W','--up')}${b('L','--down')}${b('B','--acc')}${b('V','--tx3')}</div></td></tr></tbody></table>`;
     el.scrollLeft=el.scrollWidth;
     return renderPendingBets;
   }
@@ -47,7 +47,7 @@
     {part:'Log a bet',tab:'logbet',at:'#rbtns-div',title:'Tapping a result saves the bet',
       body:'There is no save button, so fill in everything else first.<br><br>Not run yet? Tap <b>Pending</b>. If it has finished, tap how it went. <b>Bonus</b> means it lost but you got a bonus bet back.'},
     {part:'Log a bet',tab:'logbet',at:'#pending-bets-list',open:exampleBet,title:'Settle it when it finishes',
-      body:()=>'Pending bets wait here. Tap <b>W</b> for a win, <b>L</b> for a loss, <b>B</b> if you got a bonus bet back, or <b>V</b> if it was voided.'+(phone()?' On a phone, swipe the row sideways to reach the buttons.':'')},
+      body:'Pending bets wait here. Tap <b>W</b> for a win, <b>L</b> for a loss, <b>B</b> if you got a bonus bet back, or <b>V</b> if it was voided.'},
     {part:'Log a bet',tab:'logbet',at:'#today-bets',up:true,title:'Made a mistake?',
       body:'Every bet you log shows in Bet History. Tap <b>Edit</b> on it to change it, or to find the bin that deletes it.'},
     {part:'Log a bet',tab:'bonuses',at:'#pending-list',open:exampleBonus,title:'Your bonus bets land here',
