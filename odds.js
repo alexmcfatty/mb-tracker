@@ -193,6 +193,7 @@ const CSS=`
 .od-add[aria-pressed=true]{border-color:var(--ev);color:var(--ev)}
 .od-bar{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin-top:20px;padding:0 16px;border:0;background:var(--acc);color:var(--on);font-size:14px;font-weight:700;box-shadow:0 8px 24px #0006}
 .od-leg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--bdr2);font-size:14px}
+.od-q{grid-template-columns:minmax(0,1fr) auto auto auto}.od-leg a{display:inline-flex;align-items:center;text-decoration:none}
 .od-leg b{overflow-wrap:anywhere}.od-leg span{font-variant-numeric:tabular-nums;font-weight:700}
 .od-dl{margin:0}.od-dl div{display:flex;justify-content:space-between;gap:16px;padding:12px 2px;border-bottom:1px solid var(--bdr2);font-size:14px}
 .od-dl dt{color:var(--tx3)}.od-dl dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
@@ -372,9 +373,9 @@ root.startOdds=function(el,host){
     return back('Back')+`<h2 class="od-title" tabindex="-1">Same game multi</h2><p class="od-sub">${esc(title(g))}</p>`+
       (m.legs.length?m.legs.map((l,i)=>`<div class="od-leg"><b>${esc(l.name)}</b><span>${l.p.toFixed(2)}</span><button type="button" class="od-link" data-act="unleg" data-v="${i}" aria-label="Remove ${esc(l.name)}">Remove</button></div>`).join(''):empty('No legs yet. Open a game or player and press Add to multi.'))+
       (m.legs.length>1?`<dl class="od-dl"><div><dt>Best prices multiplied</dt><dd>${product(m).toFixed(2)}</dd></div></dl><div class="od-btns"><button type="button" class="od-btn main" data-act="quote"${m.busy?' disabled':''}>${m.busy?'Asking the bookies…':'Get real multi prices'}</button></div>`+
-        `<p class="od-note" style="margin-top:-14px">Uses 25 feed credits${left==null?'':' of the '+left+' you have left'}.</p>`:m.legs.length?'<p class="od-note">Add at least one more leg from this game.</p>':'')+
+        `<p class="od-note" style="margin-top:-14px">Can use up to 25 ${left==null?'feed credits':'of your '+left+' feed credits'}, with a daily limit on how many you can ask for.</p>`:m.legs.length?'<p class="od-note">Add at least one more leg from this game.</p>':'')+
       (m.err?`<div style="margin-top:16px">${empty(esc(m.err))}</div>`:'')+
-      (m.res?'<h3 class="od-h">Bookie prices for this multi</h3>'+(q.length?q.map((x,i)=>`<div class="od-leg"><b>${esc(bookName(x.bookmaker))}</b><span class="${i?'':'g'}">${(+x.price).toFixed(2)}</span><button type="button" class="od-link" data-act="logmulti" data-v="${esc(x.bookmaker)}">Log bet</button></div>`).join(''):empty('No bookie would price this multi. That costs no credits.'))+
+      (m.res?'<h3 class="od-h">Bookie prices for this multi</h3>'+(q.length?q.map((x,i)=>`<div class="od-leg od-q"><b>${esc(bookName(x.bookmaker))}</b>${/^https:\/\//.test(x.bet_slip_url||'')?`<a class="od-link" href="${esc(x.bet_slip_url)}" target="_blank" rel="noopener">Open</a>`:'<i></i>'}<span class="${i?'':'g'}">${(+x.price).toFixed(2)}</span><button type="button" class="od-link" data-act="logmulti" data-v="${esc(x.bookmaker)}">Log bet</button></div>`).join(''):empty('No bookie would price this multi. That costs no credits.'))+
         (no.length?`<p class="od-note">No price from ${esc(no.map(x=>bookName(x.bookmaker)).join(', '))}.</p>`:'')+
         '<p class="od-note">There is no fair price for multis yet. The legs affect each other, so multiplying them only gives a rough guide.</p>':'');
   }
