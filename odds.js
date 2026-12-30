@@ -53,12 +53,14 @@ function findBets(data,o){
 
 // ── FEED ── Arbifold's answer into the shape above
 function oddsFromArbifold(res){
-  const kind={h2h:'h2h',result_match_3w:'h2h',spreads:'spreads'},events=[];
+  // Only the full game totals: the feed also sends total assists, fouls, threes and so on.
+  // The 3-way result is left out, because it settles differently (a draw or overtime loses) from the plain win market.
+  const kind={h2h:'h2h',spreads:'spreads',total_points_ou:'totals',total_goals_ou:'totals'},events=[];
   for(const e of res.data||[]){
     const markets={};
     for(const m of e.markets||[]){
       if(m.participant||(m.category&&m.category!=='main'))continue;
-      const k=kind[m.key]||(/^total_[a-z]+_ou$/.test(m.key)?'totals':null);if(!k)continue;
+      const k=kind[m.key];if(!k)continue;
       const lines=new Map();
       for(const oc of m.outcomes||[]){
         // both sides of a spread share the home team's line, so they pair up
@@ -73,8 +75,7 @@ function oddsFromArbifold(res){
         }
         lines.get(key).push({name,own:l,prices});
       }
-      const want=m.key==='result_match_3w'?3:2;
-      const list=[...lines].filter(([,s])=>s.length===want).map(([line,sides])=>({line,sides}));
+      const list=[...lines].filter(([,s])=>s.length===2).map(([line,sides])=>({line,sides}));
       if(list.length&&!markets[k])markets[k]=list;
     }
     if(Object.keys(markets).length)events.push({id:String(e.id),home:e.home||'',away:e.away||'',start:e.commence_time,markets});

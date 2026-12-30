@@ -9,7 +9,15 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const FEED = "https://api.arbifold.com/v1/sports/";
-const SPORTS = new Set(["nba", "nbl", "afl", "nrl", "nfl", "nhl"]);
+// The markets the tab shows, by sport. Asking for only these costs fewer credits than "main".
+const MARKETS: Record<string, string> = {
+  nba: "h2h,spreads,total_points_ou",
+  nbl: "h2h,spreads,total_points_ou",
+  nfl: "h2h,spreads,total_points_ou",
+  nhl: "h2h,spreads,total_goals_ou",
+  afl: "h2h,spreads",
+  nrl: "h2h,spreads",
+};
 const SHARPS = "pinnacle,kalshi,polymarket,novig,matchbook";
 const KEEP_SECONDS = 45; // two coaches, or a double press, share one paid pull
 
@@ -32,7 +40,7 @@ type Any = any;
 const kept = new Map<string, { at: number; body: Promise<Any> }>();
 
 async function pull(sport: string, extra: string, key: string): Promise<Any> {
-  const r = await fetch(`${FEED}${sport}/odds?markets=main&include_links=true&${extra}`, {
+  const r = await fetch(`${FEED}${sport}/odds?markets=${MARKETS[sport]}&include_links=true&${extra}`, {
     headers: { "X-Api-Key": key },
     signal: AbortSignal.timeout(15000),
   });
@@ -62,9 +70,25 @@ function merge(au: Any, sharp: Any): Any {
       }
     }
   }
+  // Leave out what the tab doesn't use, so it loads quickly on a phone
+  for (const e of events.values()) {
+    e.markets = e.markets.map((m: Any) => ({
+      key: m.key, category: m.category, participant: m.participant,
+      outcomes: m.outcomes.map((o: Any) => ({
+        name: o.name, label: o.label, line: o.line,
+        prices: o.prices.map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, liquidity: p.liquidity, single_only: p.single_only })),
+      })),
+    }));
+  }
   // Age is judged against the older of the two pulls
   const times = [au.meta?.snapshot_at, sharp.meta?.snapshot_at].filter(Boolean).sort();
   return { data: [...events.values()], meta: { snapshot_at: times[0] || new Date().toISOString() } };
+}
+
+async function both(sport: string, key: string): Promise<Any> {
+  const au = await pull(sport, "region=au", key);
+  await new Promise((r) => setTimeout(r, 1100)); // the free plan allows one call a second
+  return merge(au, await pull(sport, "bookmakers=" + SHARPS, key));
 }
 
 Deno.serve(async (req) => {
@@ -81,13 +105,13 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const sport = String(body.sport || "");
-    if (!SPORTS.has(sport)) return json({ error: "Unknown sport" }, 400);
+    if (!Object.hasOwn(MARKETS, sport)) return json({ error: "Unknown sport" }, 400);
     const key = Deno.env.get("ODDS_API_KEY");
     if (!key) return json({ error: "The odds feed isn't connected yet." }, 503);
 
     let hit = kept.get(sport);
     if (!hit || Date.now() - hit.at > KEEP_SECONDS * 1000) {
-      hit = { at: Date.now(), body: Promise.all([pull(sport, "region=au", key), pull(sport, "bookmakers=" + SHARPS, key)]).then(([a, s]) => merge(a, s)) };
+      hit = { at: Date.now(), body: both(sport, key) };
       kept.set(sport, hit);
       const mine = hit;
       hit.body.catch(() => { if (kept.get(sport) === mine) kept.delete(sport); });
