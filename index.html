@@ -1021,6 +1021,26 @@ function applyBetPnlToBalance(bet,mult){
   bals[bet.bookieId]=Math.round(((bals[bet.bookieId]||0)+pnl*mult)*100)/100;
   ss(K.balances,bals);
 }
+// What a winning bonus bet pays into the bookie account: the winnings only, as the bonus stake isn't returned.
+// The amount added is kept on the bonus (balAdj), so undoing it takes out exactly what went in. Bonuses settled before
+// this existed have no balAdj and are never touched.
+function applyBonusWin(b){
+  undoBonusWin(b);
+  const odds=b.backOdds||b.fixedOdds||0;
+  if(b.result!=='Win'||!b.bookieId||odds<=1)return;
+  const amt=Math.round((odds-1)*b.bonusAmount*100)/100;
+  const bals=ls(K.balances,{});
+  bals[b.bookieId]=Math.round(((bals[b.bookieId]||0)+amt)*100)/100;
+  ss(K.balances,bals);b.balAdj=amt;
+}
+function undoBonusWin(b){
+  if(!b||!b.balAdj)return;
+  const bals=ls(K.balances,{});
+  bals[b.bookieId]=Math.round(((bals[b.bookieId]||0)-b.balAdj)*100)/100;
+  ss(K.balances,bals);b.balAdj=null;
+}
+// Stakes on bets still waiting for a result. The bookie has already taken them, so they come off the balance shown.
+function inPlay(bookieId){return Math.round(ls(K.bets,[]).filter(b=>b.bookieId===bookieId&&!b.deleted&&b.result==='Pending'&&b.betCategory!=='bonus').reduce((t,b)=>t+(+b.stake||0),0)*100)/100}
 function betEV(b,cfg){
   const c=cfg||ls(K.settings,DEF_SETTINGS);
   if(b.betCategory==='non-promo'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
@@ -2305,7 +2325,7 @@ function resolveBonus(id,result){
   const bsp=parseFloat(document.getElementById('pb-bsp-'+id).value)||null;
   if(result==='Win'&&!odds){toast('Enter odds for win','warn');return}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);
-  if(b){b.result=result;b.fixedOdds=odds;b.bsp=bsp;b.updatedAt=now();ss(K.bonuses,bonuses);
+  if(b){b.result=result;b.fixedOdds=odds;b.bsp=bsp;b.updatedAt=now();applyBonusWin(b);ss(K.bonuses,bonuses);
     toast(result==='Win'?`Win! ${fmt$((odds-1)*b.bonusAmount)} profit`:'Loss logged');renderBonuses()}
 }
 
@@ -2386,7 +2406,7 @@ function resolveLayBonus(id,result){
       const adj=result==='Win'?-Math.round(b.layStake*(b.layOdds-1)*100)/100:Math.round(b.layStake*0.90*100)/100;
       _st.calcBfBalance=Math.round((_st.calcBfBalance+adj)*100)/100;b.bfAdj=adj;ss(K.settings,_st);
     }
-    ss(K.bonuses,bonuses);
+    applyBonusWin(b);ss(K.bonuses,bonuses);
     toast(result==='Win'?'Win logged':'Loss logged');
     renderBonuses();
   }
@@ -2519,7 +2539,7 @@ function updateBonusEV(id){
 function editCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot edit','warn');return;}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(!b)return;
-  b.result='Pending';b.updatedAt=now();
+  b.result='Pending';b.updatedAt=now();undoBonusWin(b);
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
   ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
 }
@@ -2527,7 +2547,7 @@ function deleteCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
   if(!confirm('Delete this bonus record?'))return;
   const bonuses2=ls(K.bonuses,[]);const bdr=bonuses2.find(x=>x.id===id);
-  if(bdr){bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
+  if(bdr){undoBonusWin(bdr);bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
   renderBonuses();renderDashboard();toast('Deleted');
 }
 function saveBonusType(id,type){
@@ -3682,7 +3702,7 @@ function renderBalances(){
   const allBonuses=activeBonuses();
   const allPromos=ls(K.promos,[]);
   list=list.map(b=>{
-    const bal=balances[b.id]||0;
+    const play=inPlay(b.id),bal=Math.round(((balances[b.id]||0)-play)*100)/100;
     const bb=allBets.filter(x=>x.bookieId===b.id&&x.result!=='Void');
     const bn=allBonuses.filter(x=>x.bookieId===b.id&&x.result!=='Pending');
     const cashP=bb.reduce((s,x)=>s+betPnl(x),0);
@@ -3695,7 +3715,7 @@ function renderBalances(){
     const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>(x.createdAt||'').split('T')[0])].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,c)=>c>a?c:a):'';
     const dmFace=allBonuses.filter(x=>x.bookieId===b.id&&x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
-    return{...b,bal,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
+    return{...b,bal,play,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
   });
 
   const sortFns={
@@ -3717,7 +3737,7 @@ function renderBalances(){
   container.innerHTML=list.map(b=>{
     const inline=_balInline[b.id];
     const expanded=_balExpanded.has(b.id);
-    const txns=(ls(K.txns,[])).filter(t=>t.bookieId===b.id).reverse();
+    const txns=(ls(K.txns,[])).filter(t=>t.bookieId===b.id&&!t.deleted).reverse();
 
     let inlineHtml='';
     if(inline==='deposit'||inline==='withdraw'){
@@ -3767,6 +3787,7 @@ function renderBalances(){
         <div style="text-align:right;min-width:72px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Balance</div>
           <div style="font-size:17px;font-weight:700;color:var(--tx)">${fmt$(b.bal)}</div>
+          ${b.play?`<div style="font-size:10px;color:var(--tx4)">+ ${fmt$(b.play)} in play</div>`:''}
         </div>
         <div style="text-align:right;min-width:72px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">P&amp;L</div>
@@ -3864,7 +3885,7 @@ function balConfirmSet(id){
   const note=document.getElementById('bal-note-'+id)?.value.trim()||'';
   const balances=ls(K.balances,{});
   const prev=balances[id]||0;
-  balances[id]=Math.round(amt*100)/100;
+  balances[id]=Math.round((amt+inPlay(id))*100)/100;   // they type what the bookie shows, which already has open stakes taken off
   ss(K.balances,balances);
   const txns=ls(K.txns,[]);
   txns.push({id:uid(),bookieId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:balances[id],note,date:today(),createdAt:new Date().toISOString()});
@@ -3876,21 +3897,16 @@ function balConfirmSet(id){
 
 function deleteTxn(txnId,bookieId){
   if(!confirm('Delete this transaction?'))return;
-  let txns=ls(K.txns,[]);
-  txns=txns.filter(t=>t.id!==txnId);
-  const bkTxns=txns.filter(t=>t.bookieId===bookieId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
-  // Replay remaining txns to recompute running balances
-  let runBal=0;
-  bkTxns.forEach(t=>{
-    if(t.type==='deposit')runBal=Math.round((runBal+t.amount)*100)/100;
-    else if(t.type==='withdrawal'||t.type==='withdraw')runBal=Math.round((runBal-t.amount)*100)/100;
-    else if(t.type==='adjust')runBal=t.amount;
-    t.balAfter=runBal;
-  });
+  // Take out only what this entry did. Betting profit isn't in this list, so adding the rest up again would lose it.
+  const txns=ls(K.txns,[]);const t=txns.find(x=>x.id===txnId);if(!t||t.deleted)return;
+  const did=t.type==='deposit'?t.amount:(t.type==='withdrawal'||t.type==='withdraw')?-t.amount
+    :(typeof t.prevBalance==='number'&&typeof t.balAfter==='number')?t.balAfter-t.prevBalance:0;
+  // A later Set already says what the bookie showed, so an entry from before it no longer affects the balance
+  const settled=txns.some(x=>x.bookieId===bookieId&&!x.deleted&&x.type==='adjust'&&x.id!==t.id&&x.createdAt>t.createdAt);
+  t.deleted=true;t.updatedAt=now();   // marked, not removed, so another device can't put it back
   ss(K.txns,txns);
   const balances=ls(K.balances,{});
-  if(bkTxns.length)balances[bookieId]=bkTxns[bkTxns.length-1].balAfter;
-  else delete balances[bookieId];
+  balances[bookieId]=Math.round(((balances[bookieId]||0)-(settled?0:did))*100)/100;
   ss(K.balances,balances);
   renderBalances();
   toast('Transaction deleted');
