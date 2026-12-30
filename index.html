@@ -7,8 +7,11 @@
 // student can't mix with the coach's own tracker. Only the sign-in session (sb- keys) is shared. Looking is the default;
 // changes are only allowed, and only saved, after the coach presses Edit (see COACH VIEW further down).
 const COACHVIEW=(function(){try{const v=new URLSearchParams(location.search).get('coachview');return /^[0-9a-f-]{36}$/i.test(v||'')?v:null}catch(e){return null}})();
-if(COACHVIEW){
+// A share link shows someone else's results, so it runs from memory in the same way and never touches this device's own tracker.
+const SHAREVIEW=(function(){try{return !COACHVIEW&&!!new URLSearchParams(location.search).get('share')}catch(e){return false}})();
+if(COACHVIEW||SHAREVIEW){
   const real=window.localStorage,mem=new Map();
+  if(SHAREVIEW&&real.getItem('mb_theme'))mem.set('mb_theme',real.getItem('mb_theme'));
   Object.defineProperty(window,'localStorage',{configurable:true,value:{
     getItem:k=>String(k).startsWith('sb-')?real.getItem(k):(mem.has(String(k))?mem.get(String(k)):null),
     setItem:(k,v)=>{if(String(k).startsWith('sb-'))real.setItem(k,v);else mem.set(String(k),String(v))},
@@ -995,7 +998,7 @@ const DEF_SETTINGS={extractionRate:83,triggerRate:23,promoEvPct:8,profitOffset:0
 function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)}
 function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
-function ss(k,v){localStorage.setItem(k,JSON.stringify(v));scheduleSync()}
+function ss(k,v){localStorage.setItem(k,JSON.stringify(v));_noteChange(k);scheduleSync()}
 function today(){return new Date().toISOString().split('T')[0]}
 function fmtD(s){if(!s)return'-';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
 function fmtDt(s){if(!s)return'-';return new Date(s).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
@@ -1087,11 +1090,72 @@ let _syncUser=null,_syncTimer=null,_isSyncing=false,_isLoading=false,_syncPendin
 
 function _allData(){const d={};Object.entries(K).forEach(([k,v])=>{const val=localStorage.getItem(v);if(val)try{d[k]=JSON.parse(val)}catch{}});return d}
 
+// SAVING SAFELY. A save sends everything on this device and replaces the saved copy, so three things must hold first:
+// the account's saved copy has been loaded and merged in (_loadedFor), the data on this device belongs to that account
+// (mb_owner), and no other save is running. Anything that can't be sent yet is tried again instead of dropped.
+let _loadedFor=null,_syncAgain=false,_syncFails=0,_seeding=false;
+const _unsent=new Set();   // storage keys changed here since the last save that worked
+const OWNER_KEY='mb_owner',LOADED_KEY='mb_loaded';   // whose data is on this device, and who it has been fully loaded for
+// Only counts once this account's saved copy has reached this device. Before that, what is here is just starting values.
+function _noteChange(k){if(!_seeding&&_syncUser&&localStorage.getItem(LOADED_KEY)===_syncUser.id)_unsent.add(k);}
+const _deviceIs=id=>{const o=localStorage.getItem(OWNER_KEY);return !o||o===id};
+function _retrySync(){
+  clearTimeout(_syncTimer);
+  _syncTimer=setTimeout(supaSync,Math.min(60000,4000*2**Math.min(_syncFails++,4)));
+}
 async function supaSync(){
-  if(!_syncUser||READONLY||COACHVIEW||_isSyncing||_isLoading)return;
+  if(!_syncUser||READONLY||COACHVIEW)return;
+  const id=_syncUser.id;
+  if(!_deviceIs(id))return;
+  if(_isLoading){_syncPending=true;return;}
+  if(_isSyncing){_syncAgain=true;return;}
+  if(_loadedFor!==id){
+    await supaLoad();
+    if(!_syncUser||_syncUser.id!==id)return;
+    if(_loadedFor===id){init();const t=document.querySelector('.tab-pane.active')?.id?.replace('tab-','');if(t&&RENDERS[t]&&!document.activeElement?.matches?.('input,textarea,select'))RENDERS[t]();scheduleSync();}
+    else _retrySync();
+    return;
+  }
   _isSyncing=true;
-  await supa.from('user_data').upsert({user_id:_syncUser.id,data:_allData(),updated_at:new Date().toISOString()});
-  setTimeout(()=>{_isSyncing=false},2000);
+  const sending=[..._unsent];_unsent.clear();
+  let failed=true;
+  try{const r=await supa.from('user_data').upsert({user_id:id,data:_allData(),updated_at:new Date().toISOString()});failed=!!(r&&r.error);}catch(e){}
+  if(failed){
+    sending.forEach(k=>_unsent.add(k));
+    _isSyncing=false;_syncAgain=false;
+    if(_loadedFor===id)_loadedFor=null;   // others may have saved since, so load and merge before the next try
+    _retrySync();return;
+  }
+  _syncFails=0;
+  setTimeout(()=>{_isSyncing=false;if(_syncAgain){_syncAgain=false;scheduleSync();}},2000);
+}
+// ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
+// signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
+const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct'];
+function claimDevice(id){
+  const was=localStorage.getItem(OWNER_KEY);
+  if(was===id)return true;
+  if(was){
+    const moved=[];
+    try{
+      _personal().forEach(k=>{
+        const v=localStorage.getItem(k);if(v===null)return;
+        localStorage.removeItem(k);moved.push([k,v]);   // out first, so a nearly full device still has room for it
+        localStorage.setItem('mb_kept_'+was+'_'+k,v);
+      });
+    }catch(e){
+      moved.forEach(([k,v])=>{localStorage.removeItem('mb_kept_'+was+'_'+k);localStorage.setItem(k,v);});
+      return false;
+    }
+    _personal().forEach(k=>{
+      const kept='mb_kept_'+id+'_'+k,v=localStorage.getItem(kept);if(v===null)return;
+      localStorage.removeItem(kept);localStorage.setItem(k,v);
+    });
+    _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
+    _agentHistory=[];_studentProfile='';
+  }
+  localStorage.setItem(OWNER_KEY,id);
+  return true;
 }
 function scheduleSync(){
   if(COACHVIEW){cvSchedule();return;}
@@ -1116,9 +1180,15 @@ function setupRealtimeSync(){
 }
 
 async function supaLoad(){
-  if(!_syncUser||COACHVIEW)return;
+  if(!_syncUser||COACHVIEW||SHAREVIEW)return;
+  const id=_syncUser.id;
+  if(!_deviceIs(id))return;
   _isLoading=true;_syncPending=false;
-  const{data,error}=await supa.from('user_data').select('data').eq('user_id',_syncUser.id).single();
+  let data,error;
+  try{({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
+  // Someone else signed in while this was loading: their own load is on its way, so leave this one out
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
+  if(!error||error.code==='PGRST116'){_loadedFor=id;localStorage.setItem(LOADED_KEY,id);}   // PGRST116: a new account with nothing saved yet
   if(error){
     _isLoading=false;
     if(_syncPending){_syncPending=false;scheduleSync();}
@@ -1149,6 +1219,10 @@ async function supaLoad(){
       const localWon=remote.some(r=>{const lv=local.find(l=>l.id===r.id);return lv&&lv.updatedAt&&(!r.updatedAt||new Date(lv.updatedAt)>new Date(r.updatedAt));});
       if(localWon)didMerge=true;
       localStorage.setItem(storageKey,JSON.stringify([...merged,...localOnly]));
+    }else if(_unsent.has(storageKey)){
+      _syncPending=true;   // changed here and not sent yet, so this copy is the newer one
+      // except the checkpoint, which only a coach changes
+      if(k==='settings'){const l=ls(storageKey,{});['checkpoint','cpDone'].forEach(f=>{if(d[k][f]===undefined)delete l[f];else l[f]=d[k][f]});localStorage.setItem(storageKey,JSON.stringify(l));}
     }else{
       localStorage.setItem(storageKey,JSON.stringify(d[k]));
     }
@@ -1237,8 +1311,14 @@ function openTour(){
   document.body.appendChild(el);
 }
 supa.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user&&!COACHVIEW&&!SHAREVIEW&&!claimDevice(session.user.id)){
+    _syncUser=null;updateAuthUI(null);
+    alert('This device is too full to keep two people\'s trackers apart, so nothing was loaded. Sign in on another device, or in another browser.');
+    supa.auth.signOut({scope:'local'});return;
+  }
   _syncUser=session?.user||null;
   if(COACHVIEW){cvStart();return;}
+  if(SHAREVIEW)return;   // only looking at someone's results
   updateAuthUI(_syncUser);
   if(_syncUser)closeFront();
   if(event==='USER_UPDATED'){
@@ -1334,11 +1414,13 @@ async function submitInvite(){
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
 function init(){
+  _seeding=true;   // starting values, not something the student changed
   if(!localStorage.getItem(K.bookies))ss(K.bookies,DEF_BOOKIES);
   if(!localStorage.getItem(K.promos))ss(K.promos,DEF_PROMOS);
   if(!localStorage.getItem(K.npt))ss(K.npt,DEF_NPT);
   if(!localStorage.getItem(K.settings))ss(K.settings,DEF_SETTINGS);
   if(!localStorage.getItem(K.btypes))ss(K.btypes,DEF_BONUS_TYPES);
+  _seeding=false;
   updateBonusMethodUI();
 }
 
@@ -3373,7 +3455,7 @@ function copyOffersText(txt,msg){
 function copyOffersAddr(){if(_inboxAddr)copyOffersText(_inboxAddr,'Address copied');}
 
 // ── SHARE ─────────────────────────────────────────────────────────────────────
-let READONLY=false;
+let READONLY=SHAREVIEW;
 async function shareResults(){
   if(!_syncUser){toast('Sign in first to share results','warn');openAuthModal();return}
   const btn=document.getElementById('share-btn');
