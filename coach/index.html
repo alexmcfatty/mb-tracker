@@ -198,6 +198,17 @@ input,select,textarea,button{font-family:'Manrope',sans-serif}
 .emp-goal-h .btn{margin-left:8px}
 body.light{--bg:#f4f5f6;--surf:#ffffff;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e;--tx2:#22252a;--tx3:#4b5057;--tx4:#656b73;--tx5:#7d838b;--inp:#eef0f2;--g:#0f8a4f;--r:#e02b1f;--am:#8a5a00;--bl:#1463ff;color-scheme:light;background:linear-gradient(180deg,#ffffff 0,var(--bg) 380px) fixed}
 body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
+.pay-note{font-size:12.5px;border-left:2px solid var(--am);background:var(--surf);padding:10px 12px;margin-bottom:12px}.pay-note a{color:var(--bl);cursor:pointer;font-weight:700}
+.pay-chip{font-size:10.5px;font-weight:700;border:1px solid currentColor;padding:2px 7px;white-space:nowrap;vertical-align:middle;font-family:'Manrope',sans-serif;letter-spacing:0}
+.pay-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;background:var(--surf);border:1px solid var(--bdr);padding:14px 12px 10px;margin-bottom:14px;text-align:center}
+.pay-bars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}.pay-bars b{font-size:11px;margin-bottom:5px}.pay-bars i{display:block;width:100%;max-width:56px;background:var(--g)}.pay-bars span{font-size:11px;color:var(--tx4);margin-top:6px}
+.pay-list{background:var(--surf);border:1px solid var(--bdr)}
+.pay-row{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 14px;background:none;border:0;border-bottom:1px solid var(--bdr2);color:var(--tx);text-align:left;font:inherit;font-size:13.5px}button.pay-row{cursor:pointer}button.pay-row:hover{background:#80808012}.pay-row:last-child{border-bottom:0}
+.pay-row small{display:block;font-size:11.5px;color:var(--tx4);margin-top:3px;overflow-wrap:anywhere}.pay-who{min-width:0}.pay-amt{text-align:right;flex-shrink:0}.pay-amt .pay-chip{margin-left:8px}
+.pay-big{font-family:'Unbounded',sans-serif;font-size:28px;font-weight:500;margin:6px 0}
+.pay-acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.pay-acts .btn{padding:10px 13px}
+.pay-box{border:1px solid var(--bdr);padding:14px;margin-bottom:12px}
+.pay-ev{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:13px}.pay-ev>i{width:9px;height:9px;border-radius:50%;background:var(--bl);margin-top:5px;flex-shrink:0}.pay-ev>div{flex:1;min-width:0;overflow-wrap:anywhere}.pay-ev small{display:block;color:var(--tx4);font-size:11.5px}
 .emp-note{font-size:12px;color:var(--am);margin-bottom:12px}
 .vtab{margin-bottom:0}
 .td{border-left:2px solid #ff3b2f;background:var(--surf);padding:14px 16px;margin:0 0 26px}
@@ -267,6 +278,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
       <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
       <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
+      <div class="vtab" id="vtab-payments" onclick="showView('payments')">Payments</div>
       <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
       <div class="vtab" id="vtab-bookies" onclick="showView('bookies')">Bookies &amp; promos</div>
     </div>
@@ -289,7 +301,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <div class="sgrid" id="sgrid"></div>
     </div>
     <div id="view-leads" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px">
         <div style="font-size:18px;font-weight:700">Leads</div>
         <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openRefer()">Referrals</button><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
       </div>
@@ -325,6 +337,17 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       <div class="lwrap cards"><table><thead><tr>
         <th>Name</th><th>Joined</th><th>Paid</th><th>Form</th><th>Email sent</th><th>Telegram</th><th>Call</th><th>In app</th><th>First bet</th><th>CP</th><th>Progress</th><th>Notes</th>
       </tr></thead><tbody id="pbody"></tbody></table></div>
+    </div>
+    <div id="view-payments" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <div style="font-size:18px;font-weight:700">Payments</div>
+        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openPaySet()">Invoice details</button><button class="btn btn-s btn-sm" onclick="payCsv()">Export</button><button class="btn btn-p btn-sm" onclick="openNewPay()">+ New invoice</button></div>
+      </div>
+      <div class="lbar">
+        <input type="text" id="paysearch" placeholder="Search name, email, invoice" oninput="renderPayments()">
+        <select id="payfilter" onchange="renderPayments()"><option value="">Everything</option><option value="owed">Still owed</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="back">Refunded or cancelled</option></select>
+      </div>
+      <div id="pay-main"></div>
     </div>
     <div id="view-stats" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:10px;flex-wrap:wrap">
@@ -386,6 +409,47 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <div class="msub" style="margin-bottom:10px">What you send someone who is ready to pay. <b>{name}</b> becomes their first name. Open any lead and press Copy payment message. It is saved privately in your database, never in the code.</div>
     <textarea id="paymsg-text" style="width:100%;min-height:150px" placeholder="Hi {name}, here is how to pay for Premium: ..."></textarea>
     <button class="btn btn-p" style="width:100%;padding:10px;margin-top:10px" onclick="savePayMsg()">Save</button>
+  </div>
+</div>
+
+<div class="modal" id="paymodal"><div class="mbox lform" style="max-width:520px"><button class="mclose" onclick="closePay()">✕</button><div id="pay-body"></div></div></div>
+<div class="modal" id="newpaymodal">
+  <div class="mbox lform" style="max-width:520px">
+    <button class="mclose" onclick="leaveNewPay()">✕</button>
+    <div class="mtitle">New invoice</div>
+    <div class="msub">You get a link to send them. Nothing is sent for you.</div>
+    <label>Who is it for</label><select id="np-who" onchange="payPicked()"></select>
+    <div class="lgrid2">
+      <div><label>Name on the invoice</label><input type="text" id="np-name" maxlength="80" autocomplete="off"></div>
+      <div><label>Email</label><input type="email" id="np-email" autocomplete="off"></div>
+      <div><label>Amount, $</label><input type="text" id="np-amount" inputmode="decimal" autocomplete="off"></div>
+      <div><label>Due</label><input type="date" id="np-due"></div>
+    </div>
+    <label>What it is for</label><input type="text" id="np-desc" maxlength="160" autocomplete="off">
+    <label>Card payment link, if you have one</label><input type="text" id="np-card" autocomplete="off" placeholder="https://">
+    <button class="btn btn-p" id="np-save" style="width:100%;padding:10px" onclick="saveNewPay()">Make invoice</button>
+    <div class="auth-err" id="np-err"></div>
+  </div>
+</div>
+<div class="modal" id="paysetmodal">
+  <div class="mbox lform" style="max-width:520px">
+    <button class="mclose" onclick="leavePaySet()">✕</button>
+    <div class="mtitle">Invoice details</div>
+    <div class="msub">Shown on every invoice. Saved privately in your database, never in the code. Bank details only show to someone holding an invoice link that is still unpaid.</div>
+    <div class="lgrid2">
+      <div><label>Business or your name</label><input type="text" id="ps-name" maxlength="80"></div>
+      <div><label>ABN</label><input type="text" id="ps-abn" inputmode="numeric" maxlength="20"></div>
+      <div><label>Contact email</label><input type="email" id="ps-email"></div>
+      <div><label>Registered for GST</label><select id="ps-gst"><option value="0">No</option><option value="1">Yes, prices include it</option></select></div>
+      <div><label>Account name</label><input type="text" id="ps-account_name" maxlength="80"></div>
+      <div><label>PayID</label><input type="text" id="ps-payid" maxlength="100"></div>
+      <div><label>BSB</label><input type="text" id="ps-bsb" inputmode="numeric" maxlength="8"></div>
+      <div><label>Account number</label><input type="text" id="ps-account" inputmode="numeric" maxlength="16"></div>
+      <div><label>Your usual price, $</label><input type="text" id="ps-price" inputmode="decimal"></div>
+      <div><label>What you usually sell</label><input type="text" id="ps-item" maxlength="160" placeholder="One-on-one coaching"></div>
+    </div>
+    <button class="btn btn-p" id="ps-save" style="width:100%;padding:10px" onclick="savePaySet()">Save</button>
+    <div class="auth-err" id="ps-err"></div>
   </div>
 </div>
 
@@ -493,6 +557,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <label>Notes</label><textarea id="l-notes"></textarea>
     <div style="display:flex;gap:8px;align-items:center">
       <button class="btn btn-p" id="l-save" style="flex:1;padding:10px" onclick="saveLead()">Save lead</button>
+      <button class="btn btn-s" id="l-inv" style="padding:10px;display:none" onclick="const i=_leadEditId;closeLead();openNewPay(i)">Invoice</button>
       <button class="btn btn-s" id="l-pay" style="padding:10px;display:none" onclick="copyPayMsg()">Copy payment message</button>
       <button class="btn btn-s" id="l-del" style="padding:10px;display:none;color:var(--r)" onclick="deleteLead()">Delete</button>
     </div>
@@ -707,7 +772,7 @@ async function loadStudents(){
   document.getElementById('sloading').style.display='none';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
   _todayReady=true;renderGrid();
-  loadFreeProgress().then(()=>{renderToday();});
+  loadFreeProgress().then(()=>{renderToday();});loadPayments();
 }
 
 // ── FORMULAS ───────────────────────────────────────────────────────────────
@@ -1148,7 +1213,7 @@ function todayItems(){
     if(s&&!s.bets.length&&age>=3)left.push('no bets logged');
     if(left.length)add(p.paid&&s?6:3.5,'pipe:'+p.id+':'+left.join(),p.name,'Joined '+_quiet(age)+'. Left to do: '+left.join(', ')+'.',[b('Open',`openPipe('${p.id}')`,1)]);
   });
-  referToday(add,b,red);
+  referToday(add,b,red);payToday(add,b);
   return out.sort((x,y)=>x.rank-y.rank);
 }
 function renderToday(){
@@ -1658,7 +1723,7 @@ function toggleNotifs(){
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
 // ── BACKUP ────────────────────────────────────────────────────────────────
 // A copy of everything the dashboard can read, saved to a file on this computer. Run it weekly and keep the file somewhere safe.
-const BACKUP_TABLES=['user_data','leads','pipeline','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb'];
+const BACKUP_TABLES=['user_data','leads','pipeline','payments','payment_events','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb'];
 function setBackupAge(at){
   const el=document.getElementById('bk-btn');if(!el)return;
   const d=at?Math.floor((Date.now()-new Date(at))/86400000):null;
@@ -1805,7 +1870,7 @@ async function referCopy(id,what){
 }
 async function referThanked(id){
   const l=_leads.find(x=>x.id===id),s=l&&refSender(l);if(!s)return;
-  if(confirm('Have you sent '+s.displayName+' their '+refDollars(_refer.reward)+'?')&&await referLog('thanked',id))renderToday();
+  if(confirm('Have you sent '+s.displayName+' their '+refDollars(_refer.reward)+'?')&&await referLog('thanked',id)){renderToday();payThanked(l,s,Number(_refer.reward));}
 }
 // Reads the saved copy first, so two coaches don't wipe each other's ticks
 async function referLog(kind,id){
@@ -2100,6 +2165,9 @@ function showView(v){
   document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
   document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
   document.getElementById('view-stats').style.display=v==='stats'?'block':'none';
+  document.getElementById('view-payments').style.display=v==='payments'?'block':'none';
+  document.getElementById('vtab-payments').classList.toggle('active',v==='payments');
+  if(v==='payments')loadPayments();
   document.getElementById('view-bookies').style.display=v==='bookies'?'block':'none';
   document.getElementById('vtab-bookies').classList.toggle('active',v==='bookies');
   if(v==='bookies')loadBookieStats();
@@ -2291,7 +2359,7 @@ function openLead(id){
   document.getElementById('l-err').textContent='';
   document.getElementById('l-save').disabled=false;
   document.getElementById('l-del').style.display=l?'block':'none';
-  document.getElementById('l-pay').style.display=l?'block':'none';
+  document.getElementById('l-pay').style.display=document.getElementById('l-inv').style.display=l?'block':'none';
   document.getElementById('leadmodal').classList.add('open');formOpened('leadmodal');
   if(!l)setTimeout(()=>document.getElementById('l-name').focus(),50);
 }
@@ -2765,5 +2833,6 @@ document.getElementById('leadmodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)leavePipe();});
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
+<script src="/coach/payments.js"></script>
 </body>
 </html>
