@@ -1155,7 +1155,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=1';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=2';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -1165,12 +1165,16 @@ function renderOdds(){
     bookies:()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.name),
     kelly:(odds,fair)=>calcKellyStake(odds,fair),
     log:oddsToLogBet,
-    load:async sport=>{
-      const{data,error}=await supa.functions.invoke('odds-feed',{body:{sport}});
-      if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
-      return startOdds.oddsFromArbifold(data);
-    }
+    say:m=>toast(m,'info'),
+    load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
+    players:async(sport,event)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,event})),
+    quote:(event,legs)=>askOddsFeed({quote:{event,legs}})
   });
+}
+async function askOddsFeed(body){
+  const{data,error}=await supa.functions.invoke('odds-feed',{body});
+  if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
+  return data;
 }
 // Fills the Log Bet form from the Odds tab, the way Scan slip does. Nothing is saved until a result is pressed.
 function oddsToLogBet(b){
