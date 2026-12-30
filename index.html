@@ -29,7 +29,7 @@ if(COACHVIEW){
 <meta name="apple-mobile-web-app-title" content="MB Tracker">
 <link rel="apple-touch-icon" href="icon-192.png?v=2">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/themes/dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <style>
@@ -888,7 +888,9 @@ function fmt$(n){return(n<0?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d
 function fmtP(n){return n.toFixed(1)+'%'}
 function fmtO(n){return n?n.toFixed(2):'-'}
 function clr(n){return n>0?'g':n<0?'r':''}
-function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp','Deposit Match':'bd',Cleared:'bv'};return`<span class="badge ${m[r]||'bv'}">${r}</span>`}
+function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp','Deposit Match':'bd',Cleared:'bv'};return`<span class="badge ${m[r]||'bv'}">${esc(r)}</span>`}
+// Names and notes are typed by people: always esc() them inside innerHTML so they show as text and never run
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
 function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -1045,7 +1047,7 @@ function updateAuthUI(user){
   const el=document.getElementById('auth-nav');
   if(!el)return;
   if(user){
-    el.innerHTML=`<span class="auth-user">${user.email}</span><button class="btn btn-s btn-xs" onclick="supaSignOut()">Sign Out</button>`;
+    el.innerHTML=`<span class="auth-user">${esc(user.email)}</span><button class="btn btn-s btn-xs" onclick="supaSignOut()">Sign Out</button>`;
   }else{
     el.innerHTML=`<button class="btn btn-p btn-xs" onclick="openAuthModal()">Sign In</button>`;
   }
@@ -1318,7 +1320,7 @@ function renderDashboard(){
   const el=document.getElementById('recent-bets');
   if(!recent.length){el.innerHTML='<div class="empty">No bets logged yet</div>';return}
   let _rs=0,_rl=null;
-  el.innerHTML=`<table><thead><tr><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>Result</th></tr></thead><tbody>${recent.map(b=>{if(b.bookieId!==_rl){_rs=1-_rs;_rl=b.bookieId;}const rbg=_rs?'background:var(--row-alt)':'';const p=betPnl(b);return`<tr style="${rbg}"><td>${fmtD(b.date)}</td><td>${bkName(b.bookieId)}</td><td>${betType(b)}</td><td>${fmt$(b.stake)}</td><td>${b.fixedOdds}</td><td>${b.bsp||'-'}</td><td class="${clr(p)}">${fmt$(p)}</td><td>${badge(b.result)}</td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table><thead><tr><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>Result</th></tr></thead><tbody>${recent.map(b=>{if(b.bookieId!==_rl){_rs=1-_rs;_rl=b.bookieId;}const rbg=_rs?'background:var(--row-alt)':'';const p=betPnl(b);return`<tr style="${rbg}"><td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds)}</td><td>${esc(b.bsp||'-')}</td><td class="${clr(p)}">${fmt$(p)}</td><td>${badge(b.result)}</td></tr>`}).join('')}</tbody></table>`;
 }
 
 function getMonthlyRows(bets,bonuses,n){
@@ -1389,7 +1391,7 @@ function setupAC(inputId,getOpts){
     const nq=_acNorm(q);
     const opts=(inp._acGetOpts()||[]).filter(o=>!q||_acNorm(o).includes(nq)).slice(0,30);
     if(!opts.length){drop.classList.remove('open');return}
-    drop.innerHTML=opts.map(o=>`<div class="ac-item">${o}</div>`).join('');
+    drop.innerHTML=opts.map(o=>`<div class="ac-item">${esc(o)}</div>`).join('');
     drop.classList.add('open');
     drop.querySelectorAll('.ac-item').forEach(item=>{
       item.addEventListener('touchend',e=>{e.preventDefault();pick(item.textContent);inp.blur()},{once:true});
@@ -1404,8 +1406,8 @@ function setupAC(inputId,getOpts){
 function renderLogBet(){
   const bookies=ls(K.bookies,[]).filter(b=>b.active);
   const promos=ls(K.promos,[]);
-  document.getElementById('bookie-datalist').innerHTML=bookies.map(b=>`<option value="${b.alias||b.name}"></option>`).join('');
-  document.getElementById('promo-datalist').innerHTML=promos.map(p=>`<option value="${p.name}"></option>`).join('');
+  document.getElementById('bookie-datalist').innerHTML=bookies.map(b=>`<option value="${esc(b.alias||b.name)}"></option>`).join('');
+  document.getElementById('promo-datalist').innerHTML=promos.map(p=>`<option value="${esc(p.name)}"></option>`).join('');
   updateNPTDatalist();
   setupAC('f-bookie',()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.alias||b.name));
   setupAC('f-promo',()=>ls(K.promos,[]).map(p=>p.name));
@@ -1635,8 +1637,8 @@ function editBet(id){
   tr.innerHTML=`
     <td></td>
     <td><input class="inp-sm" type="date" id="ed-date-${id}" value="${b.date}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${bkVal}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${typeVal}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
     <td><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
     <td><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
     <td><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
@@ -1737,7 +1739,7 @@ function setHistPreset(p,btn){
 }
 function renderTodayBets(){
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
-  let allBets=ls(K.bets,[]).filter(b=>b.betCategory===betCat&&!b.deleted);
+  let allBets=ls(K.bets,[]).filter(b=>(_bq||b.betCategory===betCat)&&!b.deleted);
   if(_bq){allBets=allBets.filter(b=>[bkName(b.bookieId),betType(b),b.result,b.date,b.notes||''].join(' ').toLowerCase().includes(_bq));}
   // apply history filter
   if(_histPreset==='custom'){
@@ -1757,23 +1759,23 @@ function renderTodayBets(){
   const bets=allBets.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)||new Date(b.createdAt||0)-new Date(a.createdAt||0));
   const cfg=ls(K.settings,DEF_SETTINGS);
   const el=document.getElementById('today-bets');
-  const emptyMsg=_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
+  const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td>${bkName(b.bookieId)}</td><td>${betType(b)}</td><td>${fmt$(b.stake)}</td><td>${b.fixedOdds||'-'}</td><td>${b.bsp||'-'}</td><td class="${clr(p)}">${fmt$(p)}</td><td class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${esc(b.bsp||'-')}</td><td class="${clr(p)}">${fmt$(p)}</td><td class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
 }
 
 function renderPendingBets(){
   const el=document.getElementById('pending-bets-list');if(!el)return;
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
-  let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&b.betCategory===betCat&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
   if(_bq){bets=bets.filter(b=>[bkName(b.bookieId),betType(b),b.date,b.notes||''].join(' ').toLowerCase().includes(_bq));}
-  if(!bets.length){el.innerHTML='<div class="empty">No pending bets</div>';return}
+  if(!bets.length){el.innerHTML=`<div class="empty">${_bq?'No pending bets match that search':'No pending bets'}</div>`;return}
   const cfg=ls(K.settings,DEF_SETTINGS);
   let _ps=0,_pl=null;
   el.innerHTML=`<table><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
     <td><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
-    <td>${fmtD(b.date)}</td><td>${bkName(b.bookieId)}</td><td>${betType(b)}</td><td>${fmt$(b.stake)}</td><td>${b.fixedOdds||'-'}</td><td>${b.bsp||'-'}</td>
+    <td>${fmtD(b.date)}</td><td>${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td>${fmt$(b.stake)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${esc(b.bsp||'-')}</td>
     <td class="am">${ev!=null?fmt$(ev):'-'}</td>
     <td><div class="flex gap-1 items-center">
       <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
@@ -1792,7 +1794,7 @@ function cloneSelected(){
   const selected=[...window._sel].map(id=>allBets.find(b=>b.id===id)).filter(Boolean);
   renderBatchForm(selected);
   window._sel.clear();_updCloneBtn();
-  document.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=false);
+  document.querySelectorAll('#today-bets input[type=checkbox],#pending-bets-list input[type=checkbox]').forEach(c=>c.checked=false);
 }
 function renderBatchForm(bets){
   const bookies=ls(K.bookies,[]).filter(b=>b.active);
@@ -1808,8 +1810,8 @@ function renderBatchForm(bets){
     return`<tr id="brow-${idx}">
       <td><button onclick="removeBatchRow(${idx})" style="background:none;border:none;color:var(--down);cursor:pointer;font-size:16px;line-height:1;padding:0 4px">×</button></td>
       <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
-      <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${bkVal}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
-      <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${typeVal}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
+      <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
+      <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${esc(typeVal)}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
           <input type="hidden" id="br-cat-${idx}" value="${b.betCategory}"></td>
       <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${b.stake||''}" placeholder="Stake" step="0.01" style="width:72px"></td>
       <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${b.fixedOdds||''}" placeholder="Odds" step="0.01" style="width:72px"></td>
@@ -1939,14 +1941,14 @@ function renderBonuses(){
   const _sv={};document.querySelectorAll('[id^="pb-odds-"],[id^="pb-bsp-"],[id^="lf-bodds-"],[id^="lf-lodds-"],[id^="lf-lstake-"]').forEach(el=>{if(el.value)_sv[el.id]=el.value});
   if(!pending.length){pel.innerHTML='<div class="empty">No pending bonuses — all clear</div>'}
   else{pel.innerHTML=pending.map(b=>{
-    const btOpts=btypes.map(t=>`<option value="${t}"${(b.bonusType||'Horses')===t?' selected':''}>${t}</option>`).join('');
+    const btOpts=btypes.map(t=>`<option value="${esc(t)}"${(b.bonusType||'Horses')===t?' selected':''}>${esc(t)}</option>`).join('');
     return`<div class="pcard">
       <div class="pinfo">
-        <div class="pname">${bkName(b.bookieId)}</div>
+        <div class="pname">${esc(bkName(b.bookieId))}</div>
         <div class="pamount">${fmt$(b.bonusAmount)}</div>
         <div class="pdate">${fmtDt(b.createdAt)}</div>
         ${b.sourceType==='deposit_match'?'<div class="ptype">Deposit Match</div>':''}
-        ${b.notes?`<div class="pdate" style="color:var(--tx4)">${b.notes}</div>`:''}
+        ${b.notes?`<div class="pdate" style="color:var(--tx4)">${esc(b.notes)}</div>`:''}
       </div>
       ${renderPcardActions(b,btOpts)}
     </div>`;
@@ -1957,12 +1959,14 @@ function renderBonuses(){
 
   const hel=document.getElementById('bonus-history');
   if(!completed.length){hel.innerHTML='<div class="empty">No completed bonus bets yet</div>';document.getElementById('bonus-totals').innerHTML='';const adjDate=document.getElementById('adj-date');if(adjDate&&!adjDate.value)adjDate.value=today();renderAdjList();return}
-  hel.innerHTML=`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${completed.map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${bkName(b.bookieId)}</td><td>${fmt$(b.bonusAmount)}</td><td>${b.fixedOdds||'-'}</td><td>${hasLay?b.layOdds:'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${b.bsp||'-'}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${b.id}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${b.id}')">Del</button></td></tr>`}).join('')}</tbody></table>`;
+  hel.innerHTML=`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${completed.map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?b.layOdds:'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${b.id}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${b.id}')">Del</button></td></tr>`}).join('')}</tbody></table>`;
   const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
   const winR=completed.length?wins.length/completed.length*100:0;
-  const extR=wins.length?wins.reduce((s,b)=>s+bonusPnl(b)/b.bonusAmount,0)/wins.length*100:0;
+  // Same sum as the dashboard: all profit over all face value, so a laid bonus that loses still counts
+  const conv=completed.filter(b=>b.result!=='Cleared');const convFace=conv.reduce((s,b)=>s+b.bonusAmount,0);
+  const extR=convFace?conv.reduce((s,b)=>s+bonusPnl(b),0)/convFace*100:0;
   document.getElementById('bonus-totals').innerHTML=`<div class="totals"><div class="totrow"><span>Total face value</span><span>${fmt$(face)}</span></div><div class="totrow"><span>Total profit extracted</span><span class="${clr(pnl)}">${fmt$(pnl)}</span></div><div class="totrow"><span>Win rate</span><span class="bl">${fmtP(winR)}</span></div><div class="totrow"><span>Extraction rate</span><span class="bl">${fmtP(extR)}</span></div></div>`;
   // Set adj-date default
   const adjDate=document.getElementById('adj-date');if(adjDate&&!adjDate.value)adjDate.value=today();
@@ -2486,7 +2490,7 @@ function renderBonusData(bonuses,cfg){
     <div class="stat"><div class="stat-lbl">Deposit Matches</div><div class="stat-val" style="color:var(--tx2)">${fmt$(dmFaceInRange)}</div></div>
   </div>`;
   el.innerHTML=typeRows.length>1?`<table><thead><tr><th>Type</th><th># Bets</th><th>W/L</th><th>Face</th><th>P&L</th><th>Extraction</th><th>Avg EV%</th></tr></thead><tbody>${typeRows.map(r=>`<tr>
-    <td style="font-weight:600;color:var(--tx)">${r.type}</td><td>${r.bets}</td>
+    <td style="font-weight:600;color:var(--tx)">${esc(r.type)}</td><td>${r.bets}</td>
     <td><span class="g">${r.wins}W</span> / <span class="r">${r.losses}L</span></td>
     <td class="mu">${fmt$(r.face)}</td><td class="${clr(r.pnl)}">${fmt$(r.pnl)}</td>
     <td class="bl">${fmtP(r.ext)}</td><td class="am">${r.avgEV!=null?fmtP(r.avgEV):'-'}</td>
@@ -2553,7 +2557,7 @@ function renderPromoData(bets,bonuses,cfg){
   document.getElementById('data-promos').innerHTML=`<table>
       <thead><tr><th>Promo Type</th><th># Bets</th><th>W/L/B</th><th>Turnover</th><th>Avg Odds</th><th>Bonus Face</th><th>Cash P&L</th><th>Bonus P&L</th><th>Net %</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
       <tbody>${allRows.map(r=>`<tr>
-        <td style="font-weight:600;color:var(--tx)">${r.name}</td><td>${r.bets}</td>
+        <td style="font-weight:600;color:var(--tx)">${esc(r.name)}</td><td>${r.bets}</td>
         <td><span class="g">${r.wins}W</span> <span class="r">${r.losses}L</span> <span class="bl">${r.triggers}B</span></td>
         <td class="mu">${fmt$(r.turnover)}</td><td class="mu">${fmtO(r.avgOdds)}</td>
         <td class="mu">${r.bonFace?fmt$(r.bonFace):'-'}</td>
@@ -2601,8 +2605,8 @@ function renderBookieRatio(){
     return{name,pc,npc,ratioStr,ratioColor,avgRatioStr,avgRatioColor};
   }).sort((a,b)=>b.pc-a.pc);
   const behind=rows.filter(r=>r.ratioColor==='#ff4d40');
-  if(statsEl)statsEl.innerHTML=behind.length?`<div style="font-size:11px;color:var(--down);margin-bottom:6px">${behind.length} bookie${behind.length>1?'s':''} below 1:1 ratio: ${behind.map(r=>r.name).join(', ')}</div>`:'<div style="font-size:11px;color:var(--up);margin-bottom:6px">All bookies at or above 1:1 non-promo ratio</div>';
-  el.innerHTML=`<table><thead><tr><th>Bookie</th><th>Promos</th><th>Non-Promos</th><th>Ratio</th><th>Avg Price vs BSP</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.pc}</td><td>${r.npc}</td><td style="color:${r.ratioColor};font-weight:700">${r.ratioStr}</td><td style="color:${r.avgRatioColor}">${r.avgRatioStr}</td></tr>`).join('')}</tbody></table>`;
+  if(statsEl)statsEl.innerHTML=behind.length?`<div style="font-size:11px;color:var(--down);margin-bottom:6px">${behind.length} bookie${behind.length>1?'s':''} below 1:1 ratio: ${behind.map(r=>esc(r.name)).join(', ')}</div>`:'<div style="font-size:11px;color:var(--up);margin-bottom:6px">All bookies at or above 1:1 non-promo ratio</div>';
+  el.innerHTML=`<table><thead><tr><th>Bookie</th><th>Promos</th><th>Non-Promos</th><th>Ratio</th><th>Avg Price vs BSP</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.pc}</td><td>${r.npc}</td><td style="color:${r.ratioColor};font-weight:700">${r.ratioStr}</td><td style="color:${r.avgRatioColor}">${r.avgRatioStr}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function renderWeeklyAvg(bets,bonuses,cfg){
@@ -2614,7 +2618,7 @@ function renderWeeklyAvg(bets,bonuses,cfg){
     const d=new Date(dateStr+'T00:00:00');
     const dow=d.getDay()||7;// 1=Mon..7=Sun
     const mon=new Date(d);mon.setDate(d.getDate()-dow+1);
-    return mon.toISOString().split('T')[0];
+    return mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0'); // local date: toISOString() moves it back a day in Australia
   }
   const weeks={};
   nonVoid.forEach(b=>{const w=isoWeek(b.date);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bets.push(b);});
@@ -2692,7 +2696,7 @@ function renderNonPromoData(bets,cfg){
   el.innerHTML=`<table>
     <thead><tr><th>Type</th><th># Bets</th><th>W/L</th><th>Turnover</th><th>Avg Odds</th><th>Cash P&L</th><th>Total EV</th><th>Avg EV%</th><th>EV Coverage</th><th>Net %</th></tr></thead>
     <tbody>${rows.map(r=>`<tr>
-      <td style="font-weight:600;color:var(--tx)">${r.type}</td><td>${r.bets}</td>
+      <td style="font-weight:600;color:var(--tx)">${esc(r.type)}</td><td>${r.bets}</td>
       <td><span class="g">${r.wins}W</span> / <span class="r">${r.losses}L</span></td>
       <td class="mu">${fmt$(r.turnover)}</td><td class="mu">${fmtO(r.avgOdds)}</td>
       <td class="${clr(r.cashP)}">${fmt$(r.cashP)}</td>
@@ -2749,8 +2753,8 @@ function renderBookieData(bets,bonuses,cfg){
   el.innerHTML=`<input type="text" placeholder="Search bookie..." oninput="filterBookieTable(this.value)" style="width:100%;margin-bottom:10px;padding:6px 10px;font-size:12px;border:1px solid var(--bdr);border-radius:6px;background:var(--bg);color:var(--tx)">
   <table>
     <thead><tr><th>Bookie</th><th># Bets</th><th>W/L</th><th>Last Used</th><th>Turnover</th><th>Cash P&L</th><th>Bonus P&L</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr data-bk="${r.bk.toLowerCase()}">
-      <td style="font-weight:600;color:var(--tx)">${r.bk}</td><td>${r.bets}</td>
+    <tbody>${rows.map(r=>`<tr data-bk="${esc(r.bk.toLowerCase())}">
+      <td style="font-weight:600;color:var(--tx)">${esc(r.bk)}</td><td>${r.bets}</td>
       <td><span class="g">${r.wins}W</span> / <span class="r">${r.losses}L</span></td>
       <td class="mu">${r.lastUsed?fmtD(r.lastUsed):'-'}</td>
       <td class="mu">${fmt$(r.turnover)}</td>
@@ -2796,7 +2800,7 @@ function renderAdjList(){
   const total=adjs.reduce((s,a)=>s+a.amount,0);
   el.innerHTML=`<div class="card"><table>
     <thead><tr><th>Date</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
-    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${a.notes||'-'}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
+    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="${clr(total)}">${fmt$(total)}</td><td colspan="2"></td></tr></tfoot>
   </table></div>`;
 }
@@ -2888,10 +2892,10 @@ function showCSVStep2(){
     :[{k:'date',lbl:'Date *',hint:['date']},{k:'bookie',lbl:'Bookie *',hint:['bookie','bookmaker','book']},{k:'amount',lbl:'Bonus Amount ($) *',hint:['amount','bonus','stake']},{k:'odds',lbl:'Fixed Odds',hint:['odds','price','fixed']},{k:'bsp',lbl:'BSP',hint:['bsp','sp']},{k:'result',lbl:'Result *',hint:['result','outcome']}];
   document.getElementById('csv-mapping').innerHTML=fields.map(f=>{
     const auto=autoDetect(h,f.hint);
-    return`<div class="fg"><label class="lbl">${f.lbl}</label><select id="m-${f.k}"><option value="">— skip —</option>${h.map(col=>`<option value="${col}"${col===auto?' selected':''}>${col}</option>`).join('')}</select></div>`;
+    return`<div class="fg"><label class="lbl">${f.lbl}</label><select id="m-${f.k}"><option value="">— skip —</option>${h.map(col=>`<option value="${esc(col)}"${col===auto?' selected':''}>${esc(col)}</option>`).join('')}</select></div>`;
   }).join('');
   const preview=csvParsed.rows.slice(0,3);
-  document.getElementById('csv-preview-table').innerHTML=`<table><thead><tr>${h.map(col=>`<th>${col}</th>`).join('')}</tr></thead><tbody>${preview.map(r=>`<tr>${h.map(col=>`<td>${r[col]||''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  document.getElementById('csv-preview-table').innerHTML=`<table><thead><tr>${h.map(col=>`<th>${esc(col)}</th>`).join('')}</tr></thead><tbody>${preview.map(r=>`<tr>${h.map(col=>`<td>${esc(r[col])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   document.getElementById('csv-step1').style.display='none';
   document.getElementById('csv-step2').style.display='block';
 }
@@ -2986,7 +2990,7 @@ function renderSettings(){
   const bookies=ls(K.bookies,[]);const promos=ls(K.promos,[]);const npts=ls(K.npt,[]);const cfg=ls(K.settings,DEF_SETTINGS);const btypes=ls(K.btypes,DEF_BONUS_TYPES);
   const bankAccounts=ls(K.bankAccounts,[]);
   if(document.getElementById('bank-accounts-list'))document.getElementById('bank-accounts-list').innerHTML=bankAccounts.map(a=>`<div class="srow">
-    <span style="flex:1;color:var(--tx2);font-size:12px">${a.name}</span>
+    <span style="flex:1;color:var(--tx2);font-size:12px">${esc(a.name)}</span>
     <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${a.id}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${a.active?'Active':'Off'}</span>
     <button class="btn btn-d btn-xs" onclick="removeBankAccount('${a.id}')">Remove</button>
@@ -2995,7 +2999,7 @@ function renderSettings(){
   document.getElementById('promos-list').innerHTML=promos.map(p=>{
     const isFormula=p.evMode==='formula';
     return`<div class="srow" style="flex-wrap:wrap;gap:6px">
-    <input type="text" value="${p.name}" onchange="updatePromo('${p.id}',this.value)" style="flex:1;min-width:120px">
+    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${p.id}',this.value)" style="flex:1;min-width:120px">
     <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
       <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
       <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
@@ -3004,11 +3008,11 @@ function renderSettings(){
     <button class="btn btn-d btn-xs" onclick="removePromo('${p.id}')">✕</button>
   </div>`}).join('');
   document.getElementById('npt-list').innerHTML=npts.map(t=>`<div class="srow">
-    <input type="text" value="${t.name}" onchange="updateNPT('${t.id}',this.value)" style="width:205px">
+    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${t.id}',this.value)" style="width:205px">
     <span class="spacer"></span>
     <button class="btn btn-d btn-xs" onclick="removeNPT('${t.id}')">Remove</button>
   </div>`).join('');
-  if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${t}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
+  if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${esc(t)}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
   document.getElementById('s-offset').value=cfg.profitOffset||0;
   const tt=document.getElementById('theme-toggle');if(tt)tt.checked=document.body.classList.contains('light');
   document.getElementById('s-kelly-bank').value=cfg.kellyBank||0;
@@ -3022,11 +3026,11 @@ function renderBkList(){
   const bookies=ls(K.bookies,[]).filter(b=>!q||(b.alias||b.name).toLowerCase().includes(q));
   const el=document.getElementById('bookies-list');if(!el)return;
   el.innerHTML=bookies.map(b=>`<div class="srow">
-    <span style="flex:1;color:var(--tx2);font-size:12px">${b.alias||b.name}</span>
+    <span style="flex:1;color:var(--tx2);font-size:12px">${esc(b.alias||b.name)}</span>
     <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
     <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
-  </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${q}"`:'No bookies yet. Add your first one below.'}</div>`;
+  </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${esc(q)}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
 function removeBookie(id){if(ls(K.bets,[]).some(b=>b.bookieId===id)){toast('Has bets — deactivate instead','warn');return}if(!confirm('Remove?'))return;ss(K.bookies,ls(K.bookies,[]).filter(b=>b.id!==id));renderSettings();toast('Removed')}
@@ -3044,7 +3048,7 @@ function addPromo(){const n=document.getElementById('new-promo-name').value.trim
 function addNPT(){const n=document.getElementById('new-npt-name').value.trim();if(!n){toast('Enter name','warn');return}const t=ls(K.npt,[]);t.push({id:uid(),name:n});ss(K.npt,t);document.getElementById('new-npt-name').value='';renderSettings();toast('Type added')}
 function updateNPT(id,v){const t=ls(K.npt,[]);const x=t.find(n=>n.id===id);if(x){x.name=v;ss(K.npt,t);updateNPTDatalist()}}
 function removeNPT(id){if(!confirm('Remove?'))return;ss(K.npt,ls(K.npt,[]).filter(t=>t.id!==id));renderSettings();toast('Removed')}
-function updateNPTDatalist(){const dl=document.getElementById('nonpromo-list');if(dl)dl.innerHTML=ls(K.npt,[]).map(t=>`<option value="${t.name}">`).join('')}
+function updateNPTDatalist(){const dl=document.getElementById('nonpromo-list');if(dl)dl.innerHTML=ls(K.npt,[]).map(t=>`<option value="${esc(t.name)}">`).join('')}
 function saveSettings(){
   const cfg=ls(K.settings,DEF_SETTINGS);
   ss(K.settings,{...cfg,
@@ -3295,11 +3299,11 @@ function renderBankBalances(){
               <div class="slabel" style="margin-bottom:6px">Transaction History</div>
               ${txns.length?`<table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Note</th><th></th></tr></thead>
               <tbody>${txns.map(t=>`<tr>
-                <td>${t.date}</td>
-                <td><span class="badge ${t.type==='deposit'?'bw':t.type==='withdrawal'?'bl2':'bp'}">${t.type}</span></td>
+                <td>${esc(t.date)}</td>
+                <td><span class="badge ${t.type==='deposit'?'bw':t.type==='withdrawal'?'bl2':'bp'}">${esc(t.type)}</span></td>
                 <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
                 <td>${fmt$(t.balAfter)}</td>
-                <td style="color:var(--tx4)">${t.note||'-'}</td>
+                <td style="color:var(--tx4)">${esc(t.note||'-')}</td>
                 <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${t.id}','${a.id}')">✕</button></td>
               </tr>`).join('')}</tbody></table>`
               :'<div style="font-size:11px;color:var(--tx5)">No transactions yet</div>'}
@@ -3308,7 +3312,7 @@ function renderBankBalances(){
           return`<div class="card">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
               <div>
-                <div style="font-size:10px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">${a.name}</div>
+                <div style="font-size:10px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">${esc(a.name)}</div>
                 <div style="font-size:24px;font-weight:700" class="${bal>=0?'g':'r'}">${fmt$(bal)}</div>
               </div>
               <div class="flex gap-2" style="flex-wrap:wrap">
@@ -3414,11 +3418,11 @@ function renderBalances(){
         ${txns.length?`<table style="width:100%">
           <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Note</th><th></th></tr></thead>
           <tbody>${txns.map(t=>`<tr>
-            <td>${t.date}</td>
-            <td><span class="badge ${t.type==='deposit'?'bw':t.type==='withdrawal'?'bl2':'bp'}">${t.type}</span></td>
+            <td>${esc(t.date)}</td>
+            <td><span class="badge ${t.type==='deposit'?'bw':t.type==='withdrawal'?'bl2':'bp'}">${esc(t.type)}</span></td>
             <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
             <td>${fmt$(t.balAfter)}</td>
-            <td style="color:var(--tx4)">${t.note||''}</td>
+            <td style="color:var(--tx4)">${esc(t.note)}</td>
             <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${t.id}','${b.id}')">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`:'<div class="empty" style="padding:10px">No transactions yet</div>'}
@@ -3428,7 +3432,7 @@ function renderBalances(){
     return`<div class="card" style="margin-bottom:8px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <div style="flex:1;min-width:100px">
-          <div style="font-weight:700;font-size:13px;color:var(--tx)">${b.alias&&b.alias!==b.name?`${b.name} <span style="color:var(--tx4);font-size:11px">${b.alias}</span>`:b.name}</div>
+          <div style="font-weight:700;font-size:13px;color:var(--tx)">${b.alias&&b.alias!==b.name?`${esc(b.name)} <span style="color:var(--tx4);font-size:11px">${esc(b.alias)}</span>`:esc(b.name)}</div>
           <div style="font-size:10px;color:var(--tx5);margin-top:2px">${b.bets} bet${b.bets!==1?'s':''} · <span style="color:var(--up)">${b.wins}W</span>/<span style="color:var(--down)">${b.losses}L</span> ·${b.active?'Active':'Inactive'}${b.lastUsed?' · '+fmtD(b.lastUsed):''}</div>
         </div>
         <div style="text-align:right;min-width:72px">
@@ -4002,7 +4006,7 @@ function _agentLiveContext(){
 
   // ── Bonus extraction rate ──────────────────────────────────
   const bonFace=bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared').reduce((s,b)=>s+b.bonusAmount,0);
-  const bonWon=bonuses.filter(b=>b.result==='Win').reduce((s,b)=>s+bonusPnl(b),0);
+  const bonWon=bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared').reduce((s,b)=>s+bonusPnl(b),0);
   const extRNum=bonFace>0?bonWon/bonFace:0.80; // decimal extraction rate, fallback 80%
   const extR=bonFace>0?(extRNum*100).toFixed(1)+'%':'N/A';
 
@@ -4042,7 +4046,7 @@ function _agentLiveContext(){
 
   // ── This week ──────────────────────────────────────────────
   const now=new Date();
-  const dayOfWeek=now.getDay();
+  const dayOfWeek=(now.getDay()+6)%7; // days since Monday, same week as the rest of the app
   const weekStart=new Date(now);weekStart.setDate(now.getDate()-dayOfWeek);weekStart.setHours(0,0,0,0);
   const weekBets=nonVoid.filter(b=>new Date(b.date)>=weekStart);
   const weekDM=bonuses.filter(b=>b.sourceType==='deposit_match'&&b.createdAt&&new Date(b.createdAt)>=weekStart);

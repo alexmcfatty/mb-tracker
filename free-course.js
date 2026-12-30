@@ -129,6 +129,11 @@
     const ifA=r2((bonus?s*(oa-1):s*oa-s)-hedge),ifB=r2(hedge*(ob-1)-(bonus?0:s));
     const worst=Math.min(ifA,ifB);
     const good=bonus?worst/s>=0.5:-worst/(s+hedge)<=0.065;
+    // Both sides paying this much means a mistyped price, usually 15.2 for 1.52
+    if(bonus?worst/s>0.95:worst/(s+hedge)>0.05){
+      out.innerHTML=`<div class="fc-orders bad"><b>\u2717 Check those prices</b><div class="fc-small">They look too good to be true. Did a decimal point go missing or land in the wrong spot, like 15.2 instead of 1.52?</div></div>`;
+      return;
+    }
     const have=bonus&&entries().length?balances()[c.labelB]:null;
     pending={bonus,c,s,hedge,ifA,ifB,oa,ob};
     // which maths side each on-screen team is
