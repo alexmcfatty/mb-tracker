@@ -1035,6 +1035,19 @@ function undoBonusWin(b){
   bals[b.bookieId]=Math.round(((bals[b.bookieId]||0)-b.balAdj)*100)/100;
   ss(K.balances,bals);b.balAdj=null;
 }
+// Loading takes the saved copy's balances but keeps any bonus changed later on this device. Where that bonus's winnings
+// (or the undoing of them) never reached the saved balances, move them across too, so balAdj always matches the balance.
+function balancesWithBonuses(saved,savedBonuses){
+  const out={...saved},was=new Map((Array.isArray(savedBonuses)?savedBonuses:[]).map(b=>[b.id,b]));
+  const move=(b,sign)=>{if(b&&b.balAdj&&b.bookieId)out[b.bookieId]=Math.round(((out[b.bookieId]||0)+sign*b.balAdj)*100)/100;};
+  ls(K.bonuses,[]).forEach(l=>{
+    const r=was.get(l.id);
+    if(!l.id||(!r&&l.deleted))return;
+    if(r&&!(l.updatedAt&&(!r.updatedAt||new Date(l.updatedAt)>new Date(r.updatedAt))))return;   // the saved bonus is kept
+    move(r,-1);move(l,1);
+  });
+  return out;
+}
 // Stakes on bets still waiting for a result. The bookie has already taken them, so they come off the balance shown.
 function inPlay(bookieId){return Math.round(ls(K.bets,[]).filter(b=>b.bookieId===bookieId&&!b.deleted&&b.result==='Pending'&&b.betCategory!=='bonus').reduce((t,b)=>t+(+b.stake||0),0)*100)/100}
 function betEV(b,cfg){
@@ -1152,6 +1165,7 @@ async function supaLoad(){
   const d=data.data;
   const MERGE_KEYS=new Set(['bets','bonuses','txns','bankTxns']);
   let didMerge=false;
+  if(d.balances)d.balances=balancesWithBonuses(d.balances,d.bonuses);   // before the bonuses below are merged
   Object.entries(K).forEach(([k,storageKey])=>{
     if(d[k]===undefined)return;
     if(MERGE_KEYS.has(k)&&Array.isArray(d[k])){
@@ -1956,7 +1970,7 @@ function deleteBet(id){
   ss(K.bets,bets);
   if(bet?.result==='Bonus'){
     const bonuses=ls(K.bonuses,[]);let removed=0;
-    bonuses.forEach(b=>{if(b.parentBetId===id&&!b.deleted){b.deleted=true;b.updatedAt=now();removed++;}});
+    bonuses.forEach(b=>{if(b.parentBetId===id&&!b.deleted){undoBonusWin(b);b.deleted=true;b.updatedAt=now();removed++;}});
     ss(K.bonuses,bonuses);
     toast(removed?'Bet + bonus deleted':'Bet deleted');
   }else toast('Bet deleted');
