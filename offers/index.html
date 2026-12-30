@@ -133,7 +133,7 @@ $('form').onsubmit=async e=>{
       if(error)throw error;
       $('pass').value='';
     }
-  }catch(err){say(err.message||'Something went wrong. Try again.',true);}
+  }catch(err){say(/Load failed|Failed to fetch|NetworkError/i.test(err.message)?'Could not connect. Check your internet and try again.':err.message||'Something went wrong. Try again.',true);}
   $('go').disabled=false;
 };
 $('npform').onsubmit=async e=>{
