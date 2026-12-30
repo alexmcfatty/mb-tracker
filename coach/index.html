@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Coach Dashboard</title>
 <link rel="manifest" href="/coach/coach-manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -222,7 +222,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
   .lwrap.cards .lstat-sel{font-size:14px;padding:8px}
   .lwrap.cards .btn{padding:9px 12px;font-size:12px}
 }
-@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap}}
+@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap;gap:8px 12px;padding-top:9px;padding-bottom:9px}.btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}.mclose{top:4px;right:6px;width:44px;height:44px}.cp-row{flex-wrap:wrap}.d-more summary{padding:8px 0;margin-bottom:0}summary.btn{display:inline-flex;align-items:center}.vtab{padding:14px 14px}}
 </style>
 </head>
 <body>
@@ -1940,6 +1940,7 @@ function toggleTheme(){
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
 function showView(v){
+  const vt=document.getElementById('vtab-'+v);if(vt&&vt.parentNode.scrollWidth>vt.parentNode.clientWidth)vt.parentNode.scrollLeft=vt.offsetLeft-vt.parentNode.offsetLeft-40;   // phones: keep the open tab in sight
   document.getElementById('view-empire').style.display=v==='empire'?'block':'none';
   document.getElementById('vtab-empire').classList.toggle('active',v==='empire');
   if(v==='empire')loadEmpire();

@@ -56,10 +56,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MB Tracker">
 <link rel="apple-touch-icon" href="icon-192.png?v=2">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/themes/dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <style>
 :root{--bg:#0f172a;--surf:#1e293b;--surf2:#0f172a;--bdr:#334155;--bdr2:#263348;--tx:#e2e8f0;--tx2:#cbd5e1;--tx3:#94a3b8;--tx4:#64748b;--tx5:#475569;--hover:#263348;--inp:#0f172a;--sel-opt:#1e293b;--row-alt:#0f172a}
 body.light{--bg:#f1f5f9;--surf:#ffffff;--surf2:#f1f5f9;--bdr:#e2e8f0;--bdr2:#f1f5f9;--tx:#0f172a;--tx2:#1e293b;--tx3:#475569;--tx4:#64748b;--tx5:#94a3b8;--hover:#f8fafc;--inp:#f8fafc;--sel-opt:#ffffff;--row-alt:#dbeafe}
@@ -250,6 +247,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .bet-cards td.bc-wide .inp-sm{width:84px!important;min-height:42px;font-size:14px}
   .bet-cards td.bc-act .btn,.bet-cards td.bc-set .btn{padding:9px 13px;font-size:12px}
   .bet-cards td.bc-set .inp-sm{width:74px;padding:8px}
+  /* Thumb-sized buttons and boxes, and totals two to a row instead of off the side */
+  .nav-tabs{margin-right:0}
+  .btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}
+  .nav .btn-xs{min-height:34px}
+  .btn{white-space:nowrap}
+  .preset-btn{min-height:38px;padding:8px 11px!important;font-size:12px!important}
+  .inp-sm{min-height:40px;font-size:14px}
+  .pinputs select{min-height:40px;font-size:14px!important}
+  #tab-data [id$="-stats"]>div[style*="repeat("]{grid-template-columns:1fr 1fr!important}
+  .charts-grid>*,.stat{min-width:0}
+  .pinputs{margin-left:0;width:100%}.pinputs>div{width:100%}.pinputs .inp-sm{flex:1;min-width:80px}.pinputs .btn{flex:1}
 }
 @media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
 #cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
@@ -322,6 +330,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
 </div></footer>
 </div>
+<!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
+<script src="/site.js?v=1"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 
 <div id="cv-bar">
   <button type="button" onclick="cvBack()" aria-label="Back to the coach dashboard">← Back</button>
@@ -473,10 +486,10 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div class="slabel" style="margin:0">Bet History</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap">
-        <button class="preset-btn active" id="lhist-week" onclick="setHistPreset('week',this)" style="padding:3px 8px;font-size:10px">This Week</button>
+        <button class="preset-btn" id="lhist-week" onclick="setHistPreset('week',this)" style="padding:3px 8px;font-size:10px">This Week</button>
         <button class="preset-btn" id="lhist-lastweek" onclick="setHistPreset('lastweek',this)" style="padding:3px 8px;font-size:10px">Last Week</button>
         <button class="preset-btn" id="lhist-month" onclick="setHistPreset('month',this)" style="padding:3px 8px;font-size:10px">This Month</button>
-        <button class="preset-btn" id="lhist-all" onclick="setHistPreset('all',this)" style="padding:3px 8px;font-size:10px">All Time</button>
+        <button class="preset-btn active" id="lhist-all" onclick="setHistPreset('all',this)" style="padding:3px 8px;font-size:10px">All Time</button>
         <button class="preset-btn" id="lhist-custom" onclick="setHistPreset('custom',this)" style="padding:3px 8px;font-size:10px">Custom</button>
       </div>
       <div id="lhist-custom-range" style="display:none;align-items:center;gap:4px">
@@ -1192,7 +1205,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1944,7 +1957,7 @@ function deleteBet(id){
 }
 function _updCloneBtn(){const b=document.getElementById('clone-btn');if(b){b.style.display=window._sel.size?'inline-block':'none';b.textContent=`Clone Selected (${window._sel.size})`;}}
 function toggleBetCheck(id){if(window._sel.has(id))window._sel.delete(id);else window._sel.add(id);_updCloneBtn();}
-let _histPreset='week',_histFrom=null,_histTo=null;
+let _histPreset='all',_histFrom=null,_histTo=null;
 function _fmtDateShort(d){return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'});}
 function setHistPreset(p,btn){
   _histPreset=p;
@@ -3906,8 +3919,11 @@ document.querySelectorAll('.nav-tab').forEach(tab=>{
     const id=tab.dataset.tab;
     document.getElementById('tab-'+id).classList.add('active');
     RENDERS[id]&&RENDERS[id]();
+    window.scrollTo(0,0);
   });
 });
+// iPhones open the full keyboard for number boxes unless told otherwise. The number pad has no minus key, so boxes that can go below zero keep the full one.
+['pointerdown','focusin'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(t&&t.type==='number'&&!t.inputMode&&!/^(adj-amount|s-offset|bal-amt|bank-amt)/.test(t.id))t.inputMode='decimal'},true));
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 function setTheme(light){
@@ -4390,7 +4406,7 @@ async function sendAgentMsg(){
 
   }catch(e){
     typing.remove();
-    appendAgentMsg('assistant','Error: '+e.message);
+    appendAgentMsg('assistant',/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':'Error: '+e.message);
   }finally{
     _agentBusy=false;
     if(btn){btn.disabled=false;btn.textContent='Send';}
@@ -4433,6 +4449,5 @@ function clearAgentHistory(){
 }
 </script>
 
-<script src="/site.js?v=1"></script>
 </body>
 </html>
