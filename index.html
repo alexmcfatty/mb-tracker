@@ -1142,8 +1142,9 @@ async function supaSync(){
   let failed=true;
   try{const r=await supa.from('user_data').upsert({user_id:id,data:_allData(),updated_at:new Date().toISOString()});failed=!!(r&&r.error);}catch(e){}
   if(failed){
-    sending.forEach(k=>_unsent.add(k));
     _isSyncing=false;_syncAgain=false;
+    if(!_syncUser||_syncUser.id!==id)return;   // someone else has signed in since; this was the last person's
+    sending.forEach(k=>_unsent.add(k));
     if(_loadedFor===id)_loadedFor=null;   // others may have saved since, so load and merge before the next try
     _retrySync();return;
   }
