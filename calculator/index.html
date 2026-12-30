@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonus bet calculator for Australia | MB Tracker</title>
+<meta name="description" content="Work out how much to bet on the other side of a bonus bet and what you keep. Covers a second bookie or a lay bet, with commission. Free, no sign-up.">
+<link rel="canonical" href="https://matchedbtracker.com/calculator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MB Tracker">
+<meta property="og:title" content="Bonus bet calculator for Australia">
+<meta property="og:description" content="Work out how much to bet on the other side of a bonus bet and what you keep. Covers a second bookie or a lay bet, with commission. Free, no sign-up.">
+<meta property="og:url" content="https://matchedbtracker.com/calculator/">
+<meta property="og:image" content="https://matchedbtracker.com/share/calculator.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="/icon-192.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Bonus bet calculator", "url": "https://matchedbtracker.com/calculator/", "description": "Work out how much to bet on the other side of a bonus bet and what you keep. Covers a second bookie or a lay bet, with commission. Free, no sign-up.", "applicationCategory": "FinanceApplication", "operatingSystem": "Any", "inLanguage": "en-AU", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "AUD"}}</script>
+</head>
+<body class="site" data-page="calculator">
+<header><div class="wrap"><a class="brand" href="/">MB TRACKER</a><a class="opt" href="/guide/">Guide</a><a class="opt" href="/calculator/">Calculator</a><a href="/?signin=">Student sign in</a></div></header>
+<main class="wrap">
+<h1>Bonus bet calculator</h1>
+<p class="lead">Type in the prices you can see. It tells you how much to put on the other side, and what you keep whichever way it goes. Free, for Australian decimal odds, no sign-up.</p>
+<div class="calc" id="calc">
+<div class="seg" role="group" aria-label="Type of bet"><button type="button" data-k="type" data-v="bonus" aria-pressed="true">Bonus bet</button><button type="button" data-k="type" data-v="cash" aria-pressed="false">Normal bet</button></div>
+<div class="seg" role="group" aria-label="How you cover the other side"><button type="button" data-k="how" data-v="hedge" aria-pressed="true">Second bookie</button><button type="button" data-k="how" data-v="lay" aria-pressed="false">Betting exchange</button></div>
+<p class="muted" id="note" style="margin:14px 0 0"></p>
+<div class="fields"><div id="f-stake"><label for="stake" id="l-stake">Bonus bet amount ($)</label><input type="number" inputmode="decimal" id="stake" min="1" step="0.01" value="100"></div><div id="f-back"><label for="back" id="l-back">Odds for the bonus bet</label><input type="number" inputmode="decimal" id="back" min="1.01" step="0.01" value="2.80"></div><div id="f-other"><label for="other" id="l-other">Odds for the other side</label><input type="number" inputmode="decimal" id="other" min="1.01" step="0.01" value="1.48"></div>
+<div id="f-comm"><label for="comm">Exchange commission</label><select id="comm"><option value="10">10% (NSW/ACT racing, NRL)</option><option value="8">8% (other Aus racing)</option><option value="6">6% (most sports)</option><option value="5">5%</option><option value="2">2%</option><option value="0">0%</option></select></div></div>
+<div class="answer" aria-live="polite">
+<div id="out"><div id="do" class="muted"></div><div class="big" id="second"></div><p class="muted" id="liab" style="margin:0"></p>
+<table style="margin:14px 0"><tbody><tr><td id="w1"></td><td id="v1" style="text-align:right;padding-right:0"></td></tr><tr><td id="w2"></td><td id="v2" style="text-align:right;padding-right:0"></td></tr></tbody></table>
+<p id="say"></p></div>
+<p id="empty" style="display:none">Type an amount and both prices. Odds need to be above 1.</p>
+<label class="check"><input type="checkbox" id="whole"> Round to whole dollars</label>
+<div class="row" style="margin:12px 0 0"><button type="button" class="cta alt" id="copy">Share this calculation</button></div>
+</div></div>
+<div class="risk"><p><b>Check before you place either bet.</b> The numbers only hold if you get both bets on at these prices, and the offer's terms allow it. Profit is not guaranteed.</p></div>
+<h2>Which settings do I use?</h2>
+<h3>Bonus bet or normal bet</h3>
+<p>Pick <b>bonus bet</b> when the bookie's credit is the stake. If it wins you get the winnings but not the stake, which is how most Australian bonus bets work. Pick <b>normal bet</b> when you are betting your own money, usually to unlock an offer.</p>
+<h3>Second bookie or betting exchange</h3>
+<p>With a <b>second bookie</b>, you back the opposite side there. It only works when there are exactly two results, so no draws. With a <b>betting exchange</b>, you bet against your own selection, called a <a href="/lay-betting/">lay bet</a>. That works for racing and anything else with more than two runners.</p>
+<h3>Commission</h3>
+<p>An exchange takes a cut of your net winnings. The rates listed are the ones reported for Betfair Australia in December 2026. They differ by sport and state and they change, so check the market you are betting in.</p>
+<h2>The formulas</h2>
+<div class="tw"><table><thead><tr><th>Bet</th><th>Covering at a second bookie</th><th>Laying on an exchange</th></tr></thead><tbody>
+<tr><td><b>Bonus bet</b></td><td>bonus × (odds − 1) ÷ other odds</td><td>bonus × (odds − 1) ÷ (lay odds − commission)</td></tr>
+<tr><td><b>Normal bet</b></td><td>stake × odds ÷ other odds</td><td>stake × odds ÷ (lay odds − commission)</td></tr></tbody></table></div>
+<p>Commission goes in as a decimal, so 10% is 0.10. Your liability on a lay bet is the lay stake × (lay odds − 1).</p>
+<h2>What is a good result?</h2>
+<p>For a bonus bet, it is the share you keep as cash. When laying on an exchange, we look for 70% or more. Covering at a second bookie usually keeps less. <a href="/bonus-bets/">How bonus bets work</a> has a table of what different odds keep.</p>
+<section class="end"><h2>Want someone to walk you through it?</h2><p>The free walkthrough takes you through real offers from start to finish, with these sums done for you at each step.</p><div class="row"><a class="cta" href="/join/">Get the free walkthrough</a></div></section>
+</main>
+<footer><div class="wrap wide">
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/join/">Free walkthrough</a></p>
+<p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
+<p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
+<p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
+</div></footer>
+<script src="/site.js?v=1"></script>
+<script src="/calculator/calc.js?v=1"></script>
+</body>
+</html>

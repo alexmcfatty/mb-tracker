@@ -18,10 +18,38 @@ if(COACHVIEW){
     get length(){return mem.size}
   }});
 }
+// FRONT PAGE: a first-time visitor to matchedbtracker.com sees the public front page (#front) instead of an empty tracker.
+// Anyone who has signed in or logged a bet on this device, has the app installed, or follows any app link (sign-in,
+// share, invite, password reset) goes straight to the tracker. It only reads; it never changes anything saved.
+const FRONT=(function(){try{
+  if(COACHVIEW||location.hash.length>1||!/^\/(index\.html)?$/.test(location.pathname))return false;
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)return false;
+  for(const k of new URLSearchParams(location.search).keys())if(!/^(src|ref|utm_\w+|fbclid|gclid|ttclid|igsh|igshid)$/.test(k))return false;
+  for(let i=0;i<localStorage.length;i++)if(/^sb-.*auth-token/.test(localStorage.key(i)))return false;
+  for(const k of ['mb_bets','mb_bonuses','mb_adj','mb_txns']){const v=localStorage.getItem(k);if(v&&v.length>2)return false;}
+  return true;
+}catch(e){return false}})();
+if(FRONT)document.documentElement.classList.add('front');
+function closeFront(){document.documentElement.classList.remove('front');document.title='MB Tracker';}
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>MB Tracker</title>
+<title>Matched betting in Australia, one step at a time | MB Tracker</title>
+<script>if(!FRONT)document.title='MB Tracker';</script>
+<meta name="description" content="Learn matched betting in Australia with a free step-by-step walkthrough, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
+<link rel="canonical" href="https://matchedbtracker.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MB Tracker">
+<meta property="og:title" content="Matched betting in Australia, one step at a time">
+<meta property="og:description" content="A free step-by-step walkthrough, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
+<meta property="og:url" content="https://matchedbtracker.com/">
+<meta property="og:image" content="https://matchedbtracker.com/share/home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png?v=2">
+<link rel="stylesheet" href="/site.css?v=1">
+<style>#front{display:none}html.front #front{display:block;min-height:100vh}html.front body>:not(#front){display:none!important}</style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -213,6 +241,61 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </style>
 </head>
 <body>
+
+<div id="front" class="site" data-page="home">
+<header><div class="wrap"><a class="brand" href="/">MB TRACKER</a><a class="opt" href="/guide/">Guide</a><a class="opt" href="/calculator/">Calculator</a><a href="/?signin=">Student sign in</a></div></header>
+<main class="wrap wide">
+<div class="split"><div>
+<h1>Matched betting, one step at a time</h1>
+<p class="lead">Bookies hand out bonus bets. Matched betting means betting on both sides of a match, so a bonus bet turns into cash you can withdraw, whichever side wins. We walk you through your first ones for free.</p>
+<div class="row"><a class="cta" href="/join/">Get the free walkthrough</a><a class="cta alt" href="/calculator/">Try the calculator</a></div>
+<p class="muted">18+, Australia. Profit is not guaranteed and mistakes can cost you money.</p>
+</div>
+<div class="demo">
+<h2>Pick a winner</h2>
+<p class="muted">An example $100 bonus bet, with one bet on each team.</p>
+<div class="pick"><button type="button" data-w="a" aria-pressed="false">Team A wins</button><button type="button" data-w="b" aria-pressed="true">Team B wins</button></div>
+<table><thead><tr><th>Your two bets</th><th>Result</th></tr></thead><tbody>
+<tr><td>$100 <b>bonus bet</b> on Team B at 2.80</td><td class="r1"><span class="pos">Wins $180.00</span></td></tr>
+<tr><td>$121.62 <b>of your own money</b> on Team A at 1.48, at another bookie</td><td class="r2"><span class="neg">Loses $121.62</span></td></tr></tbody></table>
+<div class="total" aria-live="polite"><span class="who">Team B won. You keep</span><b>$58.38</b></div>
+</div></div>
+<div class="wrap" style="padding:0">
+<h2>Where the money comes from</h2>
+<p>Not from picking winners. When you bet on both sides, the result stops mattering. The profit is the bonus bet itself: the bookie gave it to you, and covering the other side turns part of it into real money.</p>
+<p>You never keep all of it. In the example above, a $100 bonus bet became $58.38. Better prices and better methods keep more.</p>
+<h2>How the free walkthrough works</h2>
+<ol>
+<li><b>Send your name and email.</b> A person checks each sign-up, usually within a day, then you get a link to choose a password.</li>
+<li><b>Follow the steps in our tracker.</b> It tells you what to look for, and works out how much to put on each side from the prices you type in.</li>
+<li><b>Log what happened.</b> The tracker adds up your real result, wins and losses.</li>
+</ol>
+<p>The walkthrough costs nothing. You do need some money of your own to place the bets, and it stays tied up in your betting accounts until you finish. If you want to keep going after that, there is paid coaching, and we show you the price before you decide.</p>
+<h2>What can go wrong</h2>
+<ul>
+<li><b>Mistakes.</b> Backing the wrong side or missing a term in the offer is an easy way to lose money.</li>
+<li><b>Prices move.</b> If the second price drops before you bet, the two sides no longer balance.</li>
+<li><b>Bookies limit accounts.</b> They can stop giving you offers, and often do.</li>
+</ul>
+<p>We would rather you knew that now. The <a href="/guide/">guide</a> goes through each one and how to avoid it.</p>
+<h2>Free tools and guides</h2>
+<ul class="links">
+<li><a href="/calculator/"><b>Bonus bet calculator</b><span>How much to put on the other side, and what you keep. No sign-up.</span></a></li>
+<li><a href="/guide/"><b>Matched betting in Australia: a beginner's guide</b><span>The whole idea with one example worked through to the cent.</span></a></li>
+<li><a href="/bonus-bets/"><b>How bonus bets work</b><span>Why you can't withdraw them, and which odds keep the most.</span></a></li>
+<li><a href="/lay-betting/"><b>Lay betting, explained</b><span>Betting against something, what liability means and what commission costs.</span></a></li>
+<li><a href="/legal-and-tax/"><b>Is it legal, and is it taxed?</b><span>What the tax office says, and what bookies can do to your account.</span></a></li>
+</ul>
+<section class="end"><h2>Do your first one with help</h2><p>Name and email, about 20 seconds. No payment details.</p><div class="row"><a class="cta" href="/join/">Get the free walkthrough</a></div></section>
+</div>
+</main>
+<footer><div class="wrap wide">
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/join/">Free walkthrough</a></p>
+<p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
+<p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
+<p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
+</div></footer>
+</div>
 
 <div id="cv-bar">
   <button type="button" onclick="cvBack()" aria-label="Back to the coach dashboard">← Back</button>
@@ -1128,6 +1211,7 @@ supa.auth.onAuthStateChange(async(event,session)=>{
   _syncUser=session?.user||null;
   if(COACHVIEW){cvStart();return;}
   updateAuthUI(_syncUser);
+  if(_syncUser)closeFront();
   if(event==='USER_UPDATED'){
     document.getElementById('invite-modal').classList.remove('open');
     toast('Account activated — welcome!','ok');
@@ -4233,5 +4317,6 @@ function clearAgentHistory(){
 }
 </script>
 
+<script src="/site.js?v=1"></script>
 </body>
 </html>
