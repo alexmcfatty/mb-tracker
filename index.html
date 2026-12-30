@@ -201,6 +201,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 #cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
 body.cv #cv-bar{display:flex}
 body:not(.cv) .cv-only{display:none}
+body.cv #learn-tour-row{display:none}
 body.cv .nav{top:46px}
 body.cv #auth-nav,body.cv #scan-btn{display:none}
 body.cv:not(.cv-edit) .nav-tab[data-tab="logbet"],body.cv:not(.cv-edit) .nav-tab[data-tab="settings"]{display:none}
@@ -574,6 +575,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
       <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
+      <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
     <!-- Agent status -->
@@ -1089,11 +1091,32 @@ async function maybeFreeMode(){
     const m=document.getElementById('invite-modal');
     if(m){const t=m.querySelector('p');if(t)t.textContent='Choose a password so you can sign in next time.';m.classList.add('open');}
   }
-  if(!free){if(document.getElementById('tab-course'))location.reload();return;} // upgraded, or someone else signed in
+  if(!free){if(document.getElementById('tab-course'))location.reload();else maybeTour();return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
   const el=document.createElement('script');el.id='free-js';el.src='free-course.js';
   el.onload=()=>window.startFreeCourse();
+  document.body.appendChild(el);
+}
+// Paid accounts: show the tour (app-tour.js) the first time, which means nothing logged yet, here or on the server, and not
+// already seen on this device. Only reads. If the password box is open it waits, as setting the password runs this again.
+let _tourFor='';
+async function maybeTour(){
+  const u=_syncUser;
+  if(!u||COACHVIEW||READONLY||_tourFor===u.id||localStorage.getItem('mb_tour_seen_'+u.id))return;
+  if(ls(K.bets,[]).length||ls(K.bonuses,[]).length||document.querySelector('.modal.open'))return;
+  _tourFor=u.id;
+  const{data,error}=await supa.from('user_data').select('bets:data->bets,bonuses:data->bonuses').eq('user_id',u.id).maybeSingle();
+  if(error){_tourFor='';return;}
+  if(data&&((data.bets||[]).length||(data.bonuses||[]).length))return;
+  if(_syncUser&&_syncUser.id===u.id)openTour();
+}
+function openTour(){
+  if(window.startTour){window.startTour();return;}
+  const el=document.createElement('script');
+  el.src='app-tour.js?v=1';
+  el.onload=()=>window.startTour();
+  el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
 }
 supa.auth.onAuthStateChange(async(event,session)=>{
@@ -3003,7 +3026,7 @@ function renderBkList(){
     <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
     <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
-  </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">No bookies match "${q}"</div>`;
+  </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${q}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
 function removeBookie(id){if(ls(K.bets,[]).some(b=>b.bookieId===id)){toast('Has bets — deactivate instead','warn');return}if(!confirm('Remove?'))return;ss(K.bookies,ls(K.bookies,[]).filter(b=>b.id!==id));renderSettings();toast('Removed')}
