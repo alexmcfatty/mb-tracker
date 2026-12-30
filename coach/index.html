@@ -291,7 +291,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <div id="view-leads" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
         <div style="font-size:18px;font-weight:700">Leads</div>
-        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openRefer()">Referrals</button><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
       </div>
       <div class="lstats" id="lstats"></div>
       <div id="joinfunnel" style="margin:0 0 14px;font-size:12px;color:var(--tx3)"></div>
@@ -389,6 +389,26 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
   </div>
 </div>
 
+<div class="modal" id="refermodal">
+  <div class="mbox lform" style="max-width:520px">
+    <button class="mclose" onclick="leaveRefer()">✕</button>
+    <div class="mtitle">Referrals</div>
+    <div class="msub" style="margin-bottom:12px">While this is on, students who pass the profit mark show up in Today so you can ask them for a mate, and Today tells you when you owe someone a thank you. Nothing is ever sent for you. Amounts are saved privately in your database, never in the code.</div>
+    <div class="msub" id="rf-count" style="margin-bottom:12px"></div>
+    <div class="lgrid2">
+      <div><label>Referrals</label><select id="rf-on"><option value="0">Off</option><option value="1">On</option></select></div>
+      <div><label>Ask once they pass, $ profit</label><input type="number" id="rf-mark" min="0" step="1" inputmode="numeric"></div>
+      <div><label>Thank you to the student, $</label><input type="number" id="rf-reward" min="0" step="1" inputmode="numeric"></div>
+      <div><label>Off the mate's price, $</label><input type="number" id="rf-off" min="0" step="1" inputmode="numeric"></div>
+    </div>
+    <label>Message asking the student</label><textarea id="rf-ask" style="min-height:130px"></textarea>
+    <label>Message they can send their mate</label><textarea id="rf-mate" style="min-height:130px"></textarea>
+    <div class="msub" style="margin-bottom:10px"><b>{name}</b>, <b>{mark}</b>, <b>{reward}</b>, <b>{off}</b> and <b>{link}</b> fill themselves in. Put 0 for nothing off the mate's price, and the words in [square brackets] are left out. Only offer the thank you to people who have already joined. Never use it to get someone to join.</div>
+    <button class="btn btn-p" id="rf-save" style="width:100%;padding:10px" onclick="saveRefer()">Save</button>
+    <div class="auth-err" id="rf-err"></div>
+  </div>
+</div>
+
 <div class="modal" id="botsmodal">
   <div class="mbox" style="max-width:620px">
     <button class="mclose" onclick="closeBots()">✕</button>
@@ -467,6 +487,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       <div><label>Status</label><select id="l-status" onchange="leadStatusChanged()"></select></div>
       <div><label>Sales call done</label><select id="l-call"><option value="0">No</option><option value="1">Yes</option></select></div>
       <div><label>Date joined</label><input type="date" id="l-joined"></div>
+      <div id="l-ref-box" style="display:none"><label>Sent by</label><select id="l-ref"></select></div>
     </div>
     <label>Call link</label><input type="text" id="l-link" autocomplete="off" placeholder="https://">
     <label>Notes</label><textarea id="l-notes"></textarea>
@@ -486,6 +507,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <div class="mtitle" id="d-name"></div>
     <div class="msub" id="d-email"></div>
     <div style="margin:8px 0 10px"><button class="btn btn-p" onclick="openStudentApp(_detail.userId)">📱 Open their app</button></div>
+    <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
     <div class="cp-row">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="cp-badge" id="d-cp">CP 1</span>
@@ -672,6 +694,7 @@ async function loadStudents(){
   _labels={};(lRows||[]).forEach(r=>{_labels[r.user_id]=r;});
   const{data:sRows}=await supa.from('coach_settings').select('key,value');
   const nc=(sRows||[]).find(r=>r.key==='not_counted');if(nc)_emp.notCounted=nc.value||[];
+  readRefer(sRows);
   const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
   const{data:fRows}=await supa.from('free_users').select('user_id');
   _free=new Set((fRows||[]).map(r=>r.user_id));
@@ -1125,6 +1148,7 @@ function todayItems(){
     if(s&&!s.bets.length&&age>=3)left.push('no bets logged');
     if(left.length)add(p.paid&&s?6:3.5,'pipe:'+p.id+':'+left.join(),p.name,'Joined '+_quiet(age)+'. Left to do: '+left.join(', ')+'.',[b('Open',`openPipe('${p.id}')`,1)]);
   });
+  referToday(add,b,red);
   return out.sort((x,y)=>x.rank-y.rank);
 }
 function renderToday(){
@@ -1538,7 +1562,7 @@ function openDetail(idx){
   document.getElementById('d-lastseen').textContent=s.updatedAt?'Last sync: '+new Date(s.updatedAt).toLocaleString('en-AU'):'';
   _refreshCpDoneBtn(s);
   _refreshContactedBtn(s);
-  _refreshLabelControls(s);
+  _refreshLabelControls(s);renderRefer(s);
   if(_acct[s.userId])renderAccount(s);else document.getElementById('d-account').textContent='Checking account…';
   loadAccount(s);
 
@@ -1719,6 +1743,113 @@ async function copyPayMsg(){
   const text=tpl.split('{name}').join(name);
   try{await navigator.clipboard.writeText(text);toast('Payment message copied','ok');}
   catch(e){prompt('Copy this message:',text);}
+}
+
+// ── REFERRALS ─────────────────────────────────────────────────────────────
+// Off until a coach turns it on under Leads > Referrals. A student's code is the first 5 characters of their ID, the same
+// as their S- code, so their link needs no set-up and says nothing about who they are. Who sent a lead is kept in the
+// lead's notes: "Heard of us: ref-1a2b3" from the link, or "Sent by ref-1a2b3." when a coach picks it. Settings, who has
+// been asked and who has been thanked live in coach_settings. Student records are only read here.
+const REF_RE=/\bref-([0-9a-f]{5})\b/i;
+const REFER_ASK="Hey {name}, you've passed {mark} in profit, that's a bloody good effort.\n\nQuick one, is there a mate who'd be good at this? Someone organised who'd actually stick to the steps. If they join, [they get {off} off and ]we'll send you {reward} to say thanks.\n\nEasiest way is to check they're keen, then put the three of us in a chat and I'll take it from there. No stress if nobody comes to mind.";
+const REFER_MATE="Hey mate, I've been learning matched betting with Alex and Lenny. They coach you one on one, and I reckon you'd be good at it.\n\nIt's not free money. You need to be 18+, stay organised, and have some money you could afford to lose. If you join through me [you get {off} off, and ]I get {reward}[ too], just so you know.\n\nWant me to put you in a chat with them? Or have a look at the free walkthrough first: {link}";
+let _refer={on:false},_referLog={asked:{},thanked:{}};
+function readRefer(rows){
+  const v=k=>((rows||[]).find(r=>r.key===k)||{}).value||{},g=v('referral_log');
+  _refer={on:false,...v('referral')};_referLog={asked:g.asked||{},thanked:g.thanked||{}};
+}
+const refCode=s=>'ref-'+String(s.userId).replace(/-/g,'').slice(0,5).toLowerCase();
+const refLink=s=>'https://matchedbtracker.com/join/?src='+refCode(s);
+const refDollars=n=>'$'+Number(n||0).toLocaleString('en-AU');
+function refSender(l){const m=REF_RE.exec(l.notes||'');return m?_students.find(s=>refCode(s)==='ref-'+m[1].toLowerCase())||null:null;}
+const refNote=l=>{const s=_refer.on&&refSender(l);return s?`<div style="font-size:11px;color:var(--tx4)">sent by ${escL(s.displayName)}${l.status!=='Joined'&&_refer.off?' · gets '+refDollars(_refer.off)+' off':''}</div>`:'';};
+// Anyone past the free walkthrough can have a link. Today only suggests asking current students, never someone who has left.
+const refAny=s=>!_free.has(s.userId)&&!labelOf(s.userId).is_test;
+const refCan=s=>refAny(s)&&!isRemoved(s.userId)&&labelOf(s.userId).status==='Active';
+// The biggest round number they have actually passed, so someone on $6,000 isn't congratulated for $1,000
+const refMark=s=>Math.max(Number(_refer.mark)||0,...MONEY_MARKS.filter(m=>s.stats.totalPnl>=m));
+function refFill(tpl,s){
+  const n=/@|…/.test(s.displayName)?'':String(s.displayName||'').trim().split(' ')[0];
+  const v={name:n||'mate',mark:refDollars(refMark(s)),reward:refDollars(_refer.reward),off:refDollars(_refer.off),link:refLink(s)};
+  // [square brackets] hold the wording about money off, left out when there is none
+  return String(tpl).replace(/\[([^\]]*)\]/g,Number(_refer.off)?'$1':'').replace(/\{(name|mark|reward|off|link)\}/g,(_,k)=>v[k]);
+}
+const refPaid=l=>_pipe.some(p=>p.paid&&(p.lead_id===l.id||(p.email&&l.email&&_em(p.email)===_em(l.email))));
+const refOwed=()=>_leads.filter(l=>l.status==='Joined'&&!_referLog.thanked[l.id]&&refSender(l)&&refPaid(l));
+function referToday(add,b,red){
+  if(!_refer.on)return;
+  refOwed().forEach(l=>{const s=refSender(l);
+    add(2,'thank:'+l.id,s.displayName,`Sent you ${l.name}, who has paid. You owe them ${refDollars(_refer.reward)}.`,[b('Mark as sent',`referThanked('${l.id}')`,1),b('Open',`openLead('${l.id}')`)],labelOf(s.userId).coach_email);});
+  // At most two at once, and never someone who is struggling or has gone quiet
+  _students.filter(s=>refCan(s)&&s.stats.totalPnl>=Number(_refer.mark)&&!_referLog.asked[s.userId]&&!red.has(s.userId)
+    &&(currentReview(s)||{}).verdict!=='check_in'&&s.bets.some(x=>x.date&&_daysOld(x.date)<=14)).slice(0,2).forEach(s=>
+    add(4.5,'refer:'+s.userId,s.displayName,`Has passed ${refDollars(refMark(s))} in profit. Good time to ask if a mate would be keen.`,
+      [b('Copy message',`referCopy('${s.userId}','ask')`,1),b('Open',`openDetail(${_students.indexOf(s)})`)],labelOf(s.userId).coach_email));
+}
+function renderRefer(s){
+  const el=document.getElementById('d-refer');
+  if(!_refer.on||!refAny(s)){el.innerHTML='';return;}
+  const sent=_leads.filter(l=>refSender(l)===s),at=_referLog.asked[s.userId];
+  el.innerHTML=`<button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','ask')">Copy referral ask</button>
+    <button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','mate')">Copy message for their mate</button>
+    <button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','link')">Copy their link</button>
+    <div style="color:var(--tx5)">${at?'Asked for a referral '+_quiet(_daysOld(at)):'Not asked for a referral yet'}${sent.length?' · sent '+sent.length+', '+sent.filter(l=>l.status==='Joined').length+' joined':''}</div>`;
+}
+async function referCopy(id,what){
+  const s=_students.find(x=>x.userId===id);if(!s)return;
+  const text=what==='link'?refLink(s):refFill(what==='ask'?_refer.ask||REFER_ASK:_refer.mate||REFER_MATE,s);
+  const early=what==='ask'&&s.stats.totalPnl<Number(_refer.mark);
+  try{await navigator.clipboard.writeText(text);toast(early?'Copied, but they haven\'t passed '+refDollars(_refer.mark)+' yet, so change the first line':'Copied',early?'err':'ok');}
+  catch(e){prompt('Copy this:',text);}
+  if(what==='ask'&&!_referLog.asked[id]&&await referLog('asked',id)){renderToday();if(_detail===s)renderRefer(s);}
+}
+async function referThanked(id){
+  const l=_leads.find(x=>x.id===id),s=l&&refSender(l);if(!s)return;
+  if(confirm('Have you sent '+s.displayName+' their '+refDollars(_refer.reward)+'?')&&await referLog('thanked',id))renderToday();
+}
+// Reads the saved copy first, so two coaches don't wipe each other's ticks
+async function referLog(kind,id){
+  const{data,error}=await supa.from('coach_settings').select('value').eq('key','referral_log').maybeSingle();
+  if(error){toast('Could not save: '+error.message,'err');return false;}
+  const was=(data&&data.value)||{},next={asked:{...was.asked},thanked:{...was.thanked}};
+  next[kind][id]=new Date().toISOString();
+  if(!await saveEmpire('referral_log',next))return false;
+  _referLog=next;return true;
+}
+function openRefer(){
+  const v=(id,x)=>document.getElementById(id).value=x==null?'':x;
+  v('rf-on',_refer.on?'1':'0');v('rf-mark',_refer.mark==null?500:_refer.mark);v('rf-reward',_refer.reward);v('rf-off',_refer.off);
+  v('rf-ask',_refer.ask||REFER_ASK);v('rf-mate',_refer.mate||REFER_MATE);
+  const sent=_leads.filter(refSender);
+  document.getElementById('rf-count').textContent=`So far: ${Object.keys(_referLog.asked).length} asked, ${sent.length} sent to you, ${sent.filter(l=>l.status==='Joined').length} joined, ${refOwed().length} to thank.`;
+  document.getElementById('rf-err').textContent='';
+  document.getElementById('refermodal').classList.add('open');formOpened('refermodal');
+}
+function closeRefer(){document.getElementById('refermodal').classList.remove('open');}
+function leaveRefer(){if(formLeaveOk('refermodal'))closeRefer();}
+async function saveRefer(){
+  const g=id=>document.getElementById(id).value.trim(),err=document.getElementById('rf-err');err.textContent='';
+  const n=id=>g(id)===''?null:Number(g(id)),on=g('rf-on')==='1';
+  const next={on,mark:n('rf-mark'),reward:n('rf-reward'),off:n('rf-off'),ask:g('rf-ask'),mate:g('rf-mate')};
+  if([next.mark,next.reward,next.off].some(x=>x!==null&&!(x>=0))){err.textContent='Amounts need to be positive numbers.';return;}
+  if(on&&([next.mark,next.reward,next.off].includes(null)||!next.ask||!next.mate)){err.textContent='Fill in every box before turning this on.';return;}
+  const btn=document.getElementById('rf-save');btn.disabled=true;
+  const ok=await saveEmpire('referral',next);btn.disabled=false;
+  if(ok){_refer=next;closeRefer();renderLeads();toast(on?'Referrals are on':'Saved, referrals are off','ok');}
+}
+// "Sent by" on a lead. Notes are only touched if the choice was changed.
+let _sentByWas='';
+function fillSentBy(l){
+  const s=l&&refSender(l),sel=document.getElementById('l-ref');
+  sel.innerHTML='<option value="">Nobody</option>'+_students.filter(x=>x===s||refAny(x)).map(x=>`<option value="${refCode(x)}">${escL(x.displayName)}</option>`).join('');
+  sel.value=_sentByWas=s?refCode(s):'';
+  document.getElementById('l-ref-box').style.display=_refer.on?'block':'none';
+}
+function sentByNotes(notes){
+  const c=document.getElementById('l-ref').value;
+  if(c===_sentByWas)return notes;
+  const left=notes.replace(/\s*Sent by ref-[0-9a-f]{5}\./ig,'').replace(new RegExp(REF_RE.source,'ig'),'friend').trim();
+  return c?(left+' Sent by '+c+'.').trim():left;
 }
 
 // ── COPY FOR BOTS ─────────────────────────────────────────────────────────
@@ -1937,6 +2068,7 @@ let _leads=[],_leadEditId=null,_leadsLoaded=false;
 // Web sign-ups all carry the source "Free sign-up", which the approval steps rely on. The platform they came from is
 // in the notes ("Heard of us: tiktok-v12"), so work the channel out from there.
 function leadChannel(l){
+  if(REF_RE.test(l.notes||''))return 'Referral';
   if(l.source!=='Free sign-up')return l.source||'Unknown';
   const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase():'';
   if(/^(tiktok|tt)(?![a-z])/.test(tag))return 'TikTok';
@@ -2086,7 +2218,7 @@ function renderLeads(){
     (!q||[l.name,l.phone,l.email,l.notes,botCode('L',l.id)].some(x=>(x||'').toLowerCase().includes(q))));
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
     <td data-l="Lead date">${fmtLD(l.lead_date)}</td><td class="c-wide c-name" style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td${l.phone?' data-l="Phone"':''}>${escL(l.phone)}</td><td${l.email?' data-l="Email"':''}>${escL(l.email)}</td>
-    <td${l.source?' data-l="Source"':''}>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}</td><td data-l="Status" onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td${l.source?' data-l="Source"':''}>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}${refNote(l)}</td><td data-l="Status" onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td data-l="Sales call">${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
     <td${l.call_link?' data-l="Call link"':''} onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
     <td class="lnotes c-wide">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td${l.date_joined?' data-l="Joined"':''}>${fmtLD(l.date_joined)}</td></tr>`).join(''):
@@ -2155,6 +2287,7 @@ function openLead(id){
   document.getElementById('l-joined').value=l?(l.date_joined||''):'';
   document.getElementById('l-link').value=l?(l.call_link||''):'';
   document.getElementById('l-notes').value=l?(l.notes||''):'';
+  fillSentBy(l);
   document.getElementById('l-err').textContent='';
   document.getElementById('l-save').disabled=false;
   document.getElementById('l-del').style.display=l?'block':'none';
@@ -2183,10 +2316,11 @@ async function saveLead(){
     status:document.getElementById('l-status').value,
     sales_call:document.getElementById('l-call').value==='1',
     call_link:document.getElementById('l-link').value.trim()||null,
-    notes:document.getElementById('l-notes').value.trim()||null,
+    notes:sentByNotes(document.getElementById('l-notes').value.trim())||null,
     date_joined:document.getElementById('l-joined').value||null,
     updated_at:new Date().toISOString()
   };
+  if(!rec.source&&REF_RE.test(rec.notes||''))rec.source='Referral';
   const btn=document.getElementById('l-save');btn.disabled=true;
   let res;
   if(_leadEditId)res=await supa.from('leads').update(rec).eq('id',_leadEditId);
