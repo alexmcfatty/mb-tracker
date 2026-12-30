@@ -65,6 +65,15 @@ footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--bdr);font-siz
   <div id="note" class="small" role="status"></div>
   <div id="verify"></div>
   <div id="list"></div>
+  <section id="friends" class="card" hidden>
+    <h2 style="font-size:17px">Friends' offers</h2>
+    <p class="small">Only you see this. It's for friends who hold and bet on their own accounts. They set up the forwarding themselves, for bookie offer emails only.</p>
+    <div id="fnote" class="small" role="status"></div>
+    <div id="flist"></div>
+    <form id="fform"><label>Add a friend<input id="fname" maxlength="40" placeholder="First name" autocomplete="off" required></label>
+    <div class="row"><button class="main" id="fgo">Add friend</button></div></form>
+    <div id="fpeople"></div>
+  </section>
   <div class="card"><details id="setup">
     <summary>Connect your email (about 2 minutes)</summary>
     <p style="margin-top:10px">Your private address. Keep it to yourself:</p>
@@ -137,7 +146,7 @@ $('npform').onsubmit=async e=>{
     }
     const{error}=await supa.auth.updateUser({password:$('np').value});
     if(error)throw error;
-    $('np').value='';recovering=false;show();load();
+    $('np').value='';recovering=false;show();load();loadFriends();
   }catch(err){$('npmsg').textContent=err.message;}
   $('npgo').disabled=false;
 };
@@ -184,14 +193,85 @@ async function load(){
     :[el('p','No offers yet. Connect your email below and they will show up here.')]));
   if(!rows.length)$('setup').open=true;
 }
+
+// ---- Friends' offers: only for coaches, and only the friends they added (enforced by the database) ----
+const COLS='id,friend_id,kind,bookie,deposit,bonus,match_pct,expires,summary,verify_code,verify_link,status,received_at';
+const day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+function copyButton(label,text){
+  const b=button(label,async()=>{
+    try{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent=label,1500);}
+    catch(e){prompt('Copy this:',text);}
+  });return b;
+}
+const setupText=addr=>`To get a heads up when your bookies send you a deposit offer, forward those emails to this private address:\n\n${addr}\n\nIn Gmail on a computer:\n1. Settings, See all settings, Forwarding and POP/IMAP, Add a forwarding address. Paste the address.\n2. Tell me when that's done and I'll send you the confirmation code.\n3. Leave forwarding for all mail off. Go to Filters and blocked addresses, Create a new filter. In From put your bookies' offer senders, and in Subject put: deposit OR bonus\n4. Create filter, tick Forward it to, and pick the address.\n\nOnly forward bookie offers, never login codes or password resets. Set this up yourself, on your own email and accounts. To stop, turn the forwarding off. 18+ only. Gambling Help Online is free, 24/7: 1800 858 858.`;
+const offerText=(name,o)=>`Hey ${name}, you've got a deposit offer from ${o.bookie||'one of your bookies'}${o.deposit!=null?': deposit $'+o.deposit:''}${o.bonus!=null?(o.deposit!=null?', ':': ')+'bonus $'+o.bonus:''}${o.expires?', ends '+day(o.expires):''}. Check the terms in your email first.`;
+async function friendStatus(id,status){
+  const{error}=await supa.from('friend_offers').update({status}).eq('id',id);
+  await loadFriends();if(error)$('fnote').textContent='Could not save that. Try again.';
+}
+$('fform').onsubmit=async e=>{
+  e.preventDefault();const name=$('fname').value.trim();if(!name)return;
+  $('fgo').disabled=true;
+  const{error}=await supa.from('friend_inboxes').insert({name});
+  if(!error)$('fname').value='';
+  await loadFriends();if(error)$('fnote').textContent='Could not add them. Try again.';
+  $('fgo').disabled=false;
+};
+async function removeFriend(f){
+  if(!confirm('Remove '+f.name+' and their offers from this list? Ask them to turn off their forwarding too.'))return;
+  const{error}=await supa.from('friend_inboxes').delete().eq('id',f.id);
+  await loadFriends();if(error)$('fnote').textContent='Could not remove them. Try again.';
+}
+async function loadFriends(){
+  if(!user||recovering)return;
+  const who=user.id;
+  const{data:coach}=await supa.rpc('is_coach');
+  if(!user||user.id!==who)return;
+  $('friends').hidden=coach!==true;
+  if(coach!==true)return;
+  const[p,o]=await Promise.all([
+    supa.from('friend_inboxes').select('id,name,token').order('name'),
+    supa.from('friend_offers').select(COLS).neq('status','dismissed').order('received_at',{ascending:false}).limit(200)]);
+  if(!user||user.id!==who)return;
+  if(p.error||o.error){$('fnote').textContent='Could not load friends. Refresh to try again.';return;}
+  $('fnote').textContent='';
+  const today=new Date().toISOString().slice(0,10),people=p.data||[],byId=new Map(people.map(f=>[f.id,f]));
+  const live=(o.data||[]).filter(x=>byId.has(x.friend_id)&&!(x.expires&&x.expires<today));
+  const codes=live.filter(x=>x.kind==='verify'&&x.status==='new'&&Date.now()-Date.parse(x.received_at)<48*3600*1000);
+  const offers=live.filter(x=>x.kind==='offer').sort((a,b)=>(a.status==='done')-(b.status==='done'));
+  const cards=codes.map(v=>{
+    const f=byId.get(v.friend_id),d=el('div',null,'card');
+    d.append(el('b',f.name+': Gmail forwarding code'),el('div',v.verify_code?'Send them this code: '+v.verify_code:'Send them the confirmation link.'));
+    const row=el('div',null,'row');
+    const send=v.verify_code||(/^https:\/\/mail-settings\.google\.com\//.test(v.verify_link||'')?v.verify_link:'');
+    if(send)row.append(copyButton(v.verify_code?'Copy code':'Copy link',send));
+    row.append(button('Done',()=>friendStatus(v.id,'done')));d.append(row);return d;});
+  offers.forEach(x=>{
+    const f=byId.get(x.friend_id),done=x.status==='done',d=el('div',null,'card'+(done?' dim':''));
+    const money=[x.deposit!=null?'Deposit $'+x.deposit:'',x.bonus!=null?'bonus $'+x.bonus:''].filter(Boolean).join(' → ');
+    d.append(el('b',f.name+' · '+(x.bookie||'Unknown bookie')+(money?': '+money:'')));
+    if(x.summary)d.append(el('p',x.summary));
+    d.append(el('div',(x.expires?'Ends '+day(x.expires):'No end date found')+(done?' · told them':''),'small'));
+    const row=el('div',null,'row');
+    if(!done)row.append(copyButton('Copy message',offerText(f.name,x)),button('Told them',()=>friendStatus(x.id,'done')));
+    row.append(button('Dismiss',()=>friendStatus(x.id,'dismissed')));d.append(row);cards.push(d);
+  });
+  $('flist').replaceChildren(...(cards.length||!people.length?cards:[el('p','No offers from friends yet.')]));
+  $('fpeople').replaceChildren(...people.map(f=>{
+    const addr=MAILBOX.replace('@','+'+f.token+'@'),d=el('details');d.style.marginTop='12px';
+    d.append(el('summary',f.name),el('code',addr));
+    const row=el('div',null,'row');row.append(copyButton('Copy setup steps',setupText(addr)),button('Remove',()=>removeFriend(f)));
+    d.append(row);return d;}));
+}
+
 show();
 supa.auth.onAuthStateChange((event,session)=>{
   const before=user&&user.id;user=session?session.user:null;
-  if(!user||user.id!==before){$('list').replaceChildren();$('verify').replaceChildren();$('addr').textContent='';$('note').textContent='';$('title').textContent='Deposit offers';}
+  if(!user||user.id!==before){$('list').replaceChildren();$('verify').replaceChildren();$('addr').textContent='';$('note').textContent='';$('title').textContent='Deposit offers';$('friends').hidden=true;$('flist').replaceChildren();$('fpeople').replaceChildren();$('fnote').textContent='';$('fname').value='';}
   show();
-  if(user&&user.id!==before)setTimeout(load,0);
+  if(user&&user.id!==before)setTimeout(()=>{load();loadFriends();},0);
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadFriends();}});
 </script>
 </body>
 </html>
