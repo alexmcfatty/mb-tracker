@@ -8,7 +8,7 @@
 // Deploy WITHOUT JWT check (the script has no Supabase login):  supabase functions deploy deposit-offers --no-verify-jwt
 // Secrets needed:  INBOX_SECRET (long random text, 24+ characters, same as in the Google script), ANTHROPIC_API_KEY (same as coach-chat)
 // Provided automatically: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-// Needs supabase/deposit_offers.sql run once.
+// Needs supabase/deposit_offers.sql and supabase/friend_offers.sql run once, before this is deployed.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -88,8 +88,14 @@ Deno.serve(async (req) => {
   // 1. Whose address is it?
   const { data: addr, error: aErr } = await admin.from("inbox_addresses").select("user_id").eq("token", token).maybeSingle();
   if (aErr) return fail(500, "lookup failed"); // the script retries
-  if (!addr) return ok("unknown address");
-  const userId = addr.user_id as string;
+  // An app user's address saves to their own offers. A friend's address (no login) saves to the coach's friends list.
+  let table = "deposit_offers", ownerCol = "user_id", ownerId = addr?.user_id as string;
+  if (!addr) {
+    const { data: friend, error: fErr } = await admin.from("friend_inboxes").select("id").eq("token", token).maybeSingle();
+    if (fErr) return fail(500, "lookup failed");
+    if (!friend) return ok("unknown address");
+    table = "friend_offers"; ownerCol = "friend_id"; ownerId = friend.id as string;
+  }
 
   // 2. The email text.
   const html = typeof mail.html === "string" ? mail.html : "";
@@ -102,10 +108,10 @@ Deno.serve(async (req) => {
     const code = body.match(/confirmation code[^0-9]{0,60}(\d{5,10})/i)?.[1] || body.match(/\b(\d{9})\b/)?.[1] || null;
     const link = (html + " " + plain).match(/https:\/\/mail-settings\.google\.com\/mail\/vf-[^\s"'<>)\\]+/i)?.[0] || null;
     if (code || link) {
-      const { error } = await admin.from("deposit_offers").upsert({
-        user_id: userId, kind: "verify", bookie: "Gmail", summary: "Gmail wants you to confirm forwarding to this address.",
+      const { error } = await admin.from(table).upsert({
+        [ownerCol]: ownerId, kind: "verify", bookie: "Gmail", summary: "Gmail wants you to confirm forwarding to this address.",
         verify_code: code, verify_link: link, sender: "google.com", dedupe_key: "verify:" + (code || emailId),
-      }, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+      }, { onConflict: ownerCol + ",dedupe_key", ignoreDuplicates: true });
       if (error) return fail(500, "save failed");
       return ok("verify saved");
     }
@@ -141,10 +147,10 @@ Deno.serve(async (req) => {
   if (!bookie && deposit === null && bonus === null) return ok("nothing usable");
 
   const key = [(bookie || "").toLowerCase().replace(/[^a-z0-9]/g, ""), deposit ?? "", bonus ?? "", expires ?? ""].join("|");
-  const { error } = await admin.from("deposit_offers").upsert({
-    user_id: userId, kind: "offer", bookie, deposit, bonus, match_pct: matchPct, expires,
+  const { error } = await admin.from(table).upsert({
+    [ownerCol]: ownerId, kind: "offer", bookie, deposit, bonus, match_pct: matchPct, expires,
     summary: text(out.summary, 200), confidence, sender: senderDomain(from), dedupe_key: key,
-  }, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+  }, { onConflict: ownerCol + ",dedupe_key", ignoreDuplicates: true });
   if (error) return fail(500, "save failed");
   return ok("offer saved");
 });
