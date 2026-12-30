@@ -1138,10 +1138,15 @@ async function loadAccount(s){
 // ── WEEKLY REPORTS (written each Sunday by the weekly-checkpoint-report task; coaches only) ──
 const VERDICTS={ready:['Ready to bump','var(--g)'],not_yet:['Not yet','var(--am)'],check_in:['Needs a check-in','var(--r)']};
 let _reports={},_reportsErr=null;   // userId -> newest first
+let _nowReviews={},_reviewing=new Set();   // latest mid-week review per student, and the ones being written
 async function loadReports(){
   const since=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
-  const{data,error}=await supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details').gte('week_of',since).order('week_of',{ascending:false});
+  const{data,error}=await supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details,created_at').gte('week_of',since).order('week_of',{ascending:false});
   _reports={};_reportsErr=error?error.message:null;
+  // Mid-week reviews from the Review now button. Fine if the table isn't created yet.
+  const{data:nRows,error:nErr}=await supa.from('review_now').select('user_id,created_at,checkpoint,verdict,summary,student_message');
+  if(nErr)console.warn('Review now:',nErr.message);
+  _nowReviews={};(nRows||[]).forEach(r=>{_nowReviews[r.user_id]=r;});
   if(error)return;
   (data||[]).forEach(r=>{(_reports[r.user_id]=_reports[r.user_id]||[]).push(r);});
 }
@@ -1150,19 +1155,49 @@ function _reportBlock(r,full){
   const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'];
   const head=document.createElement('div');
   const b=document.createElement('b');b.style.color=v[1];b.textContent=v[0];
-  head.append(b,document.createTextNode(' · week of '+new Date(r.week_of+'T00:00:00').toLocaleDateString('en-AU')+(r.checkpoint?' · CP'+r.checkpoint:'')));
+  head.append(b,document.createTextNode(' · '+(r.week_of?'week of '+new Date(r.week_of+'T00:00:00').toLocaleDateString('en-AU'):'reviewed '+new Date(r.created_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+(r.checkpoint?' · CP'+r.checkpoint:'')));
   const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;color:var(--tx2,var(--tx))';t.textContent=r.summary;
   box.append(head,t);
+  if(r.student_message){
+    const m=document.createElement('div');m.style.cssText='white-space:pre-wrap;margin-top:8px;padding:8px 10px;border-left:2px solid var(--bdr);color:var(--tx2,var(--tx))';m.textContent=r.student_message;
+    const c=document.createElement('button');c.className='btn btn-s btn-xs';c.style.marginTop='6px';c.textContent='Copy message for them';
+    c.onclick=async()=>{try{await navigator.clipboard.writeText(r.student_message);toast('Copied','ok');}catch(e){toast('Could not copy. Select the text instead.','warn');}};
+    box.append(m,c);
+  }
   return box;
+}
+// Fresh review of one student, for when they ask to move up mid-week. It only recommends: Forward still moves them.
+async function reviewNow(s){
+  if(_reviewing.has(s.userId))return;
+  _reviewing.add(s.userId);renderWeekly(s);
+  let msg='';
+  try{
+    const{data,error}=await supa.functions.invoke('review-now',{body:{user_id:s.userId}});
+    if(error){msg='Could not reach the reviewer. Try again.';try{const j=await error.context.json();if(j&&j.error)msg=j.error;}catch(e){}}
+    else if(!data||!data.review)msg=(data&&data.error)||'No review came back. Try again.';
+    else{_nowReviews[s.userId]=data.review;toast('Review ready for '+s.displayName,'ok');}
+  }catch(e){msg='Could not reach the reviewer. Try again.';}
+  _reviewing.delete(s.userId);
+  if(msg)toast(msg,'err');
+  if(_detail&&_detail.userId===s.userId)renderWeekly(_detail);
 }
 function renderWeekly(s){
   const el=document.getElementById('d-weekly');if(!el)return;
   if(_reportsErr){el.textContent='';return;}
   const list=_reports[s.userId]||[];
-  const head=document.createElement('div');head.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';
-  head.textContent='Weekly report';
-  if(!list.length){const n=document.createElement('div');n.style.color='var(--tx5)';n.textContent='No weekly report yet. They are written each Sunday.';el.replaceChildren(head,n);return;}
-  const parts=[head,_reportBlock(list[0])];
+  const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px';
+  const ht=document.createElement('div');ht.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';ht.textContent='Reviews';
+  head.append(ht);
+  const parts=[head],busy=_reviewing.has(s.userId);
+  if(!isRemoved(s.userId)){
+    const b=document.createElement('button');b.className='btn btn-s btn-xs';b.disabled=busy;b.textContent=busy?'Reviewing…':'Review now';b.onclick=()=>reviewNow(s);head.append(b);
+  }
+  if(busy){const w=document.createElement('div');w.style.color='var(--tx4)';w.textContent='Checking their last 7 days against their checkpoint. This can take a minute.';parts.push(w);}
+  // A mid-week review shows until the next Sunday report replaces it
+  const now=_nowReviews[s.userId];
+  if(now&&(!list.length||new Date(now.created_at)>new Date(list[0].created_at)))parts.push(_reportBlock(now));
+  if(!list.length){const n=document.createElement('div');n.style.color='var(--tx5)';n.textContent='No weekly report yet. They are written each Sunday.';el.replaceChildren(...parts,n);return;}
+  parts.push(_reportBlock(list[0]));
   if(list.length>1){
     const d=document.createElement('details');d.style.marginTop='6px';
     const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;color:var(--tx4)';sm.textContent='Earlier weeks ('+(list.length-1)+')';
