@@ -1180,9 +1180,16 @@ async function supaSync(){
 // ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
 // signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
 const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct'];
+// Another tab may have switched the device over already. This tab must still forget what it was holding for the last person,
+// or their unsent changes would count as this person's and be saved over their settings.
+let _tabFor=null;
+function _forget(){
+  _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
+  _agentHistory=[];_studentProfile='';
+}
 function claimDevice(id){
   const was=localStorage.getItem(OWNER_KEY);
-  if(was===id)return true;
+  if(was===id){if(_tabFor&&_tabFor!==id)_forget();_tabFor=id;return true;}
   if(was){
     const moved=[];
     try{
@@ -1199,12 +1206,11 @@ function claimDevice(id){
       const kept='mb_kept_'+id+'_'+k,v=localStorage.getItem(kept);if(v===null)return;
       localStorage.removeItem(kept);localStorage.setItem(k,v);
     });
-    _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
-    _agentHistory=[];_studentProfile='';
+    _forget();
   }
   // Never marked before, but there are bets here: they may be from another account that signed out before this was added
   else if(_ownRows().length)localStorage.setItem(UNSURE_KEY,now());
-  localStorage.setItem(OWNER_KEY,id);
+  localStorage.setItem(OWNER_KEY,id);_tabFor=id;
   return true;
 }
 const UNSURE_KEY='mb_unsure',ROW_KEYS=['bets','bonuses','txns','bankTxns'];
