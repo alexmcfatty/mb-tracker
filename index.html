@@ -1035,8 +1035,16 @@ function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp'
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 // For a record's id inside a button's own code, such as onclick="editBet('...')": esc() alone isn't enough there. Normal ids come out unchanged
 function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
-function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
-function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
+// Looks a bookie or promo up by id for display. The list is only re-read when it has changed, because reading it
+// again for every bet is slow. Read only: to change a record, use ls() and ss().
+const _byId={};
+function findById(k,id){
+  const raw=localStorage.getItem(k);let c=_byId[k];
+  if(!c||c.raw!==raw){c=_byId[k]={raw,m:new Map()};ls(k,[]).forEach(x=>{if(!c.m.has(x.id))c.m.set(x.id,x)})}
+  return c.m.get(id);
+}
+function bkName(id){const b=findById(K.bookies,id);return b?(b.alias||b.name):'?'}
+function prName(id){const p=findById(K.promos,id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
 function betPnl(b){if(b.result==='Win')return(b.fixedOdds-1)*b.stake;if(b.result==='Loss')return b.betCategory==='bonus'?0:-b.stake;if(b.result==='Bonus')return-b.stake;return 0}
 function applyBetPnlToBalance(bet,mult){
@@ -1047,9 +1055,8 @@ function applyBetPnlToBalance(bet,mult){
   ss(K.balances,bals);
 }
 function betEV(b,cfg){
-  const c=cfg||ls(K.settings,DEF_SETTINGS);
   if(b.betCategory==='non-promo'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
-  const pr=ls(K.promos,[]).find(p=>p.id===b.promoId);
+  const pr=findById(K.promos,b.promoId);
   if(pr&&pr.evMode==='formula'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
   return(pr&&pr.ev?pr.ev/100:0)*b.stake;
 }
@@ -2762,9 +2769,12 @@ function renderMonthlyData(bets,bonuses,cfg){
   const months=[];
   let d=new Date(minD.getFullYear(),minD.getMonth(),1);
   while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:d.toLocaleDateString('en-AU',{month:'short',year:'numeric'})});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  // Sort everything into months once, instead of going through every bet for every month
+  const byMonth=(list,f)=>{const g={};list.forEach(b=>{const dd=new Date(f(b)),k=dd.getFullYear()+'-'+dd.getMonth();(g[k]=g[k]||[]).push(b)});return g};
+  const betsIn=byMonth(bets,b=>b.date),bonusesIn=byMonth(bonuses,b=>b.createdAt);
   const rows=months.map(mo=>{
-    const mb=bets.filter(b=>{const dd=new Date(b.date);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m});
-    const mn=bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m&&b.result!=='Pending'});
+    const mb=betsIn[mo.y+'-'+mo.m]||[];
+    const mn=(bonusesIn[mo.y+'-'+mo.m]||[]).filter(b=>b.result!=='Pending');
     const nv=mb.filter(b=>b.result!=='Void');
     const dmE=depositEV(bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m}),dmR);
     if(!nv.length&&!mn.length&&!dmE)return null;
