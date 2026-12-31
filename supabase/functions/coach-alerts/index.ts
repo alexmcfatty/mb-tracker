@@ -38,6 +38,7 @@ const DAY = 86400000;
 const DEFAULTS: Record<string, boolean> = {
   new_signup: true, waiting: true, way_out: true, bonus_low: true, out_range: false,
   first_bet: false, daily_brief: true, smoke_fail: true, weekly_review: true,
+  trouble: true, // the AI coach or password emails failing for students
 };
 // Minimum seconds between runs of each scheduled mode
 const GATE: Record<string, number> = { scan: 240, smoke: 1500, brief: 21600 };
@@ -93,7 +94,12 @@ async function loadStudents() {
   ((settings?.[0]?.value as string[]) || []).forEach((id) => skip.add(id));
   (labels || []).forEach((r: { user_id: string; is_test: boolean }) => { if (r.is_test) skip.add(r.user_id); });
   const coachEmails = new Set((coaches || []).map((r: { email: string }) => r.email.toLowerCase()));
-  return { rows: (rows || []).filter((r: { user_id: string }) => !skip.has(r.user_id)), coachEmails };
+  const kept = (rows || []).filter((r: { user_id: string }) => !skip.has(r.user_id));
+  // Bets and bonuses a student removed stay in their data, marked deleted. They don't count here.
+  for (const r of kept as { data: Record<string, { deleted?: boolean }[]> | null }[]) {
+    for (const k of ["bets", "bonuses"]) if (Array.isArray(r.data?.[k])) r.data![k] = r.data![k].filter((x) => !x.deleted);
+  }
+  return { rows: kept, coachEmails };
 }
 
 // Bets and bonuses that broke the price rules in the last `days`
@@ -104,12 +110,14 @@ async function criteriaFindings(days: number, on: Record<string, boolean>) {
   for (const r of rows as { user_id: string; data: Record<string, unknown[]> }[]) {
     const bets = (r.data?.bets || []) as Record<string, unknown>[];
     const bonuses = (r.data?.bonuses || []) as Record<string, unknown>[];
+    const books = new Map(((r.data?.bookies || []) as { id: string; name?: string; alias?: string }[]).map((k) => [k.id, k.alias || k.name || ""]));
+    const at = (id: unknown) => books.get(String(id)) ? ` at ${books.get(String(id))}` : "";
     const hits: Alert[] = [];
     for (const b of bets) {
       const date = String(b.date || "");
       const odds = Number(b.fixedOdds);
       if (!date || !odds || b.result === "Void" || b.betCategory === "bonus" || new Date(date).getTime() < since) continue;
-      const bookie = b.bookie ? ` at ${b.bookie}` : "";
+      const bookie = at(b.bookieId);
       if (odds >= ODDS_WAY_OUT) {
         if (on.way_out) hits.push({ kind: "way_out", key: `way:${r.user_id}:${b.id}`, text: `bet${bookie} at $${odds} on ${date}, way outside the $${ODDS_MIN}-$${ODDS_MAX} rule` });
       } else if (odds < ODDS_MIN || odds > ODDS_MAX) {
@@ -120,7 +128,7 @@ async function criteriaFindings(days: number, on: Record<string, boolean>) {
       const created = String(b.createdAt || "");
       const odds = Number(b.fixedOdds);
       if (!on.bonus_low || !created || !b.layStake || !odds || b.sourceType === "deposit_match" || new Date(created).getTime() < since) continue;
-      if (odds < BONUS_ODDS_MIN) hits.push({ kind: "bonus_low", key: `bonus:${r.user_id}:${b.id}`, text: `bonus bet backed at $${odds}, under the $${BONUS_ODDS_MIN} minimum` });
+      if (odds < BONUS_ODDS_MIN) hits.push({ kind: "bonus_low", key: `bonus:${r.user_id}:${b.id}`, text: `bonus bet${at(b.bookieId)} backed at $${odds}, under the $${BONUS_ODDS_MIN} minimum` });
     }
     if (!hits.length) continue;
     const w = await who(r.user_id);
@@ -149,6 +157,10 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
   if (prefs.on.weekly_review) {
     try { alerts.push(...await weeklyReviews()); } catch (e) { console.error((e as Error).message); }
   }
+  // Things that broke for a student. A problem here must not stop the other alerts.
+  if (prefs.on.trouble) {
+    try { alerts.push(...await troubleAlerts()); } catch (e) { console.error((e as Error).message); }
+  }
   // First bet
   if (prefs.on.first_bet) {
     const { rows } = await loadStudents();
@@ -160,6 +172,34 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
     }
   }
   return alerts;
+}
+
+// Failures noted by coach-chat and forgot-password in coach_alert_log, as "trouble:<what>:<id>" with the reason.
+// One message per problem, then quiet for 3 hours. A single AI hiccup is ignored unless the reason won't fix itself.
+const TROUBLE: Record<string, { say: (n: number) => string; ignoreOne: boolean }> = {
+  ai: { say: (n) => `🚨 The AI coach is failing. ${n} ${n === 1 ? "request" : "requests"} from students failed in the last hour.`, ignoreOne: true },
+  reset: { say: (n) => `🚨 A "Forgot password?" email did not go out (${n} in the last hour). A student may be stuck. You can reset it from their profile.`, ignoreOne: false },
+};
+const WONT_FIX_ITSELF = /credit|billing|api.?key|authentication|permission|not_found|model|knowledge base|not set up/i;
+function troubleHint(note: string) {
+  if (/credit|billing/i.test(note)) return "\nFix: top up at console.anthropic.com, Billing.";
+  if (/api.?key|authentication/i.test(note)) return "\nFix: check ANTHROPIC_API_KEY in Supabase, Edge Functions, Secrets.";
+  return "";
+}
+async function troubleAlerts(): Promise<Alert[]> {
+  const now = Date.now(), out: Alert[] = [];
+  const { data, error } = await admin.from("coach_alert_log").select("key,note,sent_at").like("key", "trouble%")
+    .gte("sent_at", new Date(now - 3 * 3600000).toISOString()).order("sent_at", { ascending: false });
+  if (error) throw new Error("trouble: " + error.message);
+  const rows = (data || []) as { key: string; note: string | null; sent_at: string }[];
+  for (const [what, t] of Object.entries(TROUBLE)) {
+    if (rows.some((r) => r.key.startsWith(`troublesent:${what}:`))) continue;
+    const hits = rows.filter((r) => r.key.startsWith(`trouble:${what}:`) && now - new Date(r.sent_at).getTime() < 3600000);
+    if (!hits.length || (t.ignoreOne && hits.length < 2 && !WONT_FIX_ITSELF.test(hits[0].note || ""))) continue;
+    const why = hits[0].note || "Unknown";
+    out.push({ kind: "trouble", key: `troublesent:${what}:${hits[0].sent_at}`, text: `${t.say(hits.length)}\nReason: ${why}${troubleHint(why)}\nYou'll hear again in 3 hours if it is still failing.` });
+  }
+  return out;
 }
 
 // Weekly reviews: the Sunday write-ups in weekly_reports, one message per student, to the coach only.
@@ -219,7 +259,7 @@ async function briefText(): Promise<string> {
   if (new Date(now).getUTCDay() === 0) {
     const { count: written, error } = await admin.from("weekly_reports").select("user_id", { count: "exact", head: true }).gte("created_at", new Date(now - 2 * DAY).toISOString());
     if (error) lines.push("⚠️ Couldn't check this week's student reviews.");
-    else if (!written) lines.push("⚠️ This week's student reviews were not written. Open Claude on the Mac and run weekly-checkpoint-report.");
+    else if (!written) lines.push("⚠️ This week's student reviews were not written. Ask Claude in your project to run the Sunday student reviews.");
   }
   return lines.join("\n");
 }
@@ -230,7 +270,7 @@ async function smokeFailures(): Promise<string[]> {
   let acorn: { parse: (s: string, o: Record<string, unknown>) => unknown } | null = null;
   try { acorn = (await import("https://esm.sh/acorn@8.12.1")) as unknown as typeof acorn; } catch (_e) { /* parsing check skipped */ }
   const pages: [string, string][] = [["/", "MB TRACKER"], ["/join/", "Get your spot"], ["/coach/", "Coach Dashboard"],
-    ["/privacy/", "Privacy Policy"], ["/terms/", "Terms and Conditions"], ["/refunds/", "Refund Policy"], ["/free-course.js", "startFreeCourse"]];
+    ["/privacy/", "Privacy Policy"], ["/terms/", "Terms and Conditions"], ["/refunds/", "Refund Policy"], ["/reset/", "Forgot your password?"], ["/free-course.js", "startFreeCourse"]];
   for (const [path, marker] of pages) {
     try {
       const r = await fetch(SITE + path + "?smoke=" + Date.now());
@@ -248,6 +288,13 @@ async function smokeFailures(): Promise<string[]> {
   }
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const base = Deno.env.get("SUPABASE_URL")!;
+  // Called without a student signed in, so the right answer is a polite no. Nothing is sent and no AI is used.
+  for (const [fn, status, what] of [["coach-chat", 401, "AI coach"], ["forgot-password", 400, "forgot password"]] as [string, number, string][]) {
+    try {
+      const r = await fetch(`${base}/functions/v1/${fn}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${anon}` }, body: "{}" });
+      if (r.status !== status) bad.push(`${what} endpoint gave an unexpected answer (${r.status})`);
+    } catch (e) { bad.push(`${what} endpoint unreachable (${(e as Error).message})`); }
+  }
   try {
     const r = await fetch(`${base}/functions/v1/free-signup`, {
       method: "POST", headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${anon}` },

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a new password | MB Tracker</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="/icon-192.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Manrope',sans-serif;background:linear-gradient(180deg,#15171a 0,#0b0c0e 380px) fixed;color:#f5f6f7;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:32px 18px}
+main{width:100%;max-width:440px}
+.brand{font-family:'Unbounded',sans-serif;font-size:14px;font-style:italic;font-weight:600;border-left:3px solid #ff3b2f;padding:2px 0 2px 10px}
+h1{font-family:'Unbounded',sans-serif;font-weight:500;font-size:28px;margin:28px 0 12px;letter-spacing:-.02em}
+p{color:#9ea3aa;line-height:1.7;margin-bottom:18px;font-size:14px}
+label{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#7f858d;margin:14px 0 6px}
+input[type=text],input[type=email],input[type=tel]{width:100%;background:#0e1013;border:1px solid #272a30;color:#f5f6f7;padding:12px;font-size:16px;font-family:inherit}
+.check{display:flex;gap:10px;align-items:center;margin:10px 0;padding:8px 0;font-size:16px;letter-spacing:0;text-transform:none;color:#d7dadd}
+button{width:100%;background:#e8eaed;color:#0b0c0e;border:0;padding:14px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+.notice{border-left:3px solid #e8b84a;padding:10px 12px;font-size:13px;line-height:1.7;color:#d7dadd;margin-bottom:6px}
+body.light label b{color:#8a5a00!important}
+.check input{width:22px;height:22px;flex:none}.pw{display:flex;gap:8px}.pw input{flex:1;min-width:0}
+input[type=password]{width:100%;background:#0e1013;border:1px solid #272a30;color:#f5f6f7;padding:12px;font-size:16px;font-family:inherit}
+body.light input[type=password]{background:#ffffff;border-color:#d3d6da;color:#0b0c0e}
+form .pw button{width:auto;padding:0 14px;font-size:12px;background:#272a30;color:#f5f6f7}
+body.light form .pw button{background:#e2e4e8;color:#0b0c0e}
+.err{color:#ff5a4e;font-size:15px;margin:0 0 12px}.err:empty{display:none}
+.small{font-size:13px;color:#8a9098;margin-top:22px}
+.small a{color:inherit;text-decoration:underline}
+.hp{position:absolute;left:-9999px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top button{width:auto;padding:11px 14px;font-size:12px;background:#272a30;color:#f5f6f7}
+body.light{background:linear-gradient(180deg,#ffffff 0,#f4f5f6 380px) fixed;color:#0b0c0e}
+body.light p,body.light .small{color:#4b5057}
+body.light label{color:#656b73}
+body.light .check,body.light .notice{color:#22252a}
+body.light input[type=text],body.light input[type=email],body.light input[type=tel]{background:#ffffff;border-color:#d3d6da;color:#0b0c0e}
+body.light form button{background:#0b0c0e;color:#ffffff}
+body.light .top button{background:#e2e4e8;color:#0b0c0e}
+body.light .notice{border-left-color:#8a5a00}
+body.light .err{color:#e02b1f}
+html{background:#0b0c0e}html:has(body.light){background:#f4f5f6}
+.brand{color:inherit;text-decoration:none}
+h2{font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;letter-spacing:-.02em;margin:38px 0 12px;line-height:1.35}
+ol,ul{padding-left:20px;margin-bottom:18px}li{color:#c3c8cf;font-size:15px;line-height:1.65;margin-bottom:9px}li b{color:#f5f6f7}
+main p a{color:inherit}main p.lead{font-size:16px;color:#c3c8cf}
+body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{color:#33383f}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="brand" href="/">MB TRACKER</a><button type="button" id="theme">Light mode</button></div>
+  <div id="ask-view" hidden>
+    <h1>Forgot your password?</h1>
+    <p id="ask-why">Enter the email you sign in with and we'll send you a link to choose a new one. Your bets stay exactly as they are.</p>
+    <form id="ask" novalidate>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" style="margin-bottom:14px">
+      <div class="err" id="ask-err" role="alert"></div>
+      <button id="ask-btn" type="submit">Send me a link</button>
+    </form>
+    <p class="small"><a href="/?signin=">Back to sign in</a></p>
+  </div>
+  <div id="sent-view" role="status" hidden>
+    <h1>Check your email</h1>
+    <p>If <b id="sent-to"></b> has an account with us, a link to choose a new password is on its way. It works for one hour.</p>
+    <p>Nothing after a few minutes? Look in your spam folder. If you asked for more than one, use the newest email. We only send one every five minutes.</p>
+    <p>If you signed up but haven't been approved yet, we'll email you when you are. Still stuck? Message your coach on Telegram.</p>
+    <p class="small"><a href="/reset/" id="again">Try a different email</a></p>
+  </div>
+  <div id="new-view" hidden>
+    <h1>Choose a new password</h1>
+    <p>At least 8 characters. Your bets stay exactly as they are.</p>
+    <form id="new" novalidate>
+      <label for="pw">New password</label>
+      <div class="pw" style="margin-bottom:14px"><input id="pw" type="password" autocomplete="new-password" maxlength="72"><button type="button" id="show" aria-pressed="false">Show</button></div>
+      <div class="err" id="new-err" role="alert"></div>
+      <button id="new-btn" type="submit">Save password</button>
+    </form>
+  </div>
+  <div id="done-view" role="status" hidden>
+    <h1>Password changed</h1>
+    <p>Sign in with it from now on. If you use the tracker from an icon on your phone's Home Screen, open that and sign in there. Other phones and computers will ask for the new password too.</p>
+    <p><a id="go" href="/?signin=" style="display:block;text-align:center;background:#e8eaed;color:#0b0c0e;padding:14px;font-weight:700;text-decoration:none">Sign in</a></p>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script>
+// Two steps: ask for an email (the forgot-password function sends it), then choose a password from the link in it.
+// This page never reads or changes anything the tracker saves on the device. Its sign-in lives in memory only, so a
+// person already signed in on this device stays as they were until they sign in themselves.
+const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
+const $=id=>document.getElementById(id);
+function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
+try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
+$('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
+const show=id=>{for(const v of ['ask-view','sent-view','new-view','done-view'])$(v).hidden=v!==id;scrollTo(0,0);};
+const frag=new URLSearchParams(location.hash.slice(1));
+const token=frag.get('t');
+if(location.hash)history.replaceState(null,'',location.pathname);
+if(frag.get('email'))$('email').value=frag.get('email');
+const ranOut=()=>{$('ask-why').textContent="That link has run out or has already been used. If you've chosen your password, just sign in. If not, enter your email and we'll send you a new link.";show('ask-view');};
+if(token)show('new-view');else if(frag.has('expired'))ranOut();else show('ask-view');
+
+$('ask').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const email=$('email').value.trim(),err=$('ask-err'),btn=$('ask-btn');err.textContent='';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){err.textContent='Enter the email you sign in with.';return;}
+  btn.disabled=true;btn.textContent='Sending…';
+  try{
+    const r=await fetch(URL_+'/functions/v1/forgot-password',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({email})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok)throw new Error(j.error||'Could not send. Try again.');
+    $('sent-to').textContent=email;show('sent-view');
+  }catch(ex){err.textContent=ex instanceof TypeError?'Could not send. Check your connection and try again.':ex.message;}
+  btn.disabled=false;btn.textContent='Send me a link';
+});
+$('again').addEventListener('click',e=>{e.preventDefault();show('ask-view');$('email').focus();});
+
+$('show').addEventListener('click',()=>{const on=$('pw').type==='password';$('pw').type=on?'text':'password';$('show').textContent=on?'Hide':'Show';$('show').setAttribute('aria-pressed',on);});
+let supa=null,user=null;
+$('new').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const pw=$('pw').value,err=$('new-err'),btn=$('new-btn');err.textContent='';
+  if(pw.length<8){err.textContent='Use at least 8 characters.';return;}
+  btn.disabled=true;btn.textContent='Saving…';
+  const offline=m=>/Load failed|Failed to fetch|NetworkError/i.test(m||'');
+  try{
+    if(!window.supabase)throw new Error('Load failed');
+    if(!supa)supa=supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'mb-reset'}});
+    if(!user){ // the link is used up here, not when the page opens
+      const{data,error}=await supa.auth.verifyOtp({token_hash:token,type:'recovery'});
+      if(error){if(offline(error.message)||error.status>=500||error.status===429)throw error;ranOut();return;}
+      user=data.user;
+    }
+    const{error}=await supa.auth.updateUser({password:pw,data:{password_set:true}});
+    if(error&&error.code!=='same_password')throw error; // already their password: nothing left to do
+    $('go').href='/?signin='+encodeURIComponent(user.email||'');
+    $('pw').value='';show('done-view');
+    supa.auth.signOut({scope:'local'}).catch(()=>{});
+  }catch(ex){err.textContent=offline(ex.message)?'Could not save. Check your connection and try again.':ex.status===429?'Too many tries. Wait a minute and try again.':ex.message;}
+  finally{btn.disabled=false;btn.textContent='Save password';}
+});
+</script>
+</body>
+</html>

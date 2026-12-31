@@ -701,7 +701,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
       <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-      <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
+      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')">🎯 Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()">🎯 Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')">🎯 Use the calculator</button></div>
       <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
@@ -980,6 +980,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
       <button class="btn btn-s" onclick="closeAuthModal()">Cancel</button>
     </div>
+    <div style="font-size:13px;margin-top:14px"><a href="/reset/" style="color:var(--ev);display:inline-block;padding:6px 0" onclick="const e=document.getElementById('auth-email').value.trim();if(e)this.href='/reset/#email='+encodeURIComponent(e)">Forgot password?</a></div>
     <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? <a href="join/" style="color:var(--ev)">Make your first profit</a></div>
   </div>
 </div>
@@ -1230,7 +1231,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':/invalid login credentials/i.test(e.message)?'That email and password don\u2019t match. Try again, or use \u201cForgot password?\u201d below.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1354,6 +1355,8 @@ function oddsToLogBet(b){
 // detect invite link on page load
 (function(){
   const hash=Object.fromEntries(location.hash.slice(1).split('&').map(p=>p.split('=')));
+  // An emailed link that has run out or was already used: the reset page can send a fresh one
+  if(/^(otp_expired|access_denied)$/.test(hash.error_code||hash.error||'')){location.replace('/reset/#expired');return;}
   if(hash.type==='invite'||hash.type==='recovery'){
     document.getElementById('invite-modal').classList.add('open');
     history.replaceState(null,'',location.pathname+location.search);
@@ -2718,6 +2721,12 @@ function renderData(){
     bonuses=bonuses.filter(b=>inRange(b.createdAt));
   }
   renderMonthlyData(bets,bonuses,cfg);
+  // The dashboard total also counts adjustments, so say why the two differ. Only with no date filter, when they are the same bets.
+  const adjSum=ls(K.adj,[]).reduce((s,a)=>s+a.amount,0)+(cfg.profitOffset||0);
+  if(!drFrom&&!drTo&&Math.abs(adjSum)>=0.005&&document.querySelector('#data-monthly table')){
+    const all=bets.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0);
+    document.getElementById('data-monthly').insertAdjacentHTML('beforeend',`<div style="font-size:12px;color:var(--tx3);padding:10px 12px;line-height:1.5">This is profit from bets and bonuses. Your dashboard shows ${fmt$(all+adjSum)} because it also counts ${fmt$(adjSum)} of adjustments.</div>`);
+  }
   renderBonusData(bonuses,cfg);
   renderPromoData(bets,bonuses,cfg);
   renderNonPromoData(bets,cfg);
@@ -3489,7 +3498,9 @@ async function loadShare(id){
 
 // ── EXPORT / IMPORT ───────────────────────────────────────────────────────────
 function exportData(){
-  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),exportedAt:new Date().toISOString()};
+  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),
+    // Kept for your records. Import doesn't read these, so it can't overwrite balances.
+    records:{adjustments:ls(K.adj,[]),balances:ls(K.balances,{}),transactions:ls(K.txns,[]),bankAccounts:ls(K.bankAccounts,[]),bankTransactions:ls(K.bankTxns,[])},exportedAt:new Date().toISOString()};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='mb-tracker-'+today()+'.json';a.click();toast('Exported');
 }
 function importData(e){
@@ -3908,6 +3919,16 @@ function openPractice(){
   document.body.appendChild(el);
 }
 
+// learn-games.js holds the other two: startValidGame and startCalcGame. Same rules: made-up prices, only a best score kept.
+function openGame(start){
+  if(window[start]){window[start]();return;}
+  const el=document.createElement('script');
+  el.src='learn-games.js?v=1';
+  el.onload=()=>window[start]();
+  el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
+  document.body.appendChild(el);
+}
+
 // ── LEARNING VIDEOS ──────────────────────────────────────────
 // Add YouTube video IDs (the part after watch?v=) to src fields.
 // Leave src:'' for coming-soon videos — they'll show greyed out.
@@ -3976,6 +3997,17 @@ function closeVideoModal(){
 
 document.getElementById('video-modal').addEventListener('click',function(e){if(e.target===this)closeVideoModal();});
 
+// Tabs work from the keyboard, and each box is tied to its label so screen readers can say what it is
+document.querySelector('.nav-tabs').setAttribute('role','tablist');
+document.querySelectorAll('.nav-tab').forEach(tab=>{
+  tab.setAttribute('role','tab');tab.tabIndex=0;tab.setAttribute('aria-selected',tab.classList.contains('active'));
+  tab.addEventListener('keydown',e=>{if(e.target===tab&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tab.click();}});
+  new MutationObserver(()=>tab.setAttribute('aria-selected',tab.classList.contains('active'))).observe(tab,{attributes:true,attributeFilter:['class']});
+});
+document.querySelectorAll('label.lbl:not([for])').forEach(l=>{
+  const box=l.parentElement.querySelectorAll('input[id],select[id],textarea[id]');
+  if(box.length&&!l.contains(box[0])&&l.parentElement.querySelectorAll('label.lbl').length===1&&box[0].type!=='hidden')l.htmlFor=box[0].id;
+});
 const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();initAgent();},odds:renderOdds,settings:renderSettings};
 document.querySelectorAll('.nav-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
