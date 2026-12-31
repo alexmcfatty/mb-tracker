@@ -3184,15 +3184,27 @@ function normResult(s){
   return null;
 }
 
+// Reads commas, line breaks and "" inside quoted text the way spreadsheets write them
+function csvCells(text,delim){
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else quoted=false;}else cell+=c;}
+    else if(c==='"'&&!cell.trim()){quoted=true;cell='';}
+    else if(c===delim){row.push(cell);cell='';}
+    else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+    else if(c!=='\r')cell+=c;
+  }
+  row.push(cell);rows.push(row);
+  return rows.map(r=>r.map(v=>v.trim())).filter(r=>r.some(v=>v));
+}
 function parseTextToCSV(text){
-  const lines=text.split(/\r?\n/).filter(l=>l.trim());
-  if(lines.length<2)return null;
-  const delim=lines[0].includes('\t')?'\t':',';
-  const headers=lines[0].split(delim).map(h=>h.replace(/^["']|["']$/g,'').trim());
-  const rows=lines.slice(1).map(line=>{
-    const vals=line.split(delim).map(v=>v.replace(/^["']|["']$/g,'').trim());
-    const obj={};headers.forEach((h,i)=>obj[h]=vals[i]||'');return obj;
-  }).filter(r=>Object.values(r).some(v=>v));
+  text=text.replace(/^\uFEFF/,'');
+  const delim=text.split(/\r?\n/).find(l=>l.trim())?.includes('\t')?'\t':',';
+  const all=csvCells(text,delim);
+  if(all.length<2)return null;
+  const headers=all[0];
+  const rows=all.slice(1).map(vals=>{const obj={};headers.forEach((h,i)=>obj[h]=vals[i]||'');return obj;});
   return{headers,rows};
 }
 
@@ -3238,11 +3250,11 @@ function showCSVStep2(){
 
 function getOrCreateBookie(name){
   if(!name)return null;
-  // Strip trailing account code suffix e.g. "Sportsbet AM" → "Sportsbet"
-  name=name.trim().replace(/\s+[A-Z]{2,3}$/, '');
+  // Match the whole name, initials included: "Sportsbet AM" and "Sportsbet - AM" are the same account, "Sportsbet" is another
+  name=name.trim();if(!name)return null;
   const bookies=ls(K.bookies,[]);
-  const n=name.toLowerCase();
-  let b=bookies.find(x=>x.name.toLowerCase()===n||(x.alias||'').toLowerCase()===n);
+  const same=v=>String(v||'').toLowerCase().replace(/[\s-]+/g,' ').trim(),n=same(name);
+  let b=bookies.find(x=>same(x.alias)===n)||bookies.find(x=>same(x.name)===n);
   if(!b){b={id:uid(),name,alias:name,active:true};bookies.push(b);ss(K.bookies,bookies)}
   return b.id;
 }
