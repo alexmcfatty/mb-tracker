@@ -51,7 +51,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png?v=2">
-<link rel="stylesheet" href="/site.css?v=1">
+<link rel="stylesheet" href="/site.css?v=2">
 <style>#front{display:none}html.front #front{display:block;min-height:100vh}html.front body>:not(#front){display:none!important}</style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -260,6 +260,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .pinputs select{min-height:40px;font-size:14px!important}
   #tab-data [id$="-stats"]>div[style*="repeat("]{grid-template-columns:1fr 1fr!important}
   .charts-grid>*,.stat{min-width:0}
+  /* Nothing a student needs to read is smaller than 11px */
+  .lbl,.slabel,.stat-lbl,.stat-sub,.badge,.pdate,.tab-pane th,.lbl .mu,.tab-pane [style*="font-size:9px"],.tab-pane [style*="font-size:10px"]{font-size:11px!important}
+  .stat-lbl,.slabel{letter-spacing:.1em}
   .pinputs{margin-left:0;width:100%}.pinputs>div{width:100%}.pinputs .inp-sm{flex:1;min-width:80px}.pinputs .btn{flex:1}
 }
 @media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
@@ -285,7 +288,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <div class="split"><div>
 <h1>Matched betting, one step at a time</h1>
 <p class="lead">Bookies hand out bonus bets. Matched betting means betting on both sides of a match, so a bonus bet turns into cash you can withdraw, whichever side wins. We walk you through your first ones for free.</p>
-<div class="row"><a class="cta" href="/join/">Get the free walkthrough</a><a class="cta alt" href="/calculator/">Try the calculator</a></div>
+<div class="row"><a class="cta" href="/join/">Get the free walkthrough</a><a class="cta alt" href="/practice/">Try it with pretend money</a></div>
 <p class="muted">18+, Australia. Profit is not guaranteed and mistakes can cost you money.</p>
 </div>
 <div class="demo">
@@ -317,17 +320,21 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <p>We would rather you knew that now. The <a href="/guide/">guide</a> goes through each one and how to avoid it.</p>
 <h2>Free tools and guides</h2>
 <ul class="links">
+<li><a href="/practice/"><b>Practice with pretend money</b><span>Do a whole matched bet yourself. Two minutes, no sign-up.</span></a></li>
 <li><a href="/calculator/"><b>Bonus bet calculator</b><span>How much to put on the other side, and what you keep. No sign-up.</span></a></li>
 <li><a href="/guide/"><b>Matched betting in Australia: a beginner's guide</b><span>The whole idea with one example worked through to the cent.</span></a></li>
 <li><a href="/bonus-bets/"><b>How bonus bets work</b><span>Why you can't withdraw them, and which odds keep the most.</span></a></li>
 <li><a href="/lay-betting/"><b>Lay betting, explained</b><span>Betting against something, what liability means and what commission costs.</span></a></li>
 <li><a href="/legal-and-tax/"><b>Is it legal, and is it taxed?</b><span>What the tax office says, and what bookies can do to your account.</span></a></li>
+<li><a href="/deposit-bonus/"><b>Deposit bonuses and turnover</b><span>What a deposit match really asks for.</span></a></li>
+<li><a href="/account-limited/"><b>Why bookies limit accounts</b><span>What they can take away and what you can do about it.</span></a></li>
+<li><a href="/how-much-can-you-make/"><b>How much can you make?</b><span>What decides it, without the hype.</span></a></li>
 </ul>
 <section class="end"><h2>Do your first one with help</h2><p>Name and email, about 20 seconds. No payment details.</p><div class="row"><a class="cta" href="/join/">Get the free walkthrough</a></div></section>
 </div>
 </main>
 <footer><div class="wrap wide">
-<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/join/">Free walkthrough</a></p>
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/glossary/">Glossary</a><a href="/join/">Free walkthrough</a></p>
 <p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
 <p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
@@ -704,7 +711,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
       <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-      <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
+      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')">🎯 Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()">🎯 Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')">🎯 Use the calculator</button></div>
       <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
@@ -998,11 +1005,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
 </div>
 
-<script>
-// Saving each bet on its own (row-sync.js). Off for everyone: it needs supabase/tracker_rows.sql and an account listed there
-const ROW_SYNC=false;
-if(ROW_SYNC)document.write('<script src="/row-sync.js"><\/script>');
-</script>
+<!-- Saving each bet on its own. Only used by accounts that have been moved over: see supabase/tracker_rows.sql -->
+<script src="/row-sync.js"></script>
 <script>
 // ── CONSTANTS ────────────────────────────────────────────────────────────────
 const K={bets:'mb_bets',bonuses:'mb_bonuses',bookies:'mb_bookies',promos:'mb_promos',npt:'mb_npt',adj:'mb_adj',settings:'mb_settings',btypes:'mb_btypes',balances:'mb_balances',txns:'mb_txns',bankAccounts:'mb_bank_accounts',bankTxns:'mb_bank_txns',bankBals:'mb_bank_bals',agentProfile:'mb_agent_profile'};
@@ -1018,8 +1022,15 @@ function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
 function ss(k,v){localStorage.setItem(k,JSON.stringify(v));_noteChange(k);scheduleSync()}
 function today(){return new Date().toISOString().split('T')[0]}
-function fmtD(s){if(!s)return'-';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
-function fmtDt(s){if(!s)return'-';return new Date(s).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
+// One shared date formatter: making a new one for every row is slow with thousands of bets
+const _dmFmt=new Intl.DateTimeFormat('en-AU',{day:'2-digit',month:'short'});
+function _dm(d){return isNaN(d)?'Invalid Date':_dmFmt.format(d)}
+function fmtD(s){if(!s)return'-';return _dm(new Date(s+'T00:00:00'))}
+function fmtDt(s){if(!s)return'-';return _dm(new Date(s))}
+// Long lists draw the newest 100 first, because drawing every row makes phones freeze. Display only.
+const _shown={bets:100,bonuses:100};
+function showMoreRows(k,all){_shown[k]=all?Infinity:_shown[k]+200;k==='bets'?renderTodayBets():renderBonuses()}
+function moreRows(k,total){const n=_shown[k];if(total<=n)return'';return`<div class="flex items-center gap-2" style="padding:12px 0;flex-wrap:wrap;font-size:12px;color:var(--tx3)"><span>Showing the newest ${n} of ${total.toLocaleString('en-AU')}</span><button class="btn btn-s btn-sm" onclick="showMoreRows('${k}')">Show ${Math.min(200,total-n)} more</button>${total-n>200?`<button class="btn btn-s btn-sm" onclick="showMoreRows('${k}',true)">Show all</button>`:''}</div>`}
 function fmt$(n){return(n<0?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
 function fmtP(n){return n.toFixed(1)+'%'}
 function fmtO(n){return n?n.toFixed(2):'-'}
@@ -1027,6 +1038,8 @@ function clr(n){return n>0?'g':n<0?'r':''}
 function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp','Deposit Match':'bd',Cleared:'bv'};return`<span class="badge ${m[r]||'bv'}">${esc(r)}</span>`}
 // Names and notes are typed by people: always esc() them inside innerHTML so they show as text and never run
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+// For a record's id inside a button's own code, such as onclick="editBet('...')": esc() alone isn't enough there. Normal ids come out unchanged
+function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
 function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
 function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -1150,7 +1163,7 @@ async function supaSync(){
   if(!_syncUser||READONLY||COACHVIEW)return;
   const id=_syncUser.id;
   if(!_deviceIs(id))return;
-  if(ROW_SYNC)return RowSync.sync();
+  if(RowSync.on(id))return RowSync.sync();
   if(_isLoading){_syncPending=true;return;}
   if(_isSyncing){_syncAgain=true;return;}
   if(_loadedFor!==id){
@@ -1177,9 +1190,16 @@ async function supaSync(){
 // ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
 // signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
 const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct','mb_rows_state'];
+// Another tab may have switched the device over already. This tab must still forget what it was holding for the last person,
+// or their unsent changes would count as this person's and be saved over their settings.
+let _tabFor=null;
+function _forget(){
+  _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
+  _agentHistory=[];_studentProfile='';
+}
 function claimDevice(id){
   const was=localStorage.getItem(OWNER_KEY);
-  if(was===id)return true;
+  if(was===id){if(_tabFor&&_tabFor!==id)_forget();_tabFor=id;return true;}
   if(was){
     const moved=[];
     try{
@@ -1196,12 +1216,11 @@ function claimDevice(id){
       const kept='mb_kept_'+id+'_'+k,v=localStorage.getItem(kept);if(v===null)return;
       localStorage.removeItem(kept);localStorage.setItem(k,v);
     });
-    _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
-    _agentHistory=[];_studentProfile='';
+    _forget();
   }
   // Never marked before, but there are bets here: they may be from another account that signed out before this was added
   else if(_ownRows().length)localStorage.setItem(UNSURE_KEY,now());
-  localStorage.setItem(OWNER_KEY,id);
+  localStorage.setItem(OWNER_KEY,id);_tabFor=id;
   return true;
 }
 const UNSURE_KEY='mb_unsure',ROW_KEYS=['bets','bonuses','txns','bankTxns'];
@@ -1275,7 +1294,7 @@ function scheduleSync(){
 function setupRealtimeSync(){
   if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}
   if(!_syncUser||COACHVIEW)return;
-  if(ROW_SYNC){RowSync.watch();return;}
+  if(RowSync.on(_syncUser.id)){RowSync.watch();return;}
   _realtimeCh=supa.channel('user-data-'+_syncUser.id)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data',filter:`user_id=eq.${_syncUser.id}`},
       async()=>{
@@ -1292,7 +1311,8 @@ async function supaLoad(){
   if(!_syncUser||COACHVIEW||SHAREVIEW)return;
   const id=_syncUser.id;
   if(!_deviceIs(id))return;
-  if(ROW_SYNC)return RowSync.sync();
+  if(await RowSync.check(id))return RowSync.sync();
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id))return;
   _isLoading=true;_syncPending=false;
   let data,error;
   try{({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
@@ -1395,7 +1415,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':/invalid login credentials/i.test(e.message)?'That email and password don\u2019t match. Try again, or ask your coach to reset it.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1439,7 +1459,10 @@ function openTour(){
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
 }
+// Who is signed in on this device right now. A tab that was asleep hears about old sign-ins late, and must not act on them.
+function _signedInNow(){try{return JSON.parse(localStorage.getItem(supa.auth.storageKey)).user.id}catch(e){return null}}
 supa.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user&&!COACHVIEW&&!SHAREVIEW){const n=_signedInNow();if(n&&n!==session.user.id)return;}   // the newer sign-in has its own event
   if(session?.user&&!COACHVIEW&&!SHAREVIEW&&!claimDevice(session.user.id)){
     _tooFull();return;
   }
@@ -1564,7 +1587,8 @@ Chart.defaults.color='#8b9097';
 let cM=null,cT=null;
 // Profit line colour: green above $0, red below, changing exactly where the line crosses it.
 function upDown(alpha){return ctx=>{
-  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;if(!a||!y)return up;
+  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;
+  if(!a||!y||!(a.bottom>a.top))return up; // no height while another tab is open: a gradient would throw and stop whatever redrew the chart
   const at=Math.min(1,Math.max(0,(y.getPixelForValue(0)-a.top)/(a.bottom-a.top)));
   const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,up);g.addColorStop(at,up);g.addColorStop(at,down);g.addColorStop(1,down);return g}}
 function renderChart2(){
@@ -2102,18 +2126,18 @@ function editBet(id){
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
   const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${id}-${r}" onclick="selEditR('${id}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
   tr.innerHTML=`
     <td></td>
-    <td><input class="inp-sm" type="date" id="ed-date-${id}" value="${b.date}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
-    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
-    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
-    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
+    <td><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
+    <td><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
+    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
+    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${id}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${id}')">🗑</button></div></td>`;
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${ej(id)}')">🗑</button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -2242,7 +2266,7 @@ function renderTodayBets(){
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${esc(b.id)}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${esc(b.id)}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${ej(b.id)}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${ej(b.id)}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
 }
 
 function renderPendingBets(){
@@ -2254,15 +2278,15 @@ function renderPendingBets(){
   const cfg=ls(K.settings,DEF_SETTINGS);
   let _ps=0,_pl=null;
   el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
-    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
+    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
     <td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td>
     <td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td>
     <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">
-      <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
-      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
-      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
-      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${b.id}','Bonus',document.getElementById('sbsp-${b.id}').value)">B</button>`:''}
-      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${b.id}','Void',document.getElementById('sbsp-${b.id}').value)">V</button>
+      <input class="inp-sm" type="number" id="sbsp-${esc(b.id)}" placeholder="BSP" step="0.01" style="width:58px">
+      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Win',document.getElementById('sbsp-${ej(b.id)}').value)">W</button>
+      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Loss',document.getElementById('sbsp-${ej(b.id)}').value)">L</button>
+      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Bonus',document.getElementById('sbsp-${ej(b.id)}').value)">B</button>`:''}
+      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Void',document.getElementById('sbsp-${ej(b.id)}').value)">V</button>
     </div></td>
   </tr>`}).join('')}</tbody></table>`;
 }
@@ -2292,10 +2316,10 @@ function renderBatchForm(bets){
       <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
       <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
       <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${esc(typeVal)}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
-          <input type="hidden" id="br-cat-${idx}" value="${b.betCategory}"></td>
-      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${b.stake||''}" placeholder="Stake" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${b.fixedOdds||''}" placeholder="Odds" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${b.bsp||''}" placeholder="BSP" step="0.01" style="width:72px"></td>
+          <input type="hidden" id="br-cat-${idx}" value="${esc(b.betCategory)}"></td>
+      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${esc(b.stake||'')}" placeholder="Stake" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${esc(b.fixedOdds||'')}" placeholder="Odds" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01" style="width:72px"></td>
     </tr>`;
   });
   window._batchCount=startI+bets.length;
@@ -2448,7 +2472,10 @@ function renderBonuses(){
 
   const hel=document.getElementById('bonus-history');
   if(!completed.length){hel.innerHTML='<div class="empty">No completed bonus bets yet</div>';document.getElementById('bonus-totals').innerHTML='';const adjDate=document.getElementById('adj-date');if(adjDate&&!adjDate.value)adjDate.value=today();renderAdjList();return}
-  hel.innerHTML=`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${completed.map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?b.layOdds:'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${b.id}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${b.id}')">Del</button></td></tr>`}).join('')}</tbody></table>`;
+  // The search box filters this list too; the totals under it always cover every bonus
+  const hist=_bq?completed.filter(b=>[bkName(b.bookieId),(b.bonusType||''),(b.notes||'')].join(' ').toLowerCase().includes(_bq)):completed;
+  const histNote=_bq?`<div style="padding:8px 0;font-size:12px;color:var(--tx3)">${hist.length} of ${completed.length} match your search. The totals below cover every bonus.</div>`:'';
+  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
   const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
@@ -2476,32 +2503,32 @@ function renderPcardActions(b,btOpts){
   const method=getBonusTurnoverMethod();
   const bid=b.id;const ba=b.bonusAmount;
   if(method==='lay'){
-    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${b.layOdds} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
+    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${esc(b.layOdds)} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
     return `<div class="pinputs" style="flex-direction:column;gap:6px">
       ${liabDisplay}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
-        <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
-        <input class="inp-sm" type="number" id="lf-lstake-${bid}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${b.layStake||''}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lstake')">
-        <span id="lf-out-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+        <input class="inp-sm" type="number" id="lf-bodds-${esc(bid)}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.backOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','bodds')">
+        <input class="inp-sm" type="number" id="lf-lodds-${esc(bid)}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.layOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lodds')">
+        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
+        <span id="lf-out-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${bid}','Win')">Win</button>
-        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${bid}','Loss')">Loss</button>
-        <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-        <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${ej(bid)}','Win')">Win</button>
+        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${ej(bid)}','Loss')">Loss</button>
+        <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+        <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
       </div>
     </div>`;
   } else {
     return `<div class="pinputs">
-      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${bid}',this.value)">${btOpts}</select>
-      <input class="inp-sm" type="number" id="pb-odds-${bid}" placeholder="Odds" step="0.01" min="1.01" value="${b.fixedOdds||''}" onkeydown="bonusFieldKey(event,'${bid}','odds')" oninput="updateBonusEV('${bid}')">
-      <input class="inp-sm" type="number" id="pb-bsp-${bid}" placeholder="BSP" step="0.01" value="${b.bsp||''}" onkeydown="bonusFieldKey(event,'${bid}','bsp')" oninput="updateBonusEV('${bid}')">
-      <span id="pb-ev-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
-      <button id="pb-win-${bid}" class="btn btn-s btn-sm" onclick="resolveBonus('${bid}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${bid}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${bid}')?.focus()}">Win</button>
-      <button id="pb-loss-${bid}" class="btn btn-d btn-sm" onclick="resolveBonus('${bid}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${bid}')?.focus()}">Loss</button>
-      <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-      <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${ej(bid)}',this.value)">${btOpts}</select>
+      <input class="inp-sm" type="number" id="pb-odds-${esc(bid)}" placeholder="Odds" step="0.01" min="1.01" value="${esc(b.fixedOdds||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','odds')" oninput="updateBonusEV('${ej(bid)}')">
+      <input class="inp-sm" type="number" id="pb-bsp-${esc(bid)}" placeholder="BSP" step="0.01" value="${esc(b.bsp||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','bsp')" oninput="updateBonusEV('${ej(bid)}')">
+      <span id="pb-ev-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+      <button id="pb-win-${esc(bid)}" class="btn btn-s btn-sm" onclick="resolveBonus('${ej(bid)}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${ej(bid)}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${ej(bid)}')?.focus()}">Win</button>
+      <button id="pb-loss-${esc(bid)}" class="btn btn-d btn-sm" onclick="resolveBonus('${ej(bid)}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${ej(bid)}')?.focus()}">Loss</button>
+      <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+      <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
     </div>`;
   }
 }
@@ -2889,6 +2916,12 @@ function renderData(){
     bonuses=bonuses.filter(b=>inRange(b.createdAt));
   }
   renderMonthlyData(bets,bonuses,cfg);
+  // The dashboard total also counts adjustments, so say why the two differ. Only with no date filter, when they are the same bets.
+  const adjSum=ls(K.adj,[]).reduce((s,a)=>s+a.amount,0)+(cfg.profitOffset||0);
+  if(!drFrom&&!drTo&&Math.abs(adjSum)>=0.005&&document.querySelector('#data-monthly table')){
+    const all=bets.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0);
+    document.getElementById('data-monthly').insertAdjacentHTML('beforeend',`<div style="font-size:12px;color:var(--tx3);padding:10px 12px;line-height:1.5">This is profit from bets and bonuses. Your dashboard shows ${fmt$(all+adjSum)} because it also counts ${fmt$(adjSum)} of adjustments.</div>`);
+  }
   renderBonusData(bonuses,cfg);
   renderPromoData(bets,bonuses,cfg);
   renderNonPromoData(bets,cfg);
@@ -3296,7 +3329,7 @@ function renderAdjList(){
   const total=adjs.reduce((s,a)=>s+a.amount,0);
   el.innerHTML=`<div class="card"><table>
     <thead><tr><th>Date</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
-    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
+    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${ej(a.id)}')">×</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="${clr(total)}">${fmt$(total)}</td><td colspan="2"></td></tr></tfoot>
   </table></div>`;
 }
@@ -3487,26 +3520,26 @@ function renderSettings(){
   const bankAccounts=ls(K.bankAccounts,[]);
   if(document.getElementById('bank-accounts-list'))document.getElementById('bank-accounts-list').innerHTML=bankAccounts.map(a=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(a.name)}</span>
-    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${a.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${ej(a.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${a.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${a.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${ej(a.id)}')">Remove</button>
   </div>`).join('')||'<div style="font-size:12px;color:var(--tx5);padding:6px 0">No bank accounts added yet</div>';
   renderBkList();
   document.getElementById('promos-list').innerHTML=promos.map(p=>{
     const isFormula=p.evMode==='formula';
     return`<div class="srow" style="flex-wrap:wrap;gap:6px">
-    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${p.id}',this.value)" style="flex:1;min-width:120px">
+    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${ej(p.id)}',this.value)" style="flex:1;min-width:120px">
     <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
-      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
+      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
+      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
     </div>
-    ${!isFormula?`<input type="number" value="${p.ev??''}" onchange="updatePromoEV('${p.id}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
-    <button class="btn btn-d btn-xs" onclick="removePromo('${p.id}')">✕</button>
+    ${!isFormula?`<input type="number" value="${esc(p.ev??'')}" onchange="updatePromoEV('${ej(p.id)}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
+    <button class="btn btn-d btn-xs" onclick="removePromo('${ej(p.id)}')">✕</button>
   </div>`}).join('');
   document.getElementById('npt-list').innerHTML=npts.map(t=>`<div class="srow">
-    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${t.id}',this.value)" style="width:205px">
+    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${ej(t.id)}',this.value)" style="width:205px">
     <span class="spacer"></span>
-    <button class="btn btn-d btn-xs" onclick="removeNPT('${t.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeNPT('${ej(t.id)}')">Remove</button>
   </div>`).join('');
   if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${esc(t)}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
   document.getElementById('s-offset').value=cfg.profitOffset||0;
@@ -3523,9 +3556,9 @@ function renderBkList(){
   const el=document.getElementById('bookies-list');if(!el)return;
   el.innerHTML=bookies.map(b=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(b.alias||b.name)}</span>
-    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${ej(b.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBookie('${ej(b.id)}')">Remove</button>
   </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${esc(q)}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
@@ -3660,7 +3693,9 @@ async function loadShare(id){
 
 // ── EXPORT / IMPORT ───────────────────────────────────────────────────────────
 function exportData(){
-  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),exportedAt:new Date().toISOString()};
+  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),
+    // Kept for your records. Import doesn't read these, so it can't overwrite balances.
+    records:{adjustments:ls(K.adj,[]),balances:ls(K.balances,{}),transactions:ls(K.txns,[]),bankAccounts:ls(K.bankAccounts,[]),bankTransactions:ls(K.bankTxns,[])},exportedAt:new Date().toISOString()};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='mb-tracker-'+today()+'.json';a.click();toast('Exported');
 }
 function importData(e){
@@ -3775,18 +3810,18 @@ function renderBankBalances(){
             const btnCls=inline==='deposit'?'btn-p':'btn-d';
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-              <input type="number" id="bank-amt-${a.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${a.id}','${inline}')">Confirm</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${ej(a.id)}','${inline}')">Confirm</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }else if(inline==='set'){
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-              <input type="number" id="bank-amt-${a.id}" value="${bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${a.id}')">Confirm Set</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" value="${esc(bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${ej(a.id)}')">Confirm Set</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }
           let txnHtml='';
@@ -3800,7 +3835,7 @@ function renderBankBalances(){
                 <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
                 <td>${fmt$(t.balAfter)}</td>
                 <td style="color:var(--tx4)">${esc(t.note||'-')}</td>
-                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${t.id}','${a.id}')">✕</button></td>
+                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${ej(t.id)}','${ej(a.id)}')">✕</button></td>
               </tr>`).join('')}</tbody></table>`
               :'<div style="font-size:11px;color:var(--tx5)">No transactions yet</div>'}
             </div>`;
@@ -3812,10 +3847,10 @@ function renderBankBalances(){
                 <div style="font-size:24px;font-weight:700" class="${bal>=0?'g':'r'}">${fmt$(bal)}</div>
               </div>
               <div class="flex gap-2" style="flex-wrap:wrap">
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','deposit')" style="color:var(--up)">＋ Deposit</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','set')" style="color:var(--ev)">Set</button>
-                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${a.id}')">${expanded?'Hide':'History'}</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','deposit')" style="color:var(--up)">＋ Deposit</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','set')" style="color:var(--ev)">Set</button>
+                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${ej(a.id)}')">${expanded?'Hide':'History'}</button>
               </div>
             </div>
             ${inlineHtml}${txnHtml}
@@ -3892,18 +3927,18 @@ function renderBalances(){
       const btnCls=inline==='deposit'?'btn-p':'btn-d';
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-        <input type="number" id="bal-amt-${b.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${b.id}','${inline}')">Confirm</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${ej(b.id)}','${inline}')">Confirm</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     } else if(inline==='set'){
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-        <input type="number" id="bal-amt-${b.id}" value="${b.bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${b.id}')">Confirm Set</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" value="${esc(b.bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${ej(b.id)}')">Confirm Set</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     }
 
@@ -3919,7 +3954,7 @@ function renderBalances(){
             <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
             <td>${fmt$(t.balAfter)}</td>
             <td style="color:var(--tx4)">${esc(t.note)}</td>
-            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${t.id}','${b.id}')">✕</button></td>
+            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${ej(t.id)}','${ej(b.id)}')">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`:'<div class="empty" style="padding:10px">No transactions yet</div>'}
       </div>`;
@@ -3940,10 +3975,10 @@ function renderBalances(){
           <div style="font-size:17px;font-weight:700" class="${b.pnl>=0?'g':'r'}">${fmt$(b.pnl)}</div>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','deposit')" style="color:var(--up)">＋ Dep</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','withdraw')" style="color:var(--down)">－ With</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','set')" style="color:var(--ev)">Set</button>
-          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${b.id}')">${expanded?'History ▼':'History ▶'}</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','deposit')" style="color:var(--up)">＋ Dep</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','withdraw')" style="color:var(--down)">－ With</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','set')" style="color:var(--ev)">Set</button>
+          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">${expanded?'History ▼':'History ▶'}</button>
         </div>
       </div>
       ${b.bets>0||b.dmFace>0?`<div style="display:flex;gap:16px;flex-wrap:wrap;padding:7px 0 2px;font-size:11px;border-top:1px solid var(--bdr2);margin-top:8px">
@@ -4079,6 +4114,16 @@ function openPractice(){
   document.body.appendChild(el);
 }
 
+// learn-games.js holds the other two: startValidGame and startCalcGame. Same rules: made-up prices, only a best score kept.
+function openGame(start){
+  if(window[start]){window[start]();return;}
+  const el=document.createElement('script');
+  el.src='learn-games.js?v=1';
+  el.onload=()=>window[start]();
+  el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
+  document.body.appendChild(el);
+}
+
 // ── LEARNING VIDEOS ──────────────────────────────────────────
 // Add YouTube video IDs (the part after watch?v=) to src fields.
 // Leave src:'' for coming-soon videos — they'll show greyed out.
@@ -4147,6 +4192,17 @@ function closeVideoModal(){
 
 document.getElementById('video-modal').addEventListener('click',function(e){if(e.target===this)closeVideoModal();});
 
+// Tabs work from the keyboard, and each box is tied to its label so screen readers can say what it is
+document.querySelector('.nav-tabs').setAttribute('role','tablist');
+document.querySelectorAll('.nav-tab').forEach(tab=>{
+  tab.setAttribute('role','tab');tab.tabIndex=0;tab.setAttribute('aria-selected',tab.classList.contains('active'));
+  tab.addEventListener('keydown',e=>{if(e.target===tab&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tab.click();}});
+  new MutationObserver(()=>tab.setAttribute('aria-selected',tab.classList.contains('active'))).observe(tab,{attributes:true,attributeFilter:['class']});
+});
+document.querySelectorAll('label.lbl:not([for])').forEach(l=>{
+  const box=l.parentElement.querySelectorAll('input[id],select[id],textarea[id]');
+  if(box.length&&!l.contains(box[0])&&l.parentElement.querySelectorAll('label.lbl').length===1&&box[0].type!=='hidden')l.htmlFor=box[0].id;
+});
 const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();initAgent();},odds:renderOdds,settings:renderSettings};
 document.querySelectorAll('.nav-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
