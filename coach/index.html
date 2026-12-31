@@ -218,6 +218,14 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .emp-ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--tx4);padding-top:8px}.emp-seg{margin:16px 0 0}
 .spark{width:72px;height:26px;flex-shrink:0}.spark.down path{stroke:var(--r)}.spark.flat path{stroke:var(--tx5)}
 .flt,.st-x,.st-all{display:none}
+html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.from-l{animation:from-l .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes from-r{from{opacity:0;transform:translateX(34px)}}@keyframes from-l{from{opacity:0;transform:translateX(-34px)}}
+.drawing .emp-plot svg{clip-path:inset(0 calc((1 - var(--in))*100%) 0 0)}.drawing .emp-bar i{transform:scaleX(var(--in));transform-origin:0 0}
+#win{position:fixed;inset:0;z-index:400;pointer-events:none;overflow:hidden}
+.win-card{pointer-events:auto;position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);display:grid;gap:12px;width:max-content;max-width:calc(100vw - 28px);padding:16px 20px;border:0;border-radius:22px;font:inherit;font-size:14.5px;text-align:left;color:var(--tx);background:radial-gradient(260px 130px at 100% 0,color-mix(in srgb,var(--g) 26%,transparent),transparent),var(--surf2);box-shadow:var(--pop);cursor:pointer;animation:win-in .45s cubic-bezier(.2,1.3,.4,1)}.win-card small{color:var(--tx4);font-size:12.5px}
+@keyframes win-in{from{opacity:0;transform:translate(-50%,-30px) scale(.9)}}
+#win i{position:absolute;top:-16px;left:var(--x);width:8px;height:14px;border-radius:3px;animation:fall var(--t) var(--d) cubic-bezier(.3,.2,.7,1) both}
+@keyframes fall{to{transform:translateY(105vh) rotate(var(--r));opacity:.5}}
 .td-more{background:none;border:0;border-top:1px solid var(--line);width:100%;padding:13px 0 10px;color:var(--bl);font-size:13px;font-weight:600;cursor:pointer;text-align:left}
 @media(max-width:680px){
   .td{padding:16px 14px 4px}.td-row{display:grid;grid-template-columns:38px 1fr 38px;align-items:start;gap:4px 12px}.td-txt b{font-size:15px}.td-txt{font-size:13px}.td-btns{grid-column:2/4;margin-top:7px}.td-btns:empty{display:none}.td-row>.tick{grid-column:3;grid-row:1}
@@ -778,7 +786,7 @@ async function loadStudents(){
   document.getElementById('sloading').style.display='none';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
   _todayReady=true;renderGrid();
-  loadFreeProgress().then(()=>{renderToday();});loadPayments();
+  loadFreeProgress().then(()=>{renderToday();});loadPayments();checkWins();
 }
 
 // ── FORMULAS ───────────────────────────────────────────────────────────────
@@ -1053,6 +1061,7 @@ async function loadEmpire(){
   const{data:ldRows,error:ldErr}=await supa.from('leads').select('lead_date,status,date_joined');
   if(ldErr)console.warn('Leads:',ldErr.message);
   _empLeads=ldRows||[];
+  if(_countNext&&_students.length){_countNext=false;startCount();}
   renderEmpire();
 }
 async function saveEmpire(key,value){
@@ -1210,6 +1219,47 @@ function renderEmpire(){
       ${board.length?board.map((s,i)=>`<div class="emp-row" onclick="openDetail(${_students.indexOf(s)})"><div><em>${i+1}</em>${av(s.displayName,1)}<p><b>${escL(s.displayName)}</b></p></div><span>${cnt(s).toLocaleString('en-AU')} bets · <strong class="${val(s)>=0?'g':'r'}">${money0(val(s))}</strong></span></div>`).join(''):'<div class="empty">Nothing logged yet</div>'}</div></div>
   </div>`;
   el.innerHTML=out;
+  if(_countAt)countStep();
+}
+// Opening Empire: the figures count up and the bars and graph draw in. A redraw part-way carries on from the same point.
+let _countAt=0,_countRaf=0,_countNext=false;
+const COUNT_MS=900,calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function startCount(){if(!calm())_countAt=performance.now();}
+function countStep(){
+  cancelAnimationFrame(_countRaf);
+  const el=document.getElementById('empire'),t=Math.min(1,(performance.now()-_countAt)/COUNT_MS),k=1-Math.pow(1-t,3);
+  el.style.setProperty('--in',k);el.classList.toggle('drawing',t<1);
+  el.querySelectorAll('.emp-big,.emp-val').forEach(x=>{
+    const full=x.dataset.full||(x.dataset.full=x.textContent),n=Number(full.replace(/[^0-9.]/g,''));
+    x.textContent=t<1?full.replace(/[0-9][0-9,.]*/,Math.round(n*k).toLocaleString('en-AU')):full;
+  });
+  if(t<1)_countRaf=requestAnimationFrame(countStep);else _countAt=0;
+}
+
+// ── GOOD NEWS ──────────────────────────────────────────────────────────────
+// A card and confetti when a student reaches a milestone, or an invoice is fully paid. Each is shown once on this device.
+const WIN_KEY='coach_wins_seen';
+function checkWins(){
+  let seen=null;try{seen=JSON.parse(localStorage.getItem(WIN_KEY));}catch{}
+  const first=!Array.isArray(seen),old=new Set(first?[]:seen),id=m=>m.s.userId.slice(0,8)+':'+m.text;
+  const all=empCounted().flatMap(studentMilestones),fresh=all.filter(m=>!old.has(id(m)));
+  if(!first&&!fresh.length)return;
+  if(!all.length)return;
+  fresh.forEach(m=>old.add(id(m)));
+  try{localStorage.setItem(WIN_KEY,JSON.stringify([...old]));}catch{return;}
+  if(first)return;   // nothing to compare with yet, so start from here
+  const now=fresh.filter(m=>Date.now()-m.date<14*86400000);
+  if(now.length)celebrate(now.slice(0,3).map(m=>({name:m.s.displayName,text:m.text})),now.length-3);
+}
+let _winT;
+function celebrate(list,more){
+  document.getElementById('win')?.remove();
+  const el=document.createElement('div');el.id='win';el.setAttribute('role','status');
+  const cols=['#ff4a3d','#7ee0a8','#4d9fff','#e8b84a','#8b5cff'];
+  el.innerHTML=(calm()?'':Array.from({length:44},(_,i)=>`<i style="--x:${Math.round(Math.random()*100)}vw;--r:${Math.round(Math.random()*720-360)}deg;--d:${(Math.random()*.5).toFixed(2)}s;--t:${(1.8+Math.random()*1.4).toFixed(2)}s;background:${cols[i%5]}"></i>`).join(''))
+    +`<button class="win-card" aria-label="Close">${list.map(w=>`<span class="who">${av(w.name)}<span><b>${escL(w.name)}</b> ${escL(w.text)}</span></span>`).join('')}${more>0?`<small>and ${more} more in Milestones</small>`:''}</button>`;
+  el.querySelector('button').onclick=()=>el.remove();
+  document.body.append(el);clearTimeout(_winT);_winT=setTimeout(()=>el.remove(),6500);
 }
 
 // ── TODAY ──────────────────────────────────────────────────────────────────
@@ -1724,7 +1774,7 @@ function setupRealtime(){
   _ch=supa.channel('coach-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data'},payload=>{
     const row=payload.new;if(!row)return;
     // Supabase leaves big fields out of live messages over 1 MB, so fetch that student instead of showing them empty
-    if(!row.data){refreshStudent(row.user_id).then(()=>{renderGrid();refreshHome();});return;}
+    if(!row.data){refreshStudent(row.user_id).then(()=>{renderGrid();refreshHome();checkWins();});return;}
     const existing=_students.find(s=>s.userId===row.user_id);
     const oldCp=existing?.checkpoint||1;
     const updated=buildStudent(row,existing?.email||null);
@@ -1733,16 +1783,16 @@ function setupRealtime(){
     if(updated.checkpoint>oldCp){
       const n={name:updated.displayName,from:oldCp,to:updated.checkpoint,time:new Date().toLocaleString('en-AU')};
       _notifs.unshift(n);document.getElementById('ndot').style.display='inline-block';
-      toast('🎓 '+n.name+' advanced to CP '+n.to,'ok');renderNotifs();
+      toast(n.name+' advanced to CP '+n.to,'ok');renderNotifs();
     }
-    renderGrid();refreshHome();
+    renderGrid();refreshHome();checkWins();
   }).subscribe();
 }
 
 function renderNotifs(){
   const el=document.getElementById('nlist');
   if(!_notifs.length){el.innerHTML='<div class="empty">No notifications yet</div>';return;}
-  el.innerHTML=_notifs.slice(0,20).map(n=>`<div class="nitem"><div>🎓 <b>${escL(n.name)}</b> advanced CP ${n.from} → CP ${n.to}</div><div class="ntime">${n.time}</div></div>`).join('');
+  el.innerHTML=_notifs.slice(0,20).map(n=>`<div class="nitem"><div><b>${escL(n.name)}</b> advanced CP ${n.from} → CP ${n.to}</div><div class="ntime">${n.time}</div></div>`).join('');
 }
 function toggleNotifs(){
   const p=document.getElementById('npanel');p.style.display=p.style.display==='none'?'block':'none';
@@ -2187,9 +2237,15 @@ function toggleTheme(){
   try{localStorage.setItem('coach_theme',light?'light':'dark');}catch(e){}
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
+const VIEWS=['empire','students','leads','pipeline','payments','stats','bookies'];
+let _view='';
 function showView(v){
   markFilters();
-  ['empire','students','leads','pipeline','payments','stats','bookies'].forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
+  // The new screen slides in from the side its tab is on
+  if(_view&&_view!==v){const el=document.getElementById('view-'+v),c=VIEWS.indexOf(v)>VIEWS.indexOf(_view)?'from-r':'from-l';el.classList.remove('from-r','from-l');void el.offsetWidth;el.classList.add(c);el.onanimationend=e=>{if(e.target===el)el.classList.remove(c);};window.scrollTo(0,0);}
+  if(v==='empire'&&_view!==v){if(document.getElementById('empire').innerHTML){startCount();if(_countAt)countStep();}else _countNext=true;}
+  _view=v;
+  VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
   // Bookies and promos is the second half of Stats
   document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'?'stats':v)));
   const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats}[v];
