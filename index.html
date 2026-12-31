@@ -1155,8 +1155,45 @@ function claimDevice(id){
     _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);
     _agentHistory=[];_studentProfile='';
   }
+  // Never marked before, but there are bets here: they may be from another account that signed out before this was added
+  else if(_ownRows().length)localStorage.setItem(UNSURE_KEY,now());
   localStorage.setItem(OWNER_KEY,id);
   return true;
+}
+const UNSURE_KEY='mb_unsure',ROW_KEYS=['bets','bonuses','txns','bankTxns'];
+const _ownRows=()=>ROW_KEYS.flatMap(k=>ls(K[k],[])).filter(x=>x&&!x.deleted);
+// Runs once, when the saved copy has arrived. If nothing on this device is in it, ask before joining the two.
+// Kept apart means set aside on this device, not deleted. Anything logged since signing in stays with this account.
+function settleUnsure(saved){
+  const since=localStorage.getItem(UNSURE_KEY);if(!since)return true;
+  const known=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(x=>x.id));
+  const old=_ownRows().filter(x=>!(x.createdAt>=since&&x.updatedAt>=since));
+  if(old.length&&!old.some(x=>known.has(x.id))){
+    const n=old.length;
+    if(!confirm('This device already has '+n+' bet'+(n===1?'':'s')+' or bonuses that are not in this account.\n\nPress OK only if they are yours and belong in this account.\n\nPress Cancel if another account was used here. They stay out of this one.')){
+      const mine={};ROW_KEYS.forEach(k=>{const l=ls(K[k],[]).filter(x=>x.createdAt>=since&&x.updatedAt>=since);if(l.length)mine[K[k]]=l;});
+      const moved=[];
+      try{
+        _personal().forEach(k=>{
+          const v=localStorage.getItem(k);if(v===null)return;
+          localStorage.removeItem(k);moved.push([k,v]);
+          localStorage.setItem('mb_kept_other_'+k,v);
+        });
+        Object.entries(mine).forEach(([k,l])=>localStorage.setItem(k,JSON.stringify(l)));
+      }catch(e){
+        moved.forEach(([k,v])=>{localStorage.removeItem('mb_kept_other_'+k);localStorage.setItem(k,v);});
+        return false;
+      }
+      _unsent.clear();_agentHistory=[];_studentProfile='';
+    }
+  }
+  localStorage.removeItem(UNSURE_KEY);
+  return true;
+}
+function _tooFull(){
+  _syncUser=null;updateAuthUI(null);
+  alert('This device is too full to keep two people\'s trackers apart, so nothing was loaded. Sign in on another device, or in another browser.');
+  supa.auth.signOut({scope:'local'});
 }
 function scheduleSync(){
   if(COACHVIEW){cvSchedule();return;}
@@ -1190,6 +1227,7 @@ async function supaLoad(){
   // Someone else signed in while this was loading: their own load is on its way, so leave this one out
   if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
   _isNew=!!error&&error.code==='PGRST116';_loadedFor=null;
+  if((!error||_isNew)&&!settleUnsure(data&&data.data)){_isLoading=false;_isNew=false;localStorage.removeItem(OWNER_KEY);localStorage.removeItem(UNSURE_KEY);_tooFull();return;}
   if(_isNew)_loadedFor=id;   // not yet marked as loaded: a sign-in that ran out also gets 'nothing saved', so the first save must be an insert
   if(error){
     _isLoading=false;
@@ -1318,9 +1356,7 @@ function openTour(){
 }
 supa.auth.onAuthStateChange(async(event,session)=>{
   if(session?.user&&!COACHVIEW&&!SHAREVIEW&&!claimDevice(session.user.id)){
-    _syncUser=null;updateAuthUI(null);
-    alert('This device is too full to keep two people\'s trackers apart, so nothing was loaded. Sign in on another device, or in another browser.');
-    supa.auth.signOut({scope:'local'});return;
+    _tooFull();return;
   }
   _syncUser=session?.user||null;
   if(COACHVIEW){cvStart();return;}
