@@ -140,7 +140,9 @@ async function savePayEv(){
   const{error}=await supa.from('payment_events').insert({payment_id:p.id,kind,amount,method:payV('pe-method'),happened_on:date,note:payV('pe-note')||null,created_by:_user?.email||null});
   if(error){err.textContent='Could not save: '+error.message;btn.disabled=false;return;}
   await loadPayments();await payToPipeline(p.id);
-  toast(kind==='paid'?'Payment recorded':'Refund recorded','ok');if(_payId===p.id)renderPay();
+  toast(kind==='paid'?'Payment recorded':'Refund recorded','ok');
+  if(kind==='paid'&&payC(amount)===s.owing)celebrate([{name:p.name,text:'has paid in full'}]);
+  if(_payId===p.id)renderPay();
 }
 async function payUndo(id){
   const e=_payEv.find(x=>x.id===id);if(!e||!confirm('Remove this '+payM(payC(e.amount))+' '+(e.kind==='paid'?'payment':'refund')+' from the record? Only do this if it was a mistake.'))return;
