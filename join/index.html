@@ -36,6 +36,12 @@ body.light input[type=password]{background:#ffffff;border-color:#d3d6da;color:#0
 form .pw button{width:auto;padding:0 14px;font-size:12px;background:#272a30;color:#f5f6f7}
 body.light form .pw button{background:#e2e4e8;color:#0b0c0e}
 .err{color:#ff5a4e;font-size:15px;margin:0 0 12px}.err:empty{display:none}
+.must{font-size:14px;color:#d7dadd;margin-bottom:6px}body.light p.must{color:#22252a}
+.notice a{color:inherit}.notice{margin-top:22px}
+#hint button{width:100%;text-align:left;margin-top:8px;padding:12px;font-weight:400;background:#272a30;color:#f5f6f7}body.light form #hint button{background:#e2e4e8;color:#0b0c0e}
+.go{display:block;background:#e8eaed;color:#0b0c0e;padding:14px;font-weight:700;font-size:14px;text-align:center;text-decoration:none;margin-bottom:18px}body.light .go{background:#0b0c0e;color:#fff}
+#sent-to{color:#f5f6f7;overflow-wrap:anywhere}body.light #sent-to{color:#0b0c0e}
+@media(max-width:480px){body{padding-top:18px}h1{font-size:25px;margin:18px 0 10px}form label{margin-top:10px}main #form-view>p.lead{font-size:15px;line-height:1.6;margin-bottom:12px}}
 .small{font-size:13px;color:#8a9098;margin-top:22px}
 .small a{color:inherit;text-decoration:underline}
 .hp{position:absolute;left:-9999px}
@@ -63,18 +69,20 @@ body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{colo
   <div class="top"><a class="brand" href="/">MB TRACKER</a><button type="button" id="theme">Light mode</button></div>
   <div id="form-view">
     <h1>Your first matched bets, with help</h1>
-    <p class="lead">A free walkthrough inside our tracker. It takes you through two bonus bets step by step, and works out how much to put on each side. Just your name and email to start.</p>
+    <p class="lead">A free walkthrough inside our tracker. It takes you through two bonus bets step by step and does the sums. Just your name and email to start.</p>
     <p class="lead" id="mate" style="display:none"><b>A mate sent you.</b> We've noted who, so there's nothing extra to fill in. If you'd rather talk to us first, ask your mate to put you in a chat with us.</p>
-    <div class="notice"><b>18+ only. Profit is not guaranteed.</b> Results vary, and a mistake or a losing bet can cost you money. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.</div>
+    <p class="must"><b>18+ only. Profit is not guaranteed</b>, and mistakes can cost you money.</p>
     <form id="f" novalidate>
       <label for="name">Name</label><input id="name" type="text" autocomplete="name" autocapitalize="words" maxlength="80">
-      <label for="email">Email</label><input id="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="hint">
+      <div id="hint" role="status"></div>
       <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="check"><input id="over18" type="checkbox"> I am 18 or over</label>
       <div class="err" id="err" role="alert"></div>
       <button id="btn" type="submit">Get the free walkthrough</button>
       <p class="small" style="margin-top:12px">By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the walkthrough.</p>
     </form>
+    <div class="notice"><b>Only use money you can afford to lose.</b> Results vary, and a mistake or a losing bet can cost you money. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a>.</div>
     <h2>What happens next</h2>
     <ol>
       <li><b>We check your sign-up.</b> A person does this, usually within a day.</li>
@@ -89,13 +97,16 @@ body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{colo
     </ul>
     <h2>What it costs</h2>
     <p class="lead">Nothing, and we don't ask for payment details. At the end you can book a free call about paid coaching if you want to keep going. If you don't, that's fine.</p>
-    <p>Not sure yet? Read the <a href="/guide/">beginner's guide</a> or try the <a href="/calculator/">bonus bet calculator</a> first.</p>
+    <p>Not sure yet? Read the <a href="/guide/">beginner's guide</a> or <a href="/practice/">try it with pretend money</a> first.</p>
   </div>
   <div id="done-view" style="display:none">
     <h1>You're on the list</h1>
     <p>Thanks, we have your details. We check each person before opening an account.</p>
-    <p>We will email you once you are approved, usually within a day. The email has a button to choose your password and start. Check your spam folder, and there is no need to sign up again.</p>
-    <p>While you wait, the <a href="/guide/">beginner's guide</a> has a full example worked through, and the <a href="/calculator/">calculator</a> is free to try.</p>
+    <p>We will email <b id="sent-to">you</b> once you are approved, usually within a day. The email has a button to choose your password and start. Check your spam folder too. There is no need to sign up again, unless that address is wrong.</p>
+    <h2>While you wait</h2>
+    <p class="lead">Do a whole matched bet with pretend money, so the real one feels familiar. It takes two minutes.</p>
+    <a class="go" href="/practice/">Try the practice round</a>
+    <p>Or read the <a href="/guide/">beginner's guide</a>, which works through a full example.</p>
   </div>
   <p class="small"><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refunds/">Refunds</a></p>
   </main>
@@ -119,6 +130,23 @@ const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-
 if(/^ref-[0-9a-f]{5}\b/i.test(SRC))$('mate').style.display='block';
 function ping(event){try{fetch(URL_+'/functions/v1/free-signup',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({event})}).catch(()=>{});}catch(e){}}
 ping('view');
+// A mistyped email means the approval never arrives, so offer the likely spelling. It never blocks anyone.
+function better(v){
+  const m=/^([^@\s]+)@([^@\s]+)$/.exec(v.trim().toLowerCase());if(!m)return '';
+  const known=['gmail.com','hotmail.com','outlook.com','icloud.com','yahoo.com','bigpond.com','yahoo.com.au','outlook.com.au','optusnet.com.au','hotmail.com.au'];
+  const real=['live.com','live.com.au','mail.com','email.com','gmx.com','ymail.com','me.com','mac.com','aol.com','proton.me','hey.com'];
+  const d=m[2];if(known.includes(d)||real.includes(d))return '';
+  const far=(a,b)=>{let p=[...Array(b.length+1).keys()],pp;for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],pp[j-2]+1);}pp=p;p=c;}return p[b.length];};
+  let hit='',best=9;for(const k of known){const n=far(d,k);if(n<best){best=n;hit=k;}}
+  return best<=(hit.length>9?2:1)||(d==='gmail'||d==='hotmail'||d==='outlook'||d==='icloud')?m[1]+'@'+(d+'.com'===hit||!d.includes('.')&&known.includes(d+'.com')?d+'.com':hit):'';
+}
+// Waits a moment, because the page moves down a little and a tap on the tick box could miss it.
+$('email').addEventListener('blur',()=>setTimeout(()=>{
+  const fix=better($('email').value);$('hint').textContent='';if(!fix)return;
+  const b=document.createElement('button');b.type='button';b.append('Did you mean ');const s=document.createElement('b');s.textContent=fix;b.append(s,'? Tap to fix it.');
+  b.addEventListener('click',()=>{$('email').value=fix;$('hint').textContent='';});$('hint').append(b);
+},350));
+$('email').addEventListener('input',()=>{$('hint').textContent='';});
 let started=false;
 $('f').addEventListener('input',()=>{if(!started){started=true;ping('start');}});
 $('f').addEventListener('submit',async e=>{
@@ -132,7 +160,7 @@ $('f').addEventListener('submit',async e=>{
     const r=await fetch(URL_+'/functions/v1/free-signup',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||'Could not send. Try again.');
-    $('form-view').style.display='none';$('done-view').style.display='block';scrollTo(0,0);
+    $('sent-to').textContent=body.email;$('form-view').style.display='none';$('done-view').style.display='block';scrollTo(0,0);
   }catch(ex){
     err.textContent=ex instanceof TypeError?'Could not send. Check your connection and try again.':ex.message;
     $('btn').disabled=false;$('btn').textContent='Get the free walkthrough';

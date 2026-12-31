@@ -37,29 +37,10 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 input[type=email],input[type=password],input[type=text]{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:10px 12px;color:var(--tx);font-size:13px;width:100%;margin-bottom:10px}
 input:focus{outline:none;border-color:#2f86ff}
 .auth-err{color:var(--r);font-size:12px;margin-top:6px;min-height:18px}
-.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.sc{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px;cursor:pointer;transition:border-color .15s}
-.sc:hover{border-color:#2f86ff}
-.sc-name{font-weight:700;font-size:14px;color:var(--tx);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sc-sub{font-size:10px;color:var(--tx5);margin-bottom:10px}
-.sc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
-.ss{background:var(--inp);border-radius:6px;padding:7px 8px}
-.ss-lbl{font-size:8px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
-.ss-val{font-size:13px;font-weight:700}
-.sc-foot{display:flex;align-items:center;justify-content:space-between}
 .cp-badge{background:#1463ff22;color:#60a5fa;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700}
-.sc-flags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
-.flag-chip{font-size:9px;font-weight:600;padding:2px 7px;border-radius:10px;background:#ef444420;color:#ef4444}
-.flag-chip.warn{background:#f59e0b20;color:#f59e0b}
-.attn{background:var(--surf);border:1px solid #ef444455;border-left:3px solid #ef4444;border-radius:10px;padding:14px 16px;margin-bottom:18px}
-.attn-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;font-weight:700;color:#ef4444}
-.attn-h span{font-size:11px;font-weight:500;color:var(--tx5)}
-.attn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--bdr)}
-.attn-row:first-of-type{border-top:none}
-.attn-who{font-weight:700;font-size:13px;min-width:160px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.attn-who:hover{color:#2f86ff}
-.attn-why{flex:1;min-width:200px;display:flex;flex-wrap:wrap;gap:4px}
-.attn-last{font-size:10px;color:var(--tx5)}
+.flag-chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#ef444420;color:var(--r)}
+.flag-chip.warn{background:#f59e0b20;color:var(--am)}
+.flag-chip.ok{background:#22c55e20;color:var(--g)}
 .modal{display:none;position:fixed;inset:0;background:#00000099;z-index:200;overflow-y:auto;padding:16px}
 .modal.open{display:flex;align-items:flex-start;justify-content:center}
 .mbox{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;width:100%;max-width:980px;padding:22px;position:relative;margin:auto}
@@ -68,10 +49,9 @@ input:focus{outline:none;border-color:#2f86ff}
 .mtitle{font-size:17px;font-weight:700;margin-bottom:2px}
 .msub{font-size:12px;color:var(--tx4);margin-bottom:14px}
 .stitle{font-size:10px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 7px}
-.tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--bdr);flex-wrap:wrap}
 .cp-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;font-size:11px}
-th{text-align:left;padding:6px 8px;color:var(--tx5);font-size:9px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--bdr)}
+th{text-align:left;padding:6px 8px;color:var(--tx4);font-size:11px;font-weight:600;border-bottom:1px solid var(--bdr)}
 td{padding:6px 8px;border-bottom:1px solid var(--bdr2);color:var(--tx2)}
 tr:last-child td{border-bottom:none}
 .tnum{text-align:right}
@@ -123,13 +103,13 @@ canvas{max-height:220px}
 .vtab.active{color:var(--bl);border-bottom-color:var(--bl)}
 .lstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
 .lstat{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px}
-.lstat-v{font-size:20px;font-weight:700}.lstat-l{font-size:10px;color:var(--tx4);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.lstat-v{font-size:20px;font-weight:700}.lstat-l{font-size:12px;color:var(--tx4);margin-top:3px}
 .lbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .lbar input,.lbar select,.lform select,.lform textarea,.lform input[type=date],.lstat-sel{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit}
 .lbar input{width:220px;margin:0}
 .lbar input[type=checkbox]{width:16px;height:16px;flex-shrink:0}
 .lwrap{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;overflow-x:auto}
-.lwrap table{font-size:12px;min-width:900px}
+.lwrap table{font-size:12.5px;min-width:900px}
 .lwrap th{padding:10px 10px}.lwrap td{padding:9px 10px;vertical-align:top}
 .lrow{cursor:pointer}.lrow:hover td{background:#ffffff08}
 .lrow.joined td{background:#22c55e14}
@@ -142,9 +122,9 @@ canvas{max-height:220px}
 .lwrap.st table{min-width:0}
 .sttitle{font-size:14px;font-weight:700;margin:22px 0 4px}
 .stbars{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px}
-.stbar{display:flex;align-items:center;gap:10px;font-size:11px;padding:3px 0}
+.stbar{display:flex;align-items:center;gap:10px;font-size:12px;padding:3px 0}
 .stbar-l{width:78px;color:var(--tx4);flex-shrink:0}
-.stbar-t{flex:1;height:10px;background:var(--inp);border-radius:5px;overflow:hidden}
+.stbar-t{flex:1;height:10px;background:var(--inp);overflow:hidden}
 .stbar-t>div{height:100%;background:var(--bl)}
 .stbar-v{width:150px;text-align:right;color:var(--tx3);flex-shrink:0}
 .pcell{text-align:center}
@@ -159,27 +139,41 @@ canvas{max-height:220px}
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ── CARBON THEME ── */
-:root{--bg:#0b0c0e;--surf:#111316;--bdr:#272a30;--bdr2:#1a1d21;--tx:#f5f6f7;--tx2:#d7dadd;--tx3:#9ea3aa;--tx4:#7f858d;--tx5:#6c727a;--inp:#0e1013;--g:#7ee0a8;--r:#ff5a4e;--am:#e8b84a;--bl:#4da6ff;color-scheme:dark}
+:root{--bg:#0b0c0e;--surf:#111316;--bdr:#272a30;--bdr2:#1a1d21;--tx:#f5f6f7;--tx2:#d7dadd;--tx3:#9ea3aa;--tx4:#979ca4;--tx5:#868c95;--inp:#0e1013;--g:#7ee0a8;--r:#ff5a4e;--am:#e8b84a;--bl:#4da6ff;color-scheme:dark}
 body{font-family:'Manrope',sans-serif;background:linear-gradient(180deg,#15171a 0,var(--bg) 380px) fixed}
 input,select,textarea,button{font-family:'Manrope',sans-serif}
 .logo{font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;font-style:italic;text-transform:uppercase;color:var(--tx);border-left:3px solid #ff3b2f;padding:2px 0 2px 10px}
-.vtabs{overflow-x:auto;scrollbar-width:none}
-.vtab{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;white-space:nowrap;border-bottom-width:1px;padding:12px 14px}
-.vtab.active{color:var(--tx);border-bottom-color:#ff3b2f}
-.btn,input,select,textarea,.sc,.ss,.mbox,.attn,.lstat,.lwrap,.auth-box,.cp-badge,.flag-chip,.flag-item,.toast{border-radius:0!important}
+.vtabs{margin:0 0 0 14px;border:0;gap:0}
+.vtab{font:inherit;font-size:13px;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;color:var(--tx4);white-space:nowrap;padding:8px 13px}
+.vtab:hover{color:var(--tx)}.vtab.active{color:var(--tx);border-bottom-color:#ff3b2f}
+.vh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.vh h2{font-size:18px;font-weight:700}.vh h2 span{font-size:12px;font-weight:500;color:var(--tx4);margin-left:8px}.vh>div{display:flex;gap:8px}
+.seg{display:flex;border-bottom:1px solid var(--bdr);margin-bottom:14px}
+.seg button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--tx4);font-size:12.5px;font-weight:600;padding:10px 14px;cursor:pointer}.seg button.on{color:var(--tx);border-bottom-color:var(--tx)}
+.lbar label{font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:7px;cursor:pointer}
+.how{font-size:12px;color:var(--tx4);line-height:1.6;margin-bottom:14px}.how summary{cursor:pointer;color:var(--tx3)}
+/* Students: one row each */
+.sgrid{background:var(--surf);border:1px solid var(--bdr)}.sgrid:empty{display:none}
+.sc{display:flex;align-items:center;gap:18px;padding:13px 16px;border-bottom:1px solid var(--bdr2);cursor:pointer}.sc:last-child{border-bottom:0}.sc:hover{background:#80808012}
+.sc-main{flex:1;min-width:0}.sc-name{font-size:14px;font-weight:700;overflow-wrap:anywhere}.sc-sub{font-size:12px;color:var(--tx4);margin-top:3px}
+.sc-flags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.sc-side{display:flex;align-items:center;gap:18px;flex-shrink:0}.sc-side .cp-badge{min-width:62px;text-align:center}
+.sc-pnl{min-width:78px;text-align:right;font-size:14px;font-weight:700}.sc-pnl small{display:block;font-size:11px;font-weight:500;color:var(--tx4)}
+.cpbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--bdr);padding:10px 12px;margin-bottom:12px}.cpbox>b{font-size:12px;color:var(--tx3);margin-right:auto}
+.btn,input,select,textarea,.mbox,.stbars,.flag-resolve-btn,.lstat,.lwrap,.auth-box,.cp-badge,.flag-chip,.flag-item,.toast{border-radius:0!important}
 .btn-p,.btn-p:hover{background:#e8eaed;color:#0b0c0e}.btn-p:hover{opacity:.85}
 .cp-badge{background:transparent;color:var(--tx);border:1px solid var(--bdr);letter-spacing:.1em}
 .lstat-v{font-family:'Unbounded',sans-serif;font-weight:500}
 .emp-hero{border-top:2px solid #ff3b2f;border-bottom:1px solid var(--bdr);padding:34px 4px 28px;text-align:center}
 .emp-big{font-family:'Unbounded',sans-serif;font-size:clamp(38px,9vw,84px);font-weight:500;letter-spacing:-.04em;color:var(--g);margin:12px 0 10px}
-.emp-lbl{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--tx4)}
+.emp-lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx4)}
 .emp-sub{font-size:11px;color:var(--tx5);margin-top:4px}
 .emp-sub a{color:var(--bl);cursor:pointer}
 .emp-tiles{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--bdr)}
 .emp-tile{padding:20px 16px;border-left:1px solid var(--bdr)}.emp-tile:first-child{border-left:0}
 .emp-val{font-family:'Unbounded',sans-serif;font-size:24px;font-weight:500;margin-top:8px}
 .emp-sec{margin-top:30px;min-width:0}
-.emp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--tx3);border-bottom:1px solid var(--bdr);padding-bottom:10px;margin-bottom:6px}
+.emp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);border-bottom:1px solid var(--bdr);padding-bottom:10px;margin-bottom:6px}
 .emp-h span{color:var(--tx5);letter-spacing:.04em;text-transform:none;font-size:11px}
 .emp-h .btn{letter-spacing:0;text-transform:none}
 .emp-goal{padding:12px 0}
@@ -196,7 +190,7 @@ input,select,textarea,button{font-family:'Manrope',sans-serif}
 .emp-add select,.emp-add input{background:var(--inp);border:1px solid var(--bdr);padding:8px 10px;color:var(--tx);font-size:12px;margin:0}
 .emp-add select{flex:1;min-width:200px}.emp-add input{width:120px}
 .emp-goal-h .btn{margin-left:8px}
-body.light{--bg:#f4f5f6;--surf:#ffffff;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e;--tx2:#22252a;--tx3:#4b5057;--tx4:#656b73;--tx5:#7d838b;--inp:#eef0f2;--g:#0f8a4f;--r:#e02b1f;--am:#8a5a00;--bl:#1463ff;color-scheme:light;background:linear-gradient(180deg,#ffffff 0,var(--bg) 380px) fixed}
+body.light{--bg:#f4f5f6;--surf:#ffffff;--bdr:#d3d6da;--bdr2:#e3e5e8;--tx:#0b0c0e;--tx2:#22252a;--tx3:#4b5057;--tx4:#5b6169;--tx5:#686e76;--inp:#eef0f2;--g:#0f8a4f;--r:#e02b1f;--am:#8a5a00;--bl:#1463ff;color-scheme:light;background:linear-gradient(180deg,#ffffff 0,var(--bg) 380px) fixed}
 body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .pay-note{font-size:12.5px;border-left:2px solid var(--am);background:var(--surf);padding:10px 12px;margin-bottom:12px}.pay-note a{color:var(--bl);cursor:pointer;font-weight:700}
 .pay-chip{font-size:10.5px;font-weight:700;border:1px solid currentColor;padding:2px 7px;white-space:nowrap;vertical-align:middle;font-family:'Manrope',sans-serif;letter-spacing:0}
@@ -210,7 +204,6 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .pay-box{border:1px solid var(--bdr);padding:14px;margin-bottom:12px}
 .pay-ev{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:13px}.pay-ev>i{width:9px;height:9px;border-radius:50%;background:var(--bl);margin-top:5px;flex-shrink:0}.pay-ev>div{flex:1;min-width:0;overflow-wrap:anywhere}.pay-ev small{display:block;color:var(--tx4);font-size:11.5px}
 .emp-note{font-size:12px;color:var(--am);margin-bottom:12px}
-.vtab{margin-bottom:0}
 .td{border-left:2px solid #ff3b2f;background:var(--surf);padding:14px 16px;margin:0 0 26px}
 .td-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:15px;font-weight:700;margin-bottom:4px}.td-h span{font-size:11px;font-weight:500;color:var(--tx4)}
 .td-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bdr2)}
@@ -226,14 +219,22 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
   .lwrap.cards td{display:block;padding:0;border:0;font-size:13px;text-align:left;overflow-wrap:anywhere;min-width:0}
   .lwrap.cards td:empty{display:none}
   .lwrap.cards tr td,.lwrap.cards .lrow:hover td{background:none}.lwrap.cards .lrow.joined{background:#22c55e14}
-  .lwrap.cards td[data-l]:before{content:attr(data-l);display:block;color:var(--tx5);font-size:10px;margin-bottom:2px}
+  .lwrap.cards td[data-l]:before{content:attr(data-l);display:block;color:var(--tx4);font-size:11px;margin-bottom:2px}
   .lwrap.cards td.c-wide{flex:1 0 100%;max-width:none}
   .lwrap.cards td.c-name{order:-1;font-size:14px}
   .lwrap.cards .pcell input[type=checkbox]{width:24px;height:24px}
   .lwrap.cards .lstat-sel{font-size:14px;padding:8px}
   .lwrap.cards .btn{padding:9px 12px;font-size:12px}
 }
-@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap;gap:8px 12px;padding-top:9px;padding-bottom:9px}.btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}.mclose{top:4px;right:6px;width:44px;height:44px}.cp-row{flex-wrap:wrap}.d-more summary{padding:8px 0;margin-bottom:0}summary.btn{display:inline-flex;align-items:center}.vtab{padding:14px 14px}}
+@media(max-width:700px){.emp-tiles{grid-template-columns:1fr 1fr}.emp-tile:nth-child(3){border-left:0}.header{flex-wrap:wrap;gap:8px 12px;padding-top:9px;padding-bottom:9px}.btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}.mclose{top:4px;right:6px;width:44px;height:44px}.cp-row{flex-wrap:wrap}.d-more summary{padding:8px 0;margin-bottom:0}summary.btn{display:inline-flex;align-items:center}
+  .content{padding:16px 14px}.header{padding-left:14px;padding-right:14px;padding-bottom:0}.logo{font-size:12px}#lrefresh,.hide-s{display:none}.pcell .no{display:none}
+  .lbar input[type=text]{width:auto;flex:1 0 100%;padding:11px 12px;font-size:14px}.lbar select{flex:1;min-width:0;padding:10px 6px}.lbar label{flex:1 0 100%;min-height:32px}.cpbox>b{flex:1 0 70%}.cpbox .btn{flex:1}
+  .lstats{grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--bdr);background:var(--surf)}.lstats.four{grid-template-columns:repeat(4,1fr)}.lstat{border:0;padding:11px 10px}.lstat-v{font-size:16px}.lstat-l{font-size:11px}
+  .sc{flex-wrap:wrap;gap:10px;padding:14px}.sc-main{flex:1 0 100%}.sc-side{width:100%;gap:12px}.sc-pnl{text-align:left}.sc-pnl small{display:inline;margin-left:5px}.sc-side .btn{margin-left:auto}
+  .stbar-l{width:62px}.stbar-v{width:128px}
+  .lwrap.st td,.lwrap.st th{white-space:nowrap}.lwrap.st td:first-child:not(.empty),.lwrap.st th:first-child{position:sticky;left:0;background:var(--surf);min-width:104px;max-width:150px;white-space:normal;overflow-wrap:break-word;border-right:1px solid var(--bdr2)}
+}
+@media(max-width:1020px){.header{flex-wrap:wrap;padding-bottom:0}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;padding:12px 0;font-size:clamp(10.5px,3vw,13px)}}
 </style>
 </head>
 <body>
@@ -252,10 +253,17 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 <div id="main" style="display:none">
   <div class="header">
     <div class="logo">Coach Dashboard</div>
-    <div style="font-size:11px;color:var(--tx5)" id="lrefresh"></div>
+    <div class="vtabs">
+      <button class="vtab" id="vtab-empire" onclick="showView('empire')">Empire</button>
+      <button class="vtab active" id="vtab-students" onclick="showView('students')">Students</button>
+      <button class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</button>
+      <button class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</button>
+      <button class="vtab" id="vtab-payments" onclick="showView('payments')">Payments</button>
+      <button class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</button>
+    </div>
     <div class="hright">
-      <button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button>
-      <button class="btn btn-s btn-sm" onclick="loadStudents()">↻ Refresh</button>
+      <div style="font-size:11px;color:var(--tx5)" id="lrefresh"></div>
+      <button class="btn btn-s btn-sm" onclick="loadStudents()" aria-label="Refresh">↻<span class="hide-s"> Refresh</span></button>
       <details class="hmenu" id="hmenu"><summary class="btn btn-s btn-sm">Menu<span class="ndot" id="ndot" style="display:none"></span></summary>
         <div onclick="document.getElementById('hmenu').open=false">
           <button onclick="toggleNotifs()">Checkpoint notifications</button>
@@ -273,64 +281,45 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <div id="nlist" style="max-height:200px;overflow-y:auto"><div class="empty">No notifications yet</div></div>
   </div>
   <div class="content">
-    <div class="vtabs">
-      <div class="vtab" id="vtab-empire" onclick="showView('empire')">Empire</div>
-      <div class="vtab active" id="vtab-students" onclick="showView('students')">Students</div>
-      <div class="vtab" id="vtab-leads" onclick="showView('leads')">Leads</div>
-      <div class="vtab" id="vtab-pipeline" onclick="showView('pipeline')">Pipeline</div>
-      <div class="vtab" id="vtab-payments" onclick="showView('payments')">Payments</div>
-      <div class="vtab" id="vtab-stats" onclick="showView('stats')">Stats</div>
-      <div class="vtab" id="vtab-bookies" onclick="showView('bookies')">Bookies &amp; promos</div>
-    </div>
     <div id="view-empire" style="display:none"><div id="today"></div><div id="empire"></div></div>
     <div id="view-students">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-      <div style="font-size:18px;font-weight:700">Students</div>
-      <div style="font-size:12px;color:var(--tx4)" id="scount"></div>
-    </div>
+    <div class="vh"><h2>Students<span id="scount"></span></h2><button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button></div>
     <div class="lbar">
       <input type="text" id="ssearch" placeholder="Search name, email or code" oninput="renderGrid()">
       <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
       <select id="sfowner" onchange="renderGrid()"></select>
       <select id="sfstatus" onchange="renderGrid()"></select>
-      <label style="font-size:12px;color:var(--tx4);display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
+      <label><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
     </div>
     <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
-    <div id="weekly-sum" style="font-size:12px;color:var(--tx3);margin:0 0 6px;line-height:1.7"></div>
-    <div id="attn"></div>
     <div class="sgrid" id="sgrid"></div>
     </div>
     <div id="view-leads" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-        <div style="font-size:18px;font-weight:700">Leads</div>
-        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openRefer()">Referrals</button><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
+      <div class="vh"><h2>Leads<span id="lcount"></span></h2>
+        <div><button class="btn btn-s btn-sm" onclick="openRefer()">Referrals</button><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
       </div>
-      <div class="lstats" id="lstats"></div>
-      <div id="joinfunnel" style="margin:0 0 14px;font-size:12px;color:var(--tx3)"></div>
+      <div class="lstats four" id="lstats"></div>
       <div class="lbar">
         <input type="text" id="lsearch" placeholder="Search name, phone, notes" oninput="renderLeads()">
-        <select id="lfstatus" onchange="renderLeads()"><option value="">All statuses</option></select>
+        <select id="lfstatus" onchange="renderLeads()"><option value="open">Still open</option></select>
         <select id="lfsource" onchange="renderLeads()"><option value="">All sources</option></select>
       </div>
       <div id="lloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
+      <div id="joinfunnel" style="margin:0 0 12px;font-size:12px;color:var(--tx3)"></div>
       <div class="lwrap cards"><table><thead><tr>
-        <th>Lead date</th><th>Name</th><th>Phone</th><th>Email</th><th>Source</th><th>Status</th><th>Sales call</th><th>Call link</th><th>Notes</th><th>Joined</th>
+        <th>Lead date</th><th>Name</th><th>Contact</th><th>Source</th><th>Status</th><th>Sales call</th><th>Notes</th>
       </tr></thead><tbody id="lbody"></tbody></table></div>
     </div>
     <div id="view-pipeline" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-        <div style="font-size:18px;font-weight:700">Pipeline</div>
-        <button class="btn btn-p btn-sm" onclick="openPipe()">+ Add person</button>
-      </div>
-      <div class="msub" style="margin-bottom:12px">Everyone who has joined, with payment and onboarding steps. Leads marked Joined appear here automatically, and so does anyone you add with the Add student form. Tick the boxes as each step is done.</div>
+      <div class="vh"><h2>Pipeline</h2><button class="btn btn-p btn-sm" onclick="openPipe()">+ Add person</button></div>
       <div class="lstats" id="pstats"></div>
       <div class="lbar">
         <input type="text" id="psearch" placeholder="Search name, email, notes" oninput="renderPipeline()">
         <select id="pfilter" onchange="renderPipeline()">
           <option value="">Everyone</option>
           <option value="unpaid">Not paid yet</option>
-          <option value="incomplete">Onboarding not finished</option>
-          <option value="done">Fully onboarded</option>
+          <option value="incomplete">Still setting up</option>
+          <option value="done">All set up</option>
         </select>
       </div>
       <div id="ploading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
@@ -339,9 +328,8 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       </tr></thead><tbody id="pbody"></tbody></table></div>
     </div>
     <div id="view-payments" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-        <div style="font-size:18px;font-weight:700">Payments</div>
-        <div style="display:flex;gap:8px"><button class="btn btn-s btn-sm" onclick="openPaySet()">Invoice details</button><button class="btn btn-s btn-sm" onclick="payCsv()">Export</button><button class="btn btn-p btn-sm" onclick="openNewPay()">+ New invoice</button></div>
+      <div class="vh"><h2>Payments</h2>
+        <div><button class="btn btn-s btn-sm" onclick="openPaySet()">Invoice details</button><button class="btn btn-s btn-sm" onclick="payCsv()">Export</button><button class="btn btn-p btn-sm" onclick="openNewPay()">+ New invoice</button></div>
       </div>
       <div class="lbar">
         <input type="text" id="paysearch" placeholder="Search name, email, invoice" oninput="renderPayments()">
@@ -350,28 +338,28 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
       <div id="pay-main"></div>
     </div>
     <div id="view-stats" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:10px;flex-wrap:wrap">
-        <div style="font-size:18px;font-weight:700">Stats</div>
-        <select id="stscope" class="lstat-sel" style="padding:7px 10px;font-size:12px" onchange="renderStats()">
+      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button></div>
+      <div class="lbar">
+        <select id="stscope" aria-label="Who counts" onchange="document.getElementById('bkscope').value=this.value;renderStats()">
           <option value="all">All student accounts</option>
           <option value="pipeline">Only people in the Pipeline</option>
         </select>
+        <label>Bets since <input type="date" id="stfrom" class="lstat-sel" style="padding:7px 8px" onchange="setStatsFrom(this.value)"></label>
       </div>
-      <div class="msub" style="margin-bottom:6px">Totals across all students, plus where your leads and money come from. Worked out from the same data as the other tabs.</div>
-      <div class="msub">Student numbers count bets and bonuses from <input type="date" id="stfrom" class="lstat-sel" style="padding:3px 6px" onchange="setStatsFrom(this.value)"> onwards, so old test data doesn't skew them (blank = everything). Students with nothing since then are left out, and so are accounts labelled "test account" on their profile. Leads and revenue always count everything.</div>
+      <details class="how"><summary>What counts here</summary>Bets and bonuses from the date above, so old test data doesn't skew the numbers. Clear the date to count everything. Students with nothing since then are left out, and so is anyone marked "Not my student". Leads always count in full.</details>
       <div id="stloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
       <div id="stbody"></div>
     </div>
     <div id="view-bookies" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:10px;flex-wrap:wrap">
-        <div style="font-size:18px;font-weight:700">Bookies &amp; promos</div>
-        <select id="bkscope" class="lstat-sel" style="padding:7px 10px;font-size:12px" onchange="renderBookieStats()">
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookies and promos</button></div>
+      <div class="lbar">
+        <select id="bkscope" aria-label="Who counts" onchange="document.getElementById('stscope').value=this.value;renderBookieStats()">
           <option value="all">All student accounts</option>
           <option value="pipeline">Only people in the Pipeline</option>
         </select>
+        <label>Bets since <input type="date" id="bkfrom" class="lstat-sel" style="padding:7px 8px" onchange="setStatsFrom(this.value)"></label>
       </div>
-      <div class="msub" style="margin-bottom:6px">Counting bets and bonuses from <input type="date" id="bkfrom" class="lstat-sel" style="padding:3px 6px" onchange="setStatsFrom(this.value)"> onwards (blank = everything). Students with nothing since then are left out.</div>
-      <div class="msub">What is making money across all students, by bookie, promo type and bonus type. Only settled bets count towards profit. Bookies and promos are matched by the name students gave them, so different spellings show as separate rows.</div>
+      <details class="how"><summary>What counts here</summary>Bets and bonuses from the date above. Clear the date to count everything. Only settled bets count towards profit. Different spellings and initials of a bookie are added together (hover a name to see them). Promos go by the name each student gave them, so different spellings show separately.</details>
       <div id="bkbody"></div>
     </div>
   </div>
@@ -571,27 +559,26 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
     <button class="mclose" onclick="closeDetail()">✕</button>
     <div class="mtitle" id="d-name"></div>
     <div class="msub" id="d-email"></div>
-    <div style="margin:8px 0 10px"><button class="btn btn-p" onclick="openStudentApp(_detail.userId)">📱 Open their app</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">
+      <button class="btn btn-p" style="padding:10px 14px" onclick="openStudentApp(_detail.userId)">Open their app</button>
+      <button id="d-contacted-btn" class="btn btn-s" style="padding:10px 14px" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
+    </div>
     <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
-    <div class="cp-row">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="cp-badge" id="d-cp">CP 1</span>
-        <button class="btn btn-s btn-xs" onclick="adjCP(-1)">◀ Back</button>
-        <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward ▶</button>
-        <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border-color:#334155;color:var(--tx4)">✓ Done</button>
-        <button id="d-contacted-btn" class="btn btn-xs btn-s" onclick="markContacted(_detail&&_detail.userId)">📞 Contacted</button>
-      </div>
-      <div style="font-size:11px;color:var(--tx5)" id="d-lastseen"></div>
+    <div class="cpbox"><b>Checkpoint</b>
+      <span class="cp-badge" id="d-cp">CP 1</span>
+      <button class="btn btn-s btn-xs" onclick="adjCP(-1)">◀ Back</button>
+      <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward ▶</button>
+      <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border:1px solid var(--bdr);color:var(--tx4)">✓ Done</button>
     </div>
     <div id="d-weekly" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin:18px 0 7px">
       <div class="stitle" style="margin:0">Red flags and coaching notes</div>
-      <button class="btn btn-s btn-xs" onclick="clearAllResolved()" style="font-size:9px">Reset all resolved</button>
+      <button class="btn btn-s btn-xs" id="d-unresolve" onclick="clearAllResolved()">Reset all resolved</button>
     </div>
     <div class="flag-list" id="d-flags"></div>
 
-    <details class="d-more"><summary>AI coach chat <span id="d-agent-count"></span></summary>
+    <details class="d-more" id="d-chatbox"><summary>AI coach chat <span id="d-agent-count"></span></summary>
       <div class="agent-chat" id="d-agent-chat"></div>
     </details>
     <details class="d-more"><summary>Account and login</summary>
@@ -690,14 +677,12 @@ function toggleResolved(userId,flagKey){
   saveResolved(userId,s);
   renderFlags(_detail);
   renderGrid();
-  renderAttention();
 }
 function clearAllResolved(){
   if(!_detail)return;
   saveResolved(_detail.userId,new Set());
   renderFlags(_detail);
   renderGrid();
-  renderAttention();
   toast('All resolved flags cleared','ok');
 }
 
@@ -766,7 +751,7 @@ async function loadStudents(){
   Object.values(_labels).forEach(l=>{if(l.coach_email)coachEmails.add(_em(l.coach_email));});
   Object.values(_contacts).forEach(c=>{if(c.contacted_by)coachEmails.add(_em(c.contacted_by));});
   _coachList=[...coachEmails].sort();
-  await loadReports();renderWeeklySummary();
+  await loadReports();
   fillLabelFilters();
   if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
   document.getElementById('sloading').style.display='none';
@@ -891,6 +876,7 @@ function renderFlags(s){
   const unresolved=s.flags.filter(f=>!resolved.has(f.key));
   const resolvedFlags=s.flags.filter(f=>resolved.has(f.key));
   const all=[...unresolved,...resolvedFlags];
+  document.getElementById('d-unresolve').style.display=resolvedFlags.length?'':'none';
 
   document.getElementById('d-flags').innerHTML=all.map(f=>{
     const isRes=resolved.has(f.key);
@@ -900,10 +886,10 @@ function renderFlags(s){
       <div class="flag-body">
         <div class="flag-title">${isRes?'<s>':'' }${f.title}${isRes?'</s>':''}</div>
         <div class="flag-desc">${escL(f.desc)}</div>
-        <div class="flag-actions">
+        ${f.sev==='ok'&&!isRes?'':`<div class="flag-actions">
           <button class="flag-resolve-btn" onclick="toggleResolved('${s.userId}','${escL(f.key.replace(/\\/g,'\\\\').replace(/'/g,"\\'"))}')">${btnLabel}</button>
           ${isRes?'<span class="flag-resolved-label">Resolved</span>':''}
-        </div>
+        </div>`}
       </div>
     </div>`;
   }).join('');
@@ -1094,7 +1080,7 @@ function empGoalsHtml(counted){
   const rows=_emp.goals.filter(g=>EMP_METRICS[g.metric]).map(g=>{
     const[label,kind,calc]=EMP_METRICS[g.metric],val=calc(counted),pct=Math.max(0,Math.min(100,val/g.target*100));
     return`<div class="emp-goal"><div class="emp-goal-h"><span>${label}</span><span>${empFmt(kind,val)} of ${empFmt(kind,g.target)} · ${Math.floor(pct)}%${_empEditGoals?` <button class="btn btn-s btn-xs" onclick="removeGoal('${g.metric}')">Remove</button>`:''}</span></div><div class="emp-bar"><i style="width:${pct}%"></i></div></div>`;
-  }).join('')||'<div class="empty">No goals yet</div>';
+  }).join('')||(_empEditGoals?'':'<div class="emp-sub" style="padding:8px 0">None set yet.</div>');
   const add=_empEditGoals?`<div class="emp-add"><select id="emp-metric">${Object.entries(EMP_METRICS).map(([k,m])=>`<option value="${k}">${m[0]}</option>`).join('')}</select>
     <input id="emp-target" type="text" inputmode="decimal" placeholder="Target" onkeydown="if(event.key==='Enter')addGoal()">
     <button class="btn btn-p btn-sm" onclick="addGoal()">Add goal</button></div>`:'';
@@ -1125,19 +1111,21 @@ function renderEmpire(){
   const revenue=_empPaid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
   const ym=todayISO().slice(0,7);
   const revMonth=_empPaid.filter(p=>(p.paid_date||'').slice(0,7)===ym).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const lastYm=new Date();lastYm.setDate(0);const lm=lastYm.getFullYear()+'-'+String(lastYm.getMonth()+1).padStart(2,'0');
+  const revLast=_empPaid.filter(p=>(p.paid_date||'').slice(0,7)===lm).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
   const tile=(label,value,sub)=>`<div class="emp-tile"><div class="emp-lbl">${label}</div><div class="emp-val">${value}</div><div class="emp-sub">${sub}</div></div>`;
   let out='';
   if(!_empReady)out+=`<div class="emp-note">Goals and who counts can't be saved yet: run supabase/coach_settings.sql in Supabase.</div>`;
   out+=`<div class="emp-hero"><div class="emp-lbl">Made by your students</div><div class="emp-big">${money0(made)}</div>
-    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> · unticked people are left out of everything</div></div>`;
+    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> </div></div>`;
   if(_empPicker){
-    out+=`<div class="emp-picker">${_students.map(s=>`<label><input type="checkbox" ${isRemoved(s.userId)?'':'checked'} onchange="setRemoved('${s.userId}',!this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}</span></label>`).join('')}</div>`;
+    out+=`<div class="emp-sub" style="padding:14px 4px 0">Unticked people are left out of every figure and list.</div><div class="emp-picker">${_students.map(s=>`<label><input type="checkbox" ${isRemoved(s.userId)?'':'checked'} onchange="setRemoved('${s.userId}',!this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}</span></label>`).join('')}</div>`;
   }
   out+=`<div class="emp-tiles">
-    ${tile('Students coached',list.length,active+' bet in the last 7 days')}
-    ${tile('Students made · this month',money0(thisM),'Last month '+money0(lastM))}
-    ${tile('Revenue · this month',money0(revMonth),'From Pipeline payments')}
-    ${tile('Revenue · all time',money0(revenue),_empPaid.length+' payment'+(_empPaid.length===1?'':'s'))}
+    ${tile('Students',list.length,active+' bet in the last 7 days')}
+    ${tile('They made this month',money0(thisM),'Last month '+money0(lastM))}
+    ${tile('Revenue this month',money0(revMonth),'Last month '+money0(revLast))}
+    ${tile('Revenue, all time',money0(revenue),_empPaid.length+' payment'+(_empPaid.length===1?'':'s'))}
   </div>`;
   out+=empGoalsHtml(list);
   const cutoff=now-30*86400000;
@@ -1171,6 +1159,13 @@ function currentReview(s){
   const r=a&&b?(new Date(b.created_at)>new Date(a.created_at)?b:a):a||b;
   return r&&_daysOld(r.created_at)<=8?r:null;
 }
+// What that review still asks a coach to do: 'ready' to move up, 'check_in', or nothing
+function reviewAsk(s){
+  const v=currentReview(s),c=_contacts[s.userId];
+  if(!v)return null;
+  if(v.verdict==='ready')return!s.settings.cpDone&&(!v.checkpoint||Number(v.checkpoint)===Number(s.checkpoint))?'ready':null;
+  return v.verdict==='check_in'&&!(c&&new Date(c.contacted_at)>new Date(v.created_at))?'check_in':null;
+}
 function todayItems(){
   const out=[],add=(rank,id,who,why,btns,owner)=>out.push({rank,id,who,why,btns,owner});
   const b=(label,go,main)=>({label,go,main});
@@ -1182,10 +1177,10 @@ function todayItems(){
   _students.forEach((s,i)=>{
     const lb=labelOf(s.userId);
     if(isRemoved(s.userId)||lb.status!=='Active')return;
-    const v=currentReview(s),open=b('Open',`openDetail(${i})`),c=_contacts[s.userId],r=red.get(s.userId);
-    if(v&&v.verdict==='ready'&&!s.settings.cpDone&&(!v.checkpoint||Number(v.checkpoint)===Number(s.checkpoint)))
+    const v=currentReview(s),todo=reviewAsk(s),open=b('Open',`openDetail(${i})`),r=red.get(s.userId);
+    if(todo==='ready')
       add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1}],lb.coach_email);
-    const ask=v&&v.verdict==='check_in'&&!(c&&new Date(c.contacted_at)>new Date(v.created_at));
+    const ask=todo==='check_in';
     if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
       [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Contacted',`markContacted('${s.userId}')`,1),open],lb.coach_email);
   });
@@ -1226,7 +1221,7 @@ function renderToday(){
     +(items.length>TODAY_SHOW?`<button class="td-more" onclick="_todayAll=!_todayAll;renderToday()">${_todayAll?'Show fewer':'Show all '+items.length}</button>`:'')+'</div>';
 }
 
-// ── NEEDS ATTENTION ────────────────────────────────────────────────────────
+// ── WHO NEEDS A COACH ────────────────────────────────────────────────────────
 function daysAgoText(iso){
   const d=Math.floor((Date.now()-new Date(iso))/86400000);
   return d<=0?'today':d===1?'yesterday':d+' days ago';
@@ -1249,22 +1244,6 @@ function attentionRows(){
   });
   return rows.sort((a,b)=>b.reds.length-a.reds.length);
 }
-function renderAttention(){
-  const el=document.getElementById('attn');
-  if(!el)return;
-  const rows=attentionRows();
-  if(!rows.length){el.innerHTML='';return;}
-  el.innerHTML=`<div class="attn"><div class="attn-h">🚩 Needs attention (${rows.length})<span>Red flags only. Contacted clears inactivity until they bet again; other flags come back after ${ATTN_SNOOZE_DAYS} days.</span></div>`
-    +rows.map(r=>`<div class="attn-row">
-      <div class="attn-who" onclick="openDetail(${r.i})">${escL(r.s.displayName)} ${codeTag('S',r.s.userId)}${labelOf(r.s.userId).coach_email?` <span style="font-weight:500;font-size:10px;color:var(--tx5)">· ${escL(ownerName(labelOf(r.s.userId).coach_email))}</span>`:''}</div>
-      <span class="cp-badge">${cpLabel(r.s)}</span>
-      <div class="attn-why">${r.reds.map(f=>`<span class="flag-chip">${f.icon} ${escL(f.title)}</span>`).join('')}</div>
-      <div class="attn-last">${r.c?'Last contacted '+daysAgoText(r.c.contacted_at):'Never contacted'}</div>
-      <button class="btn btn-s btn-xs" onclick="openDetail(${r.i})">Open</button>
-      <button class="btn btn-s btn-xs" onclick="openStudentApp('${r.s.userId}')">📱 App</button>
-      <button class="btn btn-p btn-xs" onclick="markContacted('${r.s.userId}')">📞 Contacted</button>
-    </div>`).join('')+`</div>`;
-}
 async function markContacted(userId){
   if(!userId)return;
   const row={user_id:userId,contacted_at:new Date().toISOString(),contacted_by:_user&&_user.email||null};
@@ -1273,14 +1252,14 @@ async function markContacted(userId){
   _contacts[userId]=row;
   const s=_students.find(x=>x.userId===userId);
   toast('Marked '+(s?s.displayName:'student')+' as contacted','ok');
-  renderAttention();renderToday();
+  renderGrid();
   if(_detail&&_detail.userId===userId)_refreshContactedBtn(_detail);
 }
 function _refreshContactedBtn(s){
   const btn=document.getElementById('d-contacted-btn');
   if(!btn)return;
   const c=s&&_contacts[s.userId];
-  btn.textContent=c?'📞 Contacted '+daysAgoText(c.contacted_at):'📞 Contacted';
+  btn.textContent=c?'Contacted '+daysAgoText(c.contacted_at):'Mark as contacted';
 }
 
 // ── STUDENT LABELS (coach-only: test account, which coach owns them, status) ─
@@ -1441,16 +1420,6 @@ function renderWeekly(s){
   }
   el.replaceChildren(...parts);
 }
-function renderWeeklySummary(){
-  const el=document.getElementById('weekly-sum');if(!el)return;
-  if(_reportsErr){el.textContent='';return;}
-  const names=v=>_students.filter(s=>!isRemoved(s.userId)&&(_reports[s.userId]||[])[0]&&_reports[s.userId][0].verdict===v&&_reports[s.userId][0].week_of>=new Date(Date.now()-8*86400000).toISOString().slice(0,10)).map(s=>s.displayName);
-  const rd=names('ready'),ci=names('check_in');
-  const bits=[];
-  if(rd.length)bits.push('Ready to bump: '+rd.join(', '));
-  if(ci.length)bits.push('Needs a check-in: '+ci.join(', '));
-  el.textContent=bits.length?'This week: '+bits.join('. ')+'.':'';
-}
 function renderAccount(s){
   const a=_acct[s.userId],el=document.getElementById('d-account');
   if(!a||!el)return;
@@ -1530,7 +1499,7 @@ async function submitPw(){
 
 function renderGrid(){
   const grid=document.getElementById('sgrid');
-  renderAttention();renderToday();
+  renderToday();
   const hiddenN=_students.filter(studentHidden).length;
   document.getElementById('scount').textContent=(_students.length-hiddenN)+' students'+(hiddenN?' · '+hiddenN+' hidden':'');
   if(!_students.length){grid.innerHTML='<div class="empty">No students found</div>';return;}
@@ -1541,32 +1510,21 @@ function renderGrid(){
   grid.innerHTML=list.map(({s,i})=>{
     const lb=labelOf(s.userId);
     const lbChips=(_free.has(s.userId)?'<span class="flag-chip warn">FREE</span> ':isRemoved(s.userId)?'<span class="flag-chip warn">REMOVED</span> ':'')+(lb.status!=='Active'?`<span class="flag-chip">${escL(lb.status)}</span> `:'');
-    const st=s.stats;
-    const lastActive=s.updatedAt?new Date(s.updatedAt).toLocaleDateString('en-AU'):'—';
-    const extStr=st.extraction!=null?fmtP(st.extraction):'—';
-    const extC=st.extraction!=null&&st.extraction>=70?'var(--g)':'var(--am)';
-    const resolved=resolvedFor(s);
+    const resolved=resolvedFor(s),c=_contacts[s.userId],pnl=s.stats.totalPnl;
+    const ask=!isRemoved(s.userId)&&lb.status==='Active'?reviewAsk(s):null;
     const unresolvedRed=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key));
     const unresolvedWarn=s.flags.filter(f=>f.sev==='warn'&&!resolved.has(f.key));
-    const flagChips=unresolvedRed.map(f=>`<span class="flag-chip">${f.icon} ${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('')
-      +unresolvedWarn.slice(0,2).map(f=>`<span class="flag-chip warn">${f.icon} ${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('');
-    const resolvedCount=[...resolved].filter(k=>s.flags.some(f=>f.key===k)).length;
-    const hasAgentChat=s.agentHistory&&s.agentHistory.length>0;
+    const flagChips=(ask==='ready'?'<span class="flag-chip ok">Ready to move up</span>':ask?'<span class="flag-chip">Review says check in</span>':'')
+      +unresolvedRed.map(f=>`<span class="flag-chip">${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('')
+      +unresolvedWarn.slice(0,2).map(f=>`<span class="flag-chip warn">${f.title.split(':')[0].split('(')[0].trim()}</span>`).join('');
     return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
-      <div class="sc-name">${lbChips}${escL(s.displayName)} ${codeTag('S',s.userId)}${hasAgentChat?` <span style="font-size:9px;color:var(--pu);font-weight:600">💬 ${s.agentHistory.filter(m=>m.role==='user').length}q</span>`:''}</div>
-      <div class="sc-sub">Last active: ${lastActive} · ${cpLabel(s)}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}${resolvedCount?` · <span style="color:var(--g)">${resolvedCount} resolved</span>`:''}</div>
-      <div class="sc-stats">
-        <div class="ss"><div class="ss-lbl">P&amp;L</div><div class="ss-val" style="color:${fmtC(st.totalPnl)}">${fmt$0(st.totalPnl)}</div></div>
-        <div class="ss"><div class="ss-lbl">EV (est)</div><div class="ss-val bl">${fmt$0(st.totalEV)}</div></div>
-        <div class="ss"><div class="ss-lbl">Extract</div><div class="ss-val" style="color:${extC}">${extStr}</div></div>
-        <div class="ss"><div class="ss-lbl">Bets</div><div class="ss-val">${st.settledCount}</div></div>
+      <div class="sc-main">
+        <div class="sc-name">${lbChips}${escL(s.displayName)} ${codeTag('S',s.userId)}</div>
+        <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
+        ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
       </div>
-      <div class="sc-foot">
-        <span class="cp-badge">${cpLabel(s)}</span>
-        <button class="btn btn-p btn-xs" onclick="event.stopPropagation();openStudentApp('${s.userId}')">📱 Open app</button>
-        <span style="font-size:10px;color:var(--tx5)">${st.pendingCount} pending · ${st.activeBk} bookies</span>
-      </div>
-      ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
+      <div class="sc-side"><span class="cp-badge">${cpLabel(s)}</span><span class="sc-pnl" style="color:${fmtC(pnl)}">${fmt$0(pnl)}<small>profit</small></span>
+        <button class="btn btn-s btn-sm" onclick="event.stopPropagation();openStudentApp('${s.userId}')">Open app</button></div>
     </div>`;
   }).join('');
 }
@@ -1622,9 +1580,8 @@ function openDetail(idx){
   const s=_detail;
   renderWeekly(s);
   document.getElementById('d-name').textContent=s.displayName;
-  document.getElementById('d-email').textContent=(s.email?'Email: '+s.email:'ID: '+s.userId);
+  document.getElementById('d-email').textContent=(s.email||'ID: '+s.userId)+(s.updatedAt?' · last active '+daysAgoText(s.updatedAt):'');
   document.getElementById('d-cp').textContent=cpLabel(s);
-  document.getElementById('d-lastseen').textContent=s.updatedAt?'Last sync: '+new Date(s.updatedAt).toLocaleString('en-AU'):'';
   _refreshCpDoneBtn(s);
   _refreshContactedBtn(s);
   _refreshLabelControls(s);renderRefer(s);
@@ -1632,6 +1589,7 @@ function openDetail(idx){
   loadAccount(s);
 
   renderFlags(s);
+  document.getElementById('d-chatbox').style.display=(s.agentHistory||[]).length?'':'none';
 
   const ah=s.agentHistory||[];
   document.getElementById('d-agent-count').textContent=ah.length?`${ah.filter(m=>m.role==='user').length} questions · ${ah.length} messages total`:'No conversations yet';
@@ -1656,8 +1614,8 @@ function _refreshCpDoneBtn(s){
   if(!btn)return;
   const done=s?.settings?.cpDone||false;
   btn.textContent=done?'✓ Done (ON)':'✓ Done';
-  btn.style.borderColor=done?'#22c55e':'#334155';
-  btn.style.color=done?'#22c55e':'var(--tx4)';
+  btn.style.borderColor=done?'var(--g)':'var(--bdr)';
+  btn.style.color=done?'var(--g)':'var(--tx4)';
   btn.style.background=done?'#22c55e15':'transparent';
 }
 async function toggleCpDone(){
@@ -2019,6 +1977,7 @@ const ALERT_LABELS=[
   ['first_bet','A student logs their first bet'],
   ['daily_brief','Daily brief (about 8am Sydney)'],
   ['weekly_review','Weekly student reviews (Sunday evening)'],
+  ['trouble','The AI coach or a password email fails for a student'],
   ['smoke_fail','The site stops working, or recovers']
 ];
 let _alertState=null;
@@ -2054,7 +2013,7 @@ function renderAlerts(){
     h+=`<div style="margin-bottom:12px"><span class="g" style="font-weight:700">\u2713 Connected</span> <button class="btn btn-s btn-xs" onclick="testAlerts()">Send test</button> <button class="btn btn-s btn-xs" onclick="connectAlerts()">Reconnect</button></div>`;
   }
   if(st.connected){
-    h+=ALERT_LABELS.map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
+    h+=ALERT_LABELS.filter(([k])=>k!=='trouble'||'trouble' in st.on).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
     h+=`<div style="margin-top:14px"><button class="btn btn-s btn-xs" onclick="previewAlerts()">Preview what would send now</button><pre id="alerts-preview" style="white-space:pre-wrap;font-size:11px;color:var(--tx3);margin:8px 0 0"></pre></div>`;
   }
   el.innerHTML=h;
@@ -2157,33 +2116,17 @@ function toggleTheme(){
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
 function showView(v){
-  const vt=document.getElementById('vtab-'+v);if(vt&&vt.parentNode.scrollWidth>vt.parentNode.clientWidth)vt.parentNode.scrollLeft=vt.offsetLeft-vt.parentNode.offsetLeft-40;   // phones: keep the open tab in sight
-  document.getElementById('view-empire').style.display=v==='empire'?'block':'none';
-  document.getElementById('vtab-empire').classList.toggle('active',v==='empire');
-  if(v==='empire')loadEmpire();
-  document.getElementById('view-students').style.display=v==='students'?'block':'none';
-  document.getElementById('view-leads').style.display=v==='leads'?'block':'none';
-  document.getElementById('view-pipeline').style.display=v==='pipeline'?'block':'none';
-  document.getElementById('view-stats').style.display=v==='stats'?'block':'none';
-  document.getElementById('view-payments').style.display=v==='payments'?'block':'none';
-  document.getElementById('vtab-payments').classList.toggle('active',v==='payments');
-  if(v==='payments')loadPayments();
-  document.getElementById('view-bookies').style.display=v==='bookies'?'block':'none';
-  document.getElementById('vtab-bookies').classList.toggle('active',v==='bookies');
-  if(v==='bookies')loadBookieStats();
-  document.getElementById('vtab-students').classList.toggle('active',v==='students');
-  document.getElementById('vtab-leads').classList.toggle('active',v==='leads');
-  document.getElementById('vtab-pipeline').classList.toggle('active',v==='pipeline');
-  document.getElementById('vtab-stats').classList.toggle('active',v==='stats');
-  if(v==='leads')loadLeads();
-  if(v==='pipeline')loadPipeline();
-  if(v==='stats')loadStats();
+  ['empire','students','leads','pipeline','payments','stats','bookies'].forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
+  // Bookies and promos is the second half of Stats
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'?'stats':v)));
+  const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats}[v];
+  if(load)load();
 }
 function fillLeadSelects(){
   if(document.getElementById('l-status').options.length)return;
   document.getElementById('l-status').innerHTML=LEAD_STATUSES.map(s=>`<option>${s}</option>`).join('');
   document.getElementById('l-source').innerHTML='<option value="">—</option>'+LEAD_SOURCES.map(s=>`<option>${s}</option>`).join('');
-  document.getElementById('lfstatus').innerHTML='<option value="">All statuses</option>'+LEAD_STATUSES.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('lfstatus').innerHTML='<option value="open">Still open</option><option value="">Everyone</option>'+LEAD_STATUSES.map(s=>`<option>${s}</option>`).join('');
   document.getElementById('lfsource').innerHTML='<option value="">All sources</option>'+LEAD_SOURCES.map(s=>`<option>${s}</option>`).join('');
 }
 async function loadLeads(){
@@ -2192,7 +2135,7 @@ async function loadLeads(){
   const{data,error}=await supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false});
   document.getElementById('lloading').style.display='none';
   if(error){
-    document.getElementById('lbody').innerHTML='<tr><td colspan="10" class="empty" style="color:var(--r)">Could not load leads: '+escL(error.message)+'. If this is the first time, run supabase/leads.sql in the Supabase SQL editor.</td></tr>';
+    document.getElementById('lbody').innerHTML='<tr><td colspan="7" class="empty" style="color:var(--r)">Could not load leads: '+escL(error.message)+'. If this is the first time, run supabase/leads.sql in the Supabase SQL editor.</td></tr>';
     return;
   }
   _leads=data||[];_leadsLoaded=true;renderLeads();
@@ -2277,20 +2220,20 @@ function renderLeads(){
   const total=_leads.length;
   const calls=_leads.filter(l=>l.sales_call).length;
   const joined=_leads.filter(l=>l.status==='Joined').length;
-  const open=_leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').length;
+  const isOpen=l=>l.status!=='Joined'&&l.status!=='Not interested',open=_leads.filter(isOpen).length;
   const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
   document.getElementById('lstats').innerHTML=
-    stat(total,'Total leads')+stat(open,'Still open','bl')+stat(calls,'Sales calls')+stat(joined,'Joined','g')+
-    stat(total?Math.round(joined/total*100)+'%':'—','Lead → joined')+stat(calls?Math.round(joined/calls*100)+'%':'—','Call → joined');
-  const rows=_leads.filter(l=>(!fs||l.status===fs)&&(!fo||l.source===fo||leadChannel(l)===fo)&&
+    stat(open,'Still open','bl')+stat(total,'All leads')+stat(calls,'Sales calls')+stat(total?Math.round(joined/total*100)+'%':'—','Joined','g');
+  // A search looks through everyone, so nobody seems to be missing
+  const rows=_leads.filter(l=>(!fs||(fs==='open'?q||isOpen(l):l.status===fs))&&(!fo||l.source===fo||leadChannel(l)===fo)&&
     (!q||[l.name,l.phone,l.email,l.notes,botCode('L',l.id)].some(x=>(x||'').toLowerCase().includes(q))));
+  document.getElementById('lcount').textContent=rows.length<total?'Showing '+rows.length+' of '+total:'';
   document.getElementById('lbody').innerHTML=rows.length?rows.map(l=>`<tr class="lrow ${l.status==='Joined'?'joined':''}" onclick="openLead('${l.id}')">
-    <td data-l="Lead date">${fmtLD(l.lead_date)}</td><td class="c-wide c-name" style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td${l.phone?' data-l="Phone"':''}>${escL(l.phone)}</td><td${l.email?' data-l="Email"':''}>${escL(l.email)}</td>
-    <td${l.source?' data-l="Source"':''}>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}${refNote(l)}</td><td data-l="Status" onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></td>
-    <td data-l="Sales call">${l.sales_call?'<span class="g">Y</span>':'<span style="color:var(--tx5)">N</span>'}</td>
-    <td${l.call_link?' data-l="Call link"':''} onclick="event.stopPropagation()">${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Open</a>`:escL(l.call_link)}</td>
-    <td class="lnotes c-wide">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td><td${l.date_joined?' data-l="Joined"':''}>${fmtLD(l.date_joined)}</td></tr>`).join(''):
-    `<tr><td colspan="10" class="empty">${total?'No leads match.':'No leads yet. Click + Add lead.'}</td></tr>`;
+    <td data-l="Lead date">${fmtLD(l.lead_date)}</td><td class="c-wide c-name" style="font-weight:600;color:var(--tx)">${escL(l.name)} ${codeTag('L',l.id)}${l.source==='Free sign-up'?freeStageHtml(l):''}</td><td${l.email||l.phone?' data-l="Contact"':''}>${l.email||l.phone?`${escL(l.email)}${l.phone?`<div>${escL(l.phone)}</div>`:''}`:''}</td>
+    <td${l.source?' data-l="Source"':''}>${escL(l.source)}${l.source==='Free sign-up'&&leadChannel(l)!=='Free sign-up'?`<div style="font-size:11px;color:var(--tx4)">from ${escL(leadChannel(l))}</div>`:''}${refNote(l)}</td><td data-l="Status" onclick="event.stopPropagation()"><select class="lstat-sel" onchange="quickLeadStatus('${l.id}',this.value)">${LEAD_STATUSES.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select>${l.date_joined?`<div style="font-size:11px;color:var(--tx4);margin-top:4px">Joined ${fmtLD(l.date_joined)}</div>`:''}</td>
+    <td${l.sales_call||l.call_link?' data-l="Sales call"':''} onclick="event.stopPropagation()">${l.sales_call?'<span class="g">Done</span> ':''}${/^https?:\/\//i.test(l.call_link||'')?`<a href="${escL(l.call_link)}" target="_blank" rel="noopener" style="color:var(--bl)">Call link</a>`:escL(l.call_link)}</td>
+    <td class="lnotes c-wide">${l.source==='Free sign-up'&&l.email?(/Approved/.test(l.notes||'')?`<span class="g" style="font-weight:700;white-space:nowrap">\u2713 Has access</span> <button class="btn btn-s btn-xs" title="Email a fresh link to choose a password" onclick="event.stopPropagation();resendSetup('${l.id}')">Resend link</button> `:l.status==='New'?`<button class="btn btn-p btn-xs" onclick="event.stopPropagation();approveLead('${l.id}')">Approve</button> `:''):''}${escL(l.notes)}</td></tr>`).join(''):
+    `<tr><td colspan="7" class="empty">${total?(fs==='open'&&!q&&!fo?'No open leads right now.':'No leads match.'):'No leads yet. Click + Add lead.'}</td></tr>`;
 }
 function freeFromLead(id){
   const l=_leads.find(x=>x.id===id);if(!l)return;
@@ -2461,15 +2404,11 @@ function renderPipeline(){
   renderToday();
   const q=(document.getElementById('psearch').value||'').toLowerCase().trim();
   const f=document.getElementById('pfilter').value;
-  const now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
-  const paid=_pipe.filter(p=>p.paid);
-  const collected=paid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
-  const month=paid.filter(p=>(p.paid_date||'').slice(0,7)===ym).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
+  const unpaid=_pipe.filter(p=>!p.paid).length;
   const incomplete=_pipe.filter(p=>{const g=pipeProgress(p);return g.done<g.total;}).length;
   const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
   document.getElementById('pstats').innerHTML=
-    stat(_pipe.length,'Joined')+stat(paid.length,'Paid','g')+stat(_pipe.length-paid.length,'Not paid yet',_pipe.length-paid.length?'am':'')+
-    stat(fmtMoney(collected)||'$0','Collected','g')+stat(fmtMoney(month)||'$0','This month','bl')+stat(incomplete,'Onboarding open',incomplete?'am':'');
+    stat(_pipe.length,'Joined')+stat(unpaid,'Not paid yet',unpaid?'am':'')+stat(incomplete,'Still setting up',incomplete?'am':'');
   const rows=_pipe.filter(p=>{
     if(q&&![p.name,p.email,p.notes,botCode('P',p.id)].some(x=>(x||'').toLowerCase().includes(q)))return false;
     const g=pipeProgress(p);
@@ -2483,14 +2422,14 @@ function renderPipeline(){
     const s=pipeStudent(p),g=pipeProgress(p);
     const inApp=s?'<span class="g">Yes</span>':(p.email?'<span style="color:var(--am)">Not yet</span>':'<span style="color:var(--tx5)">—</span>');
     const firstBet=s?(s.bets.length?'<span class="g">Yes</span>':'<span style="color:var(--am)">No</span>'):'<span style="color:var(--tx5)">—</span>';
-    const payCell=p.paid?`<span class="g">${escL(fmtMoney(p.paid_amount)||'Paid')}</span>${p.paid_date?`<div style="font-size:10px;color:var(--tx5)">${fmtLD(p.paid_date)}</div>`:''}`:'<span style="color:var(--am)">Not paid</span>';
+    const payCell=p.paid?`<span class="g">${escL(fmtMoney(p.paid_amount)||'Paid')}</span>${p.paid_date?`<div style="font-size:11px;color:var(--tx5)">${fmtLD(p.paid_date)}</div>`:''}`:'<span style="color:var(--am)">Not paid</span>';
     return`<tr class="lrow ${g.done===g.total?'joined':''}" onclick="openPipe('${p.id}')">
-      <td class="c-wide c-name"><div style="font-weight:600;color:var(--tx)">${escL(p.name)} ${codeTag('P',p.id)}</div><div style="font-size:10px;color:var(--tx5)">${escL(p.email)}</div></td>
+      <td class="c-wide c-name"><div style="font-weight:600;color:var(--tx)">${escL(p.name)} ${codeTag('P',p.id)}</div><div style="font-size:11px;color:var(--tx5)">${escL(p.email)}</div></td>
       <td data-l="Joined">${fmtLD(p.joined_date)}</td><td data-l="Paid">${payCell}</td>
       ${PIPE_STEPS.map(([k,n])=>chk(p,k,n)).join('')}
       <td class="pcell" data-l="In app">${inApp}</td><td class="pcell" data-l="First bet">${firstBet}</td>
       <td class="pcell" data-l="CP">${s?cpLabel(s):'<span style="color:var(--tx5)">—</span>'}</td>
-      <td data-l="Progress"><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:10px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
+      <td data-l="Progress"><div class="pbar"><div style="width:${Math.round(g.done/g.total*100)}%"></div></div><div style="font-size:11px;color:var(--tx5);margin-top:2px">${g.done}/${g.total}</div></td>
       <td class="lnotes c-wide">${escL(p.notes)}</td></tr>`;
   }).join(''):`<tr><td colspan="12" class="empty">${_pipe.length?'No one matches.':'No one here yet. Mark a lead as Joined, add a student, or click + Add person.'}</td></tr>`;
 }
@@ -2567,8 +2506,8 @@ async function deletePipe(){
   closePipe();toast('Removed from the pipeline','ok');loadPipeline();
 }
 // ── STATS ──────────────────────────────────────────────────────────────────
-// Read-only. Student numbers come from the data already loaded for the Students tab; leads and
-// payments are read fresh each time the tab opens. Time spent per checkpoint isn't tracked anywhere yet.
+// Read-only. Student numbers come from the data already loaded for the Students tab; leads are
+// read fresh each time the tab opens. Money coming in is on Payments. Time spent per checkpoint isn't tracked anywhere yet.
 let _stLeads=null,_stPipe=null;
 const stAvg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const stMedian=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;};
@@ -2634,10 +2573,10 @@ function renderStats(){
   const pnls=studs.map(s=>s.stats.totalPnl);
   const exts=studs.map(s=>s.stats.extraction).filter(x=>x!=null);
   const active7=info.filter(x=>x.last!==null&&now-x.last<=7*DAY).length;
-  const tiles=stat(studs.length,'Students')+stat(active7,'Logged a bet in 7 days','g')+
-    stat(fmt$0(pnls.reduce((a,b)=>a+b,0)),'Total profit (all students)',pnls.reduce((a,b)=>a+b,0)>=0?'g':'r')+
-    stat(pnls.length?fmt$0(stAvg(pnls)):'—','Average profit per student')+
-    stat(pnls.length?fmt$0(stMedian(pnls)):'—','Median profit per student')+
+  const tiles=stat(studs.length,'Students')+stat(active7,'Bet in the last 7 days','g')+
+    stat(fmt$0(pnls.reduce((a,b)=>a+b,0)),'Total profit',pnls.reduce((a,b)=>a+b,0)>=0?'g':'r')+
+    stat(pnls.length?fmt$0(stAvg(pnls)):'—','Average profit')+
+    stat(pnls.length?fmt$0(stMedian(pnls)):'—','Middle student')+
     stat(exts.length?fmtP(stAvg(exts)):'—','Average extraction','bl');
   let out=`<div class="lstats" style="margin-top:14px">${tiles}</div>`;
 
@@ -2652,17 +2591,17 @@ function renderStats(){
   };
   for(let cp=1;cp<=maxCp;cp++)cpRow('CP '+cp,info.filter(x=>!x.s.settings.cpDone&&(x.s.checkpoint||1)===cp));
   cpRow('Done',info.filter(x=>x.s.settings.cpDone));
-  out+=sec('By checkpoint','Students grouped by the checkpoint they are on now. Students marked Done are in their own row. Averages per student.',
+  out+=sec('By checkpoint','Where students are now, with averages per student.',
     tbl(['Checkpoint','Students','Avg profit','Avg EV (est)','Avg bets','Avg extraction','Active (7 days)'],cpRows,'No students yet.'));
 
   // Retention: of students whose first bet was at least N days ago, how many are still logging
   const retRows=[30,60,90].map(n=>{
     const el2=info.filter(x=>x.first!==null&&now-x.first>=n*DAY);
     const kept=el2.filter(x=>now-x.last<=14*DAY).length;
-    return tr([n+' days+',el2.length,el2.length?kept:'—',stPct(kept,el2.length)]);
-  });
-  out+=sec('Retention','Of students who placed their first bet at least this long ago, how many have logged a bet in the last 14 days.',
-    tbl(['Started','Students','Still logging','Retention'],retRows));
+    return el2.length?tr([n+' days+',el2.length,kept,stPct(kept,el2.length)]):'';
+  }).filter(Boolean);
+  out+=sec('Retention','Of students who first bet at least this long ago, how many have bet in the last 14 days.',
+    tbl(['Started','Students','Still betting','Kept'],retRows,'No one has been betting for 30 days yet.'));
 
   // Weekly activity: bets logged and students logging, last 8 rolling weeks
   const weeks=[];
@@ -2673,7 +2612,7 @@ function renderStats(){
     weeks.push({lbl:i===0?'This week':i+'w ago',bets,students:who.size});
   }
   const maxB=Math.max(1,...weeks.map(w=>w.bets));
-  out+=sec('Weekly activity','Bets logged across all students in each of the last 8 weeks (7-day blocks ending today).',
+  out+=sec('Weekly activity','Bets logged by all students, last 8 weeks.',
     `<div class="stbars">${weeks.map(w=>`<div class="stbar"><div class="stbar-l">${w.lbl}</div><div class="stbar-t"><div style="width:${Math.round(w.bets/maxB*100)}%"></div></div><div class="stbar-v">${w.bets} bet${w.bets===1?'':'s'} · ${w.students} student${w.students===1?'':'s'}</div></div>`).join('')}</div>`);
 
   // Leads by source
@@ -2686,19 +2625,9 @@ function renderStats(){
     if(srcRows.length>1){const t=Object.values(bySrc).reduce((a,v)=>({n:a.n+v.n,call:a.call+v.call,joined:a.joined+v.joined}),{n:0,call:0,joined:0});srcRows.push(tr(['<b>All</b>',t.n,t.call,t.joined,stPct(t.joined,t.n),stPct(t.joined,t.call)]));}
     out+=sec('Leads by source','Which channel brings people in, and which ones actually join.',
       tbl(['Source','Leads','Sales calls','Joined','Lead → joined','Call → joined'],srcRows,'No leads yet.'));
-    const mRows=monthKeys.map(m=>{const g=_stLeads.filter(l=>(l.lead_date||'').slice(0,7)===m.k);return tr([m.lbl,g.length,g.filter(l=>l.sales_call).length,g.filter(l=>l.status==='Joined').length]);});
-    out+=sec('Leads by month','By the month the lead came in.',tbl(['Month','Leads','Sales calls','Joined'],mRows));
-  }
-
-  // Revenue by month (from payments recorded in the Pipeline)
-  if(_stPipe===null){
-    out+=sec('Revenue','',`<div class="msub" style="color:var(--r)">Could not load payments. If this is the first time, run supabase/pipeline.sql in Supabase.</div>`);
-  }else{
-    const paid=_stPipe.filter(p=>p.paid);
-    const total=paid.reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
-    const rRows=monthKeys.map(m=>{const g=paid.filter(p=>(p.paid_date||'').slice(0,7)===m.k);return tr([m.lbl,g.length,fmtMoney(g.reduce((a,p)=>a+(Number(p.paid_amount)||0),0))||'$0']);});
-    out+=sec('Revenue','Payments recorded in the Pipeline. Total collected '+(fmtMoney(total)||'$0')+(paid.length?' from '+paid.length+' payer'+(paid.length===1?'':'s')+', about '+fmtMoney(total/paid.length)+' each':'')+'.',
-      tbl(['Month','Payments','Collected'],rRows));
+    const inM=m=>_stLeads.filter(l=>(l.lead_date||'').slice(0,7)===m.k),from=monthKeys.findIndex(m=>inM(m).length);   // skip the empty months before the first lead
+    const mRows=(from<0?[]:monthKeys.slice(from)).map(m=>{const g=inM(m);return tr([m.lbl,g.length,g.filter(l=>l.sales_call).length,g.filter(l=>l.status==='Joined').length]);});
+    out+=sec('Leads by month','By the month the lead came in.',tbl(['Month','Leads','Sales calls','Joined'],mRows,'No leads in the last 6 months.'));
   }
   el.innerHTML=out;
 }
@@ -2775,10 +2704,10 @@ function renderBookieStats(){
   });
   const bkRows=Object.values(bk).sort((a,b)=>(b.cash+b.bonus)-(a.cash+a.bonus)).map(r=>{
     const tot=r.cash+r.bonus,n=r.users.size;
-    return tr([`<span title="${escL([...r.spellings].sort().join(', '))}">${escL(r.name)}</span>`,n,r.open+(r.notActive?' <span style="color:var(--tx5)">(+'+r.notActive+' not active)</span>':''),r.bets,'$'+fmtK(r.turnover),pc(r.cash),pc(r.bonus),pc(tot),n?pc(tot/n):'—',r.face>0?fmtP(r.extPnl/r.face*100):'—']);
+    return tr([`<span title="${escL([...r.spellings].sort().join(', '))}">${escL(r.name)}</span>`,pc(tot),n?pc(tot/n):'—',r.face>0?fmtP(r.extPnl/r.face*100):'—',n,r.open+(r.notActive?' <span style="color:var(--tx5)">(+'+r.notActive+' not active)</span>':''),r.bets,'$'+fmtK(r.turnover),pc(r.cash),pc(r.bonus)]);
   });
-  let out=sec('By bookie','Different spellings and initials are added together (hover a name to see them). Students using it (settled bets or bonuses), accounts marked active, volume and profit. Extraction is bonus profit as a share of bonus value turned over.',
-    tbl(['Bookie','Students','Active accounts','Bets','Turnover','Bet P&L','Bonus P&L','Total P&L','Per student','Extraction'],bkRows,'No bookie data yet.'));
+  let out=sec('By bookie','Extraction is bonus profit as a share of the bonus value turned over.',
+    tbl(['Bookie','Total profit','Per student','Extraction','Students','Active accounts','Bets','Turnover','From bets','From bonuses'],bkRows,'No bookie data yet.'));
 
   // By promo type
   const pr={};
@@ -2793,9 +2722,9 @@ function renderBookieStats(){
     r.ev+=_betEV(b,s.promos,s.settings)||0;
   }));
   const prRows=Object.values(pr).sort((a,b)=>b.n-a.n).slice(0,25).map(r=>
-    tr([escL(r.name),r.users.size,r.n,r.odds.length?'$'+(r.odds.reduce((a,b)=>a+b,0)/r.odds.length).toFixed(2):'—','$'+fmtK(r.stake),pc(r.pnl),pc(r.ev),pc(r.ev/r.n)]));
-  out+=sec('By promo type','Promo and non-promo bets by the promo name students logged (top 25 by number of bets). EV is the same estimate used on student profiles.',
-    tbl(['Promo','Students','Bets','Avg odds','Staked','Settled P&L','Est EV','EV per bet'],prRows,'No bets yet.'));
+    tr([escL(r.name),pc(r.pnl),pc(r.ev),pc(r.ev/r.n),r.n,r.users.size,r.odds.length?'$'+(r.odds.reduce((a,b)=>a+b,0)/r.odds.length).toFixed(2):'—','$'+fmtK(r.stake)]));
+  out+=sec('By promo type','The 25 most used, by number of bets.',
+    tbl(['Promo','Settled profit','Est EV','EV per bet','Bets','Students','Avg odds','Staked'],prRows,'No bets yet.'));
 
   // Bonus bets turned into cash
   const bs={};
@@ -2806,9 +2735,9 @@ function renderBookieStats(){
     if(b.result==='Cleared'){r.cleared++;return;}
     r.face+=parseFloat(b.bonusAmount)||0;r.pnl+=_bonPnl(b);
   }));
-  const bsRows=Object.values(bs).map(r=>tr([r.name,r.n,'$'+fmtK(r.face),pc(r.pnl),r.face>0?fmtP(r.pnl/r.face*100):'—',r.cleared||'—']));
-  out+=sec('Bonus bets turned into cash','Completed bonuses only. Extraction is profit divided by bonus value; cleared (not turned over) bonuses are counted separately and left out of the maths.',
-    tbl(['Type','Bonuses','Bonus value','Profit','Extraction','Of which cleared'],bsRows,'No completed bonuses yet.'));
+  const bsRows=Object.values(bs).map(r=>tr([r.name,pc(r.pnl),r.face>0?fmtP(r.pnl/r.face*100):'—',r.n,'$'+fmtK(r.face),r.cleared||'—']));
+  out+=sec('Bonus bets turned into cash','Finished bonuses only. Cleared ones were never turned over, so they are left out of the maths.',
+    tbl(['Type','Profit','Extraction','Bonuses','Bonus value','Cleared'],bsRows,'No completed bonuses yet.'));
   el.innerHTML=out;
 }
 // Called after the Add student form succeeds: records them in the pipeline with the welcome email ticked
