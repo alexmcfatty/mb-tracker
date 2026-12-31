@@ -1189,7 +1189,7 @@ async function supaSync(){
 }
 // ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
 // signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
-const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct','mb_rows_state'];
+const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct','mb_rows_state','mb_rows_mode'];
 // Another tab may have switched the device over already. This tab must still forget what it was holding for the last person,
 // or their unsent changes would count as this person's and be saved over their settings.
 let _tabFor=null;
@@ -1311,9 +1311,9 @@ async function supaLoad(){
   if(!_syncUser||COACHVIEW||SHAREVIEW)return;
   const id=_syncUser.id;
   if(!_deviceIs(id))return;
-  if(await RowSync.check(id))return RowSync.sync();
-  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id))return;
   _isLoading=true;_syncPending=false;
+  if(await RowSync.check(id)){_isLoading=false;return RowSync.sync();}
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
   let data,error;
   try{({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
   // Someone else signed in while this was loading: their own load is on its way, so leave this one out

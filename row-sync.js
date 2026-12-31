@@ -1,9 +1,9 @@
-// SAVE EACH BET ON ITS OWN. Test accounts only for now: index.html loads this only when ROW_SYNC is on.
+// SAVE EACH BET ON ITS OWN. Only for accounts that have been moved (tracker_accounts.mode). Everyone else saves as before.
 // The device keeps its full copy exactly as before (mb_bets and so on). Beside it, mb_rows_state remembers what the server
 // last had for every item, so a save sends only what changed here and a load fetches only what changed elsewhere.
 // The server side is supabase/tracker_rows.sql.
 (function(){
-const STATE='mb_rows_state';
+const STATE='mb_rows_state',MODE='mb_rows_mode';   // MODE: the account this device last knew to have moved
 const LISTS=['bets','bonuses','bookies','promos','npt','adj','txns','bankAccounts','bankTxns'],FIELDS=['settings','balances','bankBals'],WHOLE=['btypes','agentProfile'];
 const LOGGED=new Set(['bets','bonuses','txns','bankTxns']);   // things a student typed in, so a copy found only on this device is kept
 const SOFT=new Set(['bets','bonuses']);                        // deleted by marking, so one that is simply missing here is fetched again
@@ -79,7 +79,7 @@ async function pull(id){
     const all=[];let since=0;
     for(;;){const{data,error}=await supa.rpc('tracker_changes',{p_since:since});if(error)fail(error);if(!still(id))return false;all.push(...data);if(data.length<1000)break;since=data[data.length-1].seq}
     // Nothing at all could also be a sign-in that ran out, or an account that isn't on row saving. Make sure before going on
-    if(!all.length){const{data,error}=await supa.from('tracker_accounts').select('seq').eq('user_id',id).maybeSingle();if(error)fail(error);if(!data)fail({message:'account not on row saving'});if(data.seq>0)fail({message:'nothing came back'});if(!still(id))return false}
+    if(!all.length){const{data,error}=await supa.from('tracker_accounts').select('seq').eq('user_id',id).maybeSingle();if(error)fail(error);if(!data)fail({message:'account not on row saving',code:'42501'});if(data.seq>0)fail({message:'nothing came back'});if(!still(id))return false}
     const saved={};all.forEach(r=>{if(!r.deleted&&LOGGED.has(r.kind))(saved[r.kind]=saved[r.kind]||[]).push(r.data)});
     if(all.length)returnOther(saved);
     if(!await settleUnsure(saved)){localStorage.removeItem(OWNER_KEY);localStorage.removeItem(UNSURE_KEY);_tooFull();return false}
@@ -115,17 +115,18 @@ async function round(id){
 // One at a time, across every tab open on this device
 let running=null,again=false;
 function sync(){
-  if(!_syncUser)return Promise.resolve();
+  if(!_syncUser||!on(_syncUser.id))return Promise.resolve();
   if(running){again=true;return running}
   const id=_syncUser.id,go=()=>still(id)?round(id):false;
   running=(async()=>{
-    let ok=true;
+    let ok=true,recheck=false;
     try{
       const sent=[..._unsent],changed=await(navigator.locks?navigator.locks.request('mb-rows',go):go());
       if(still(id)){sent.forEach(k=>_unsent.delete(k));_loadedFor=id;_isNew=false;_syncFails=0;localStorage.setItem(LOADED_KEY,id);if(changed)redraw()}
-    }catch(e){ok=false;RowSync.last=e.message}
+    }catch(e){ok=false;RowSync.last=e.message;if(e.code==='42501')recheck=true}
     running=null;
     if(!still(id))return;
+    if(recheck&&!await check(id)){_loadedFor=null;return supaLoad()}   // moved back while this was open
     if(!ok)_retrySync();else if(again){again=false;scheduleSync()}
   })();
   return running;
@@ -139,7 +140,24 @@ function watch(){
     if(_syncUser&&!(p&&p.new&&p.new.seq<=state(_syncUser.id).since))sync();
   }).subscribe();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_syncUser)sync()});
-window.addEventListener('online',()=>{if(_syncUser)sync()});
-window.RowSync={sync,watch,hash,pending,state,last:''};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_syncUser&&_loadedFor)sync()});
+window.addEventListener('online',()=>{if(_syncUser&&_loadedFor)sync()});
+// Has this account moved? Asked each time the app loads its data. With no answer, what this device last knew stands. Either way
+// is safe: the server refuses row saves for an account that hasn't moved, and folds in a full save for one that has.
+const on=id=>localStorage.getItem(MODE)===id;
+async function check(id){
+  let data=null,error=null;
+  try{({data,error}=await supa.from('tracker_accounts').select('mode').eq('user_id',id).maybeSingle())}catch(e){error=e}
+  if(!_syncUser||_syncUser.id!==id)return false;
+  // The table not being there at all means nobody has moved. Any other failure tells us nothing
+  if(error&&!/^(PGRST205|42P01)$/.test(error.code||''))return on(id);
+  // Nothing back can also mean the sign-in ran out, so a moved account is only believed to be back when it says so
+  if(!error&&!data&&on(id))return true;
+  const now=!!data&&(data.mode==='new'||data.mode==='test'),was=on(id);
+  if(now&&!was)localStorage.setItem(MODE,id);
+  if(!now&&was){localStorage.removeItem(MODE);localStorage.removeItem(STATE)}
+  if(now!==was&&_realtimeCh)setupRealtimeSync();
+  return now;
+}
+window.RowSync={sync,watch,hash,pending,state,on,check,last:''};
 })();
