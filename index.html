@@ -257,6 +257,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .pinputs select{min-height:40px;font-size:14px!important}
   #tab-data [id$="-stats"]>div[style*="repeat("]{grid-template-columns:1fr 1fr!important}
   .charts-grid>*,.stat{min-width:0}
+  /* Nothing a student needs to read is smaller than 11px */
+  .lbl,.slabel,.stat-lbl,.stat-sub,.badge,.pdate,.tab-pane th,.lbl .mu,.tab-pane [style*="font-size:9px"],.tab-pane [style*="font-size:10px"]{font-size:11px!important}
+  .stat-lbl,.slabel{letter-spacing:.1em}
   .pinputs{margin-left:0;width:100%}.pinputs>div{width:100%}.pinputs .inp-sm{flex:1;min-width:80px}.pinputs .btn{flex:1}
 }
 @media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
