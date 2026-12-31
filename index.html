@@ -1453,7 +1453,10 @@ function openTour(){
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
 }
+// Who is signed in on this device right now. A tab that was asleep hears about old sign-ins late, and must not act on them.
+function _signedInNow(){try{return JSON.parse(localStorage.getItem(supa.auth.storageKey)).user.id}catch(e){return null}}
 supa.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user&&!COACHVIEW&&!SHAREVIEW){const n=_signedInNow();if(n&&n!==session.user.id)return;}   // the newer sign-in has its own event
   if(session?.user&&!COACHVIEW&&!SHAREVIEW&&!claimDevice(session.user.id)){
     _tooFull();return;
   }
