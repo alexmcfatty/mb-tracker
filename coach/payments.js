@@ -53,7 +53,7 @@ function renderPayments(){
   const rows=_pays.filter(p=>{const s=st.get(p.id);
     if(q&&![p.name,p.email,p.description,payNo(p)].some(x=>(x||'').toLowerCase().includes(q)))return false;
     return !f||(f==='owed'?s.owing>0:f==='overdue'?s.label==='Overdue':f==='paid'?/^Paid|Part refunded/.test(s.label):/efunded|Cancelled/.test(s.label));});
-  h+=`<div class="pay-list">${rows.length?rows.map(p=>{const s=st.get(p.id);return`<button class="pay-row" onclick="openPay('${p.id}')"><span class="pay-who"><b>${escL(p.name)}</b><small>${payNo(p)} · ${escL(p.description)}</small></span><span class="pay-amt"><b>${payM(payC(p.amount))}</b>${payChip(s)}<small>${s.owing?(s.paid?payM(s.owing)+' to go':p.due_on?'due '+fmtLD(p.due_on):''):''}</small></span></button>`;}).join(''):`<div class="empty">${_pays.length?'Nothing matches.':'No invoices yet. Press + New invoice.'}</div>`}</div>`;
+  h+=`<div class="pay-list">${rows.length?rows.map(p=>{const s=st.get(p.id);return`<button class="pay-row" onclick="openPay('${p.id}')"><span class="pay-who"><b>${escL(p.name)}</b><small>${escL(payNo(p))} · ${escL(p.description)}</small></span><span class="pay-amt"><b>${payM(payC(p.amount))}</b>${payChip(s)}<small>${s.owing?(s.paid?payM(s.owing)+' to go':p.due_on?'due '+fmtLD(p.due_on):''):''}</small></span></button>`;}).join(''):`<div class="empty">${_pays.length?'Nothing matches.':'No invoices yet. Press + New invoice.'}</div>`}</div>`;
   const outs=_payEv.filter(e=>e.kind==='payout');
   if(outs.length&&!q&&!f)h+=`<div class="stitle">Referral thank yous</div><div class="pay-list">${outs.map(e=>{const l=_leads.find(x=>x.id===e.lead_id);return`<div class="pay-row"><span class="pay-who"><b>${escL(e.payee||'Student')}</b><small>${l?'for sending '+escL(l.name)+' · ':''}${fmtLD(e.happened_on)}</small></span><span class="pay-amt"><b>-${payM(payC(e.amount))}</b></span></div>`;}).join('')}</div>`;
   el.innerHTML=h;
@@ -111,7 +111,7 @@ function renderPay(){
   const s=payState(p),ev=payEvs(p),b=(l,f,main)=>`<button class="btn ${main?'btn-p':'btn-s'}" onclick="${f}">${l}</button>`;
   const line=(t,d,x)=>`<div class="pay-ev"><i></i><div><b>${t}</b><small>${d}</small></div>${x||''}</div>`;
   const by=e=>[fmtLD(e.happened_on),e.method,e.note].filter(Boolean).map(escL).join(' · ');
-  document.getElementById('pay-body').innerHTML=`<div class="mtitle">${escL(p.name)}</div><div class="msub">${payNo(p)} · ${escL(p.description)}</div>
+  document.getElementById('pay-body').innerHTML=`<div class="mtitle">${escL(p.name)}</div><div class="msub">${escL(payNo(p))} · ${escL(p.description)}</div>
     <div class="pay-big">${payM(payC(p.amount))} ${payChip(s)}</div>
     <div class="msub">${[s.owing?payM(s.owing)+' still owed':'',s.owing&&p.due_on?'due '+fmtLD(p.due_on):'',s.back?payM(s.back)+' refunded':'',p.email?escL(p.email):''].filter(Boolean).join(' · ')}</div>
     <div class="pay-acts">${s.owing?b('Record money in',"payForm('paid')",1):''}${p.cancelled?'':b('Copy message',`payCopy('msg')`,!s.owing)}${b('Copy link',`payCopy('link')`)}${b('See '+(s.label==='Paid'?'receipt':'invoice'),`window.open('${payLink(p)}','_blank','noopener')`)}${s.net>0?b('Record a refund',"payForm('refund')"):''}${!s.paid&&!p.cancelled?b('Cancel invoice','payCancel()'):''}</div>
