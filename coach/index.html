@@ -665,8 +665,8 @@ function saveResolved(userId,set){
   if(added.length)supa.from('coach_resolved').upsert(added.map(k=>({user_id:userId,flag_key:k,resolved_by:_user&&_user.email||null})),{onConflict:'user_id,flag_key'}).then(failed);
   if(removed.length)supa.from('coach_resolved').delete().eq('user_id',userId).in('flag_key',removed).then(failed);
 }
-async function loadResolved(){
-  const{data,error}=await supa.from('coach_resolved').select('user_id,flag_key');
+const askResolved=()=>supa.from('coach_resolved').select('user_id,flag_key');
+async function loadResolved({data,error}){
   if(error){console.warn('Resolved flags:',error.message);_sharedResolved=null;return;}
   const map={};(data||[]).forEach(r=>{(map[r.user_id]=map[r.user_id]||new Set()).add(r.flag_key);});
   // First time only: copy the marks already saved in this browser, so they don't need redoing
@@ -725,13 +725,21 @@ async function doSignIn(){
   _user=data.user;showMain();
 }
 async function doSignOut(){
+  clearKept();
   await supa.auth.signOut();_user=null;_rtActive=false;
   if(_ch){try{supa.removeChannel(_ch);}catch(e){}}
   document.getElementById('main').style.display='none';
   document.getElementById('auth-wrap').style.display='block';
 }
-supa.auth.onAuthStateChange(async(event,session)=>{if(session?.user&&!_user){const coach=await isCoach(session.user.email);if(coach){_user=session.user;showMain();}}});
-function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents().then(()=>showView('empire'));setupRealtime();}
+// Opening the page fires this twice in a row, so the second waits for nothing: one check, one load
+let _signing=false;
+supa.auth.onAuthStateChange(async(event,session)=>{
+  if(!session?.user||_user||_signing)return;
+  _signing=true;
+  try{const coach=await isCoach(session.user.email);if(coach&&!_user){_user=session.user;showMain();}}
+  finally{_signing=false;}
+});
+function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents(true).then(()=>showView('empire'));setupRealtime();}
 
 // Real names, from Pipeline first and then Leads, by email. Two people with the same name also show their email.
 let _names={};
@@ -744,45 +752,110 @@ function setNames(leads,pipe){
   _names={};Object.entries(m).forEach(([e,v])=>{_names[e]=n[v.toLowerCase()]>1?v+' ('+e+')':v;});
 }
 const nameFor=e=>_names[_em(e)]||null;
-async function loadStudents(){
+// ── EACH STUDENT'S FILE, KEPT IN THIS BROWSER ─────────────────────────────
+// Opening the dashboard asks for a short list of when each file last changed, then only downloads the ones that did.
+// xmin is the database's own mark for a row: it changes on every write, whoever makes it, so an old copy can't pass as new.
+// The copies are only ever read by this page. They are never saved back, and signing out clears them.
+const KEEP_DB='coach-keep';
+function keepStore(mode){
+  return new Promise((ok,no)=>{
+    const o=indexedDB.open(KEEP_DB,1);
+    o.onupgradeneeded=()=>o.result.createObjectStore('rows',{keyPath:'user_id'});
+    o.onerror=()=>no(o.error);
+    o.onsuccess=()=>{const t=o.result.transaction('rows',mode);t.oncomplete=t.onabort=()=>o.result.close();ok(t.objectStore('rows'));};
+  });
+}
+const keepStamp=r=>r.updated_at+'|'+r.xmin;
+async function readKept(){
+  if(!_user)return new Map();
+  const get=keepStore('readonly').then(st=>new Promise((ok,no)=>{const q=st.getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);}));
+  try{
+    const all=await Promise.race([get,new Promise((_,no)=>setTimeout(()=>no(new Error('too slow')),1500))]);
+    return new Map(all.filter(k=>k.owner===_user.id).map(k=>[k.user_id,k]));
+  }catch(e){console.warn('Kept copies:',e&&e.message);return new Map();}
+}
+// Adds the new files and drops anyone no longer on the list (or kept for another coach)
+async function writeKept(rows,ids){
+  if(!_user)return;
+  const owner=_user.id,keep=new Set(ids);
+  await new Promise(r=>setTimeout(r,1500));   // let the screen draw first
+  if(!_user||_user.id!==owner)return;         // signed out meanwhile
+  try{
+    const st=await keepStore('readwrite');
+    rows.forEach(r=>st.put({user_id:r.user_id,owner,stamp:keepStamp(r),data:r.data}));
+    const q=st.openCursor();
+    q.onsuccess=()=>{const c=q.result;if(!c)return;if(c.value.owner!==owner||!keep.has(c.key))c.delete();c.continue();};
+  }catch(e){console.warn('Kept copies:',e&&e.message);}
+}
+function clearKept(){keepStore('readwrite').then(st=>st.clear()).catch(()=>{});}
+// Every student's row, newest change first. useKept: only download the ones that changed since last time.
+async function studentRows(useKept){
+  const get=cols=>supa.from('user_data').select(cols).order('updated_at',{ascending:false});
+  if(useKept){
+    const[kept,list]=await Promise.all([readKept(),get('user_id,updated_at,xmin')]);
+    if(!list.error&&kept.size){
+      const same=r=>{const k=kept.get(r.user_id);return!!k&&r.xmin!=null&&k.stamp===keepStamp(r);};
+      const ids=list.data.filter(r=>!same(r)).map(r=>r.user_id);
+      const got=ids.length?await get('user_id,data,updated_at,xmin').in('user_id',ids):{data:[]};
+      if(!got.error){
+        const fresh=new Map(got.data.map(r=>[r.user_id,r]));
+        writeKept(got.data,list.data.map(r=>r.user_id));
+        return{data:list.data.map(r=>fresh.get(r.user_id)||(same(r)?{...r,data:kept.get(r.user_id).data}:null)).filter(Boolean)};
+      }
+    }
+  }
+  const all=await get('user_id,data,updated_at,xmin');
+  if(all.error)return get('user_id,data,updated_at');
+  writeKept(all.data,all.data.map(r=>r.user_id));
+  return all;
+}
+let _empRows=null; // what loadEmpire needs, when loadStudents has only just fetched it
+async function loadStudents(opening){
   document.getElementById('sloading').style.display='block';document.getElementById('sgrid').innerHTML='';
+  // All asked for at once, so the wait is the slowest one and not the total
+  const[em,co,ldAll,ppAll,ud,rs,ct,lb,cs,fr,wr,rn]=await Promise.all([
+    supa.rpc('get_student_emails'),
+    supa.from('coach_users').select('email'),
+    supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false}),
+    supa.from('pipeline').select('*'),
+    studentRows(opening===true),
+    askResolved(),
+    supa.from('coach_contacts').select('user_id,contacted_at,contacted_by'),
+    supa.from('student_labels').select('*'),
+    supa.from('coach_settings').select('key,value'),
+    supa.from('free_users').select('user_id'),
+    askReports(),askNowReviews()]);
   const emailMap={};
-  const{data:emails,error:eErr}=await supa.rpc('get_student_emails');
-  if(eErr)console.warn('Email RPC:',eErr.message);
-  (emails||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
+  if(em.error)console.warn('Email RPC:',em.error.message);
+  (em.data||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
   // fetch coach email list so we can exclude them from the student grid
-  const{data:coachRows}=await supa.from('coach_users').select('email');
-  const coachEmails=new Set((coachRows||[]).map(r=>r.email.toLowerCase()));
+  const coachEmails=new Set((co.data||[]).map(r=>r.email.toLowerCase()));
   // Each coach can only read their own row there, so add anyone who has already saved something here (contacts, owners, leads)
-  const[ldAll,ppAll]=await Promise.all([supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false}),supa.from('pipeline').select('*')]);
   if(!ldAll.error)_leads=ldAll.data||[];
   if(!ppAll.error)_pipe=ppAll.data||[];
   setNames(_leads,_pipe);
   [..._leads,..._pipe].forEach(x=>{if(/@/.test(x.created_by||''))coachEmails.add(_em(x.created_by));});
-  const{data,error}=await supa.from('user_data').select('user_id,data,updated_at').order('updated_at',{ascending:false});
-  if(error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+error.message+'</div>';return;}
-  _students=(data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
-  await loadResolved();
+  if(ud.error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+ud.error.message+'</div>';return;}
+  _students=(ud.data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
+  await loadResolved(rs);
   // When each student was last contacted (shared between coaches). Fine if the table isn't created yet.
-  const{data:cRows,error:cErr}=await supa.from('coach_contacts').select('user_id,contacted_at,contacted_by');
-  if(cErr)console.warn('Contacts:',cErr.message);
-  _contacts={};(cRows||[]).forEach(r=>{_contacts[r.user_id]=r;});
+  if(ct.error)console.warn('Contacts:',ct.error.message);
+  _contacts={};(ct.data||[]).forEach(r=>{_contacts[r.user_id]=r;});
   // Coach-only labels (test account, owner, status). Fine if the table isn't created yet.
-  const{data:lRows,error:lErr}=await supa.from('student_labels').select('*');
-  if(lErr)console.warn('Labels:',lErr.message);
-  _labels={};(lRows||[]).forEach(r=>{_labels[r.user_id]=r;});
-  const{data:sRows}=await supa.from('coach_settings').select('key,value');
+  if(lb.error)console.warn('Labels:',lb.error.message);
+  _labels={};(lb.data||[]).forEach(r=>{_labels[r.user_id]=r;});
+  const sRows=cs.data;
   const nc=(sRows||[]).find(r=>r.key==='not_counted');if(nc)_emp.notCounted=nc.value||[];
   readRefer(sRows);
   const bkRow=(sRows||[]).find(r=>r.key==='last_backup');setBackupAge(bkRow&&bkRow.value&&bkRow.value.at);
-  const{data:fRows}=await supa.from('free_users').select('user_id');
-  _free=new Set((fRows||[]).map(r=>r.user_id));
+  _free=new Set((fr.data||[]).map(r=>r.user_id));
   Object.values(_labels).forEach(l=>{if(l.coach_email)coachEmails.add(_em(l.coach_email));});
   Object.values(_contacts).forEach(c=>{if(c.contacted_by)coachEmails.add(_em(c.contacted_by));});
   _coachList=[...coachEmails].sort();
-  await loadReports();
+  useReports(wr,rn);
   fillLabelFilters();
-  if(document.getElementById('view-empire').style.display!=='none')loadEmpire();
+  _empRows=[cs,ppAll,ldAll];
+  if(opening!==true){if(document.getElementById('view-empire').style.display!=='none')loadEmpire();_empRows=null;}
   document.getElementById('sloading').style.display='none';
   document.getElementById('lrefresh').textContent='Refreshed '+new Date().toLocaleTimeString('en-AU');
   _todayReady=true;renderGrid();
@@ -840,7 +913,8 @@ function computeFlags(s){
   }
 
   // Inactivity flags carry a key tied to the last bet, not the day count, so "Mark resolved" sticks until they bet again.
-  const lastBet=s.bets.filter(b=>b.date).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  let lastBet=null,lastT=-Infinity;
+  s.bets.forEach(b=>{if(!b.date)return;const t=+new Date(b.date);if(!lastBet||t>lastT){lastBet=b;if(!isNaN(t))lastT=t;}});
   if(lastBet){
     const daysSince=Math.floor((now-new Date(lastBet.date))/86400000);
     const idle={icon:'🕐',idle:true,days:daysSince,since:lastBet.date,key:'idle_'+lastBet.date};
@@ -959,11 +1033,12 @@ function buildStudent(row,authEmail){
   const totalPnl=betP+bonP+adj+(settings.profitOffset||0);
 
   const nonVoid=bets.filter(b=>b.result!=='Void');
-  let totalEV=nonVoid.reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0);
+  const evs=new Map(nonVoid.map(b=>[b,_betEV(b,promos,settings)||0]));  // worked out once per bet, used in every total
+  let totalEV=nonVoid.reduce((s,b)=>s+evs.get(b),0);
   const npBets=nonVoid.filter(b=>b.betCategory==='non-promo');
   const prBets=nonVoid.filter(b=>b.betCategory!=='non-promo');
-  const npEV=npBets.reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0);
-  const prEV=prBets.reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0);
+  const npEV=npBets.reduce((s,b)=>s+evs.get(b),0);
+  const prEV=prBets.reduce((s,b)=>s+evs.get(b),0);
   const npWithBSP=npBets.filter(b=>b.fixedOdds&&b.bsp).length;
 
   const btoBase=completed.filter(b=>b.result!=='Cleared');
@@ -984,7 +1059,7 @@ function buildStudent(row,authEmail){
   const turnover=settled.reduce((a,b)=>a+(b.stake||0),0);
   const activeBk=bookies.filter(b=>b.active).length;
 
-  const monthly=buildMonthly(bets,bonuses,promos,d.adj||[],settings,_dmExtR);
+  const monthly=buildMonthly(bets,bonuses,d.adj||[],evs,_dmExtR);
   const bookieBreakdown=buildBookieBreakdown(bets,bonuses,bookies);
 
   const statsObj={totalPnl,betP,bonP,adj,totalEV,npEV,prEV,extraction,bonusFace,bonFaceForExt,
@@ -998,22 +1073,22 @@ function buildStudent(row,authEmail){
   return studentObj;
 }
 
-function buildMonthly(bets,bonuses,promos,adj,settings,dmRate){
+function buildMonthly(bets,bonuses,adj,evs,dmRate){
   const dates=bets.map(b=>b.date).filter(Boolean).concat(bonuses.map(b=>b.createdAt).filter(Boolean));
   if(!dates.length)return[];
   const min=new Date(Math.min(...dates.map(d=>new Date(d))));
   const now=new Date();let cur=new Date(min.getFullYear(),min.getMonth(),1);
   const rows=[];let cum=0;
+  const byMonth=(list,when)=>{const m={};list.forEach(x=>{const t=when(x);if(!t)return;const d=new Date(t),k=d.getFullYear()+'-'+d.getMonth();(m[k]=m[k]||[]).push(x);});return m;};
+  const betsBy=byMonth(bets,b=>b.date),bonBy=byMonth(bonuses,b=>b.createdAt),adjBy=byMonth(adj||[],a=>a.date&&a.date+'T00:00:00');
   while(cur<=now){
     const y=cur.getFullYear(),m=cur.getMonth();
-    const mb=bets.filter(b=>{if(!b.date)return false;const d=new Date(b.date);return d.getFullYear()===y&&d.getMonth()===m});
-    const mAll=bonuses.filter(b=>{if(!b.createdAt)return false;const d=new Date(b.createdAt);return d.getFullYear()===y&&d.getMonth()===m});
+    const k=y+'-'+m,mb=betsBy[k]||[],mAll=bonBy[k]||[],ma=adjBy[k]||[];
     const mn=mAll.filter(b=>b.result!=='Pending');
-    const ma=(adj||[]).filter(a=>{if(!a.date)return false;const d=new Date(a.date+'T00:00:00');return d.getFullYear()===y&&d.getMonth()===m});
     const cashP=mb.reduce((s,b)=>s+_betPnl(b),0);
     const bonP=mn.reduce((s,b)=>s+_bonPnl(b),0);
     const adjP=ma.reduce((s,a)=>s+(parseFloat(a.amount)||0),0);
-    const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=_betEV(b,promos,settings);return s+(v||0);},0)
+    const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>s+evs.get(b),0)
       +mAll.reduce((s,b)=>s+(b.sourceType==='deposit_match'?(parseFloat(b.bonusAmount)||0)*dmRate:0),0);
     const turnover=mb.filter(b=>b.result!=='Void'&&b.result!=='Pending').reduce((s,b)=>s+(b.stake||0),0);
     const total=cashP+bonP+adjP;cum+=total;
@@ -1051,14 +1126,16 @@ let _emp={goals:[],notCounted:[]},_empPaid=[],_empLeads=[],_empEditGoals=false,_
 const money0=v=>(v<0?'-$':'$')+Math.round(Math.abs(v)).toLocaleString('en-AU');
 const MONEY_MARKS=[1000,2500,5000,10000,20000,30000,50000,75000,100000],BET_MARKS=[100,500,1000,2500,5000];
 async function loadEmpire(){
-  const{data,error}=await supa.from('coach_settings').select('key,value');
+  const rows=_empRows;_empRows=null;
+  const[{data,error},{data:pRows,error:pErr},{data:ldRows,error:ldErr}]=rows||await Promise.all([
+    supa.from('coach_settings').select('key,value'),
+    supa.from('pipeline').select('paid,paid_amount,paid_date'),
+    supa.from('leads').select('lead_date,status,date_joined')]);
   _empReady=!error;
   if(error)console.warn('Settings:',error.message);
   else{const m={};(data||[]).forEach(r=>{m[r.key]=r.value;});_emp={goals:Array.isArray(m.goals)?m.goals:[],notCounted:m.not_counted||[]};}
-  const{data:pRows,error:pErr}=await supa.from('pipeline').select('paid,paid_amount,paid_date');
   if(pErr)console.warn('Pipeline:',pErr.message);
   _empPaid=(pRows||[]).filter(p=>p.paid);
-  const{data:ldRows,error:ldErr}=await supa.from('leads').select('lead_date,status,date_joined');
   if(ldErr)console.warn('Leads:',ldErr.message);
   _empLeads=ldRows||[];
   if(_countNext&&_students.length){_countNext=false;startCount();}
@@ -1117,7 +1194,7 @@ function empGoalsHtml(counted){
   return`<div class="emp-sec"><div class="emp-h">Goals <button class="btn btn-s btn-xs" onclick="toggleGoalEdit()">${_empEditGoals?'Done':'Edit goals'}</button></div><div class="emp-card">${rows}${add}</div></div>`;
 }
 const monthLbl=back=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-back,1).toLocaleDateString('en-AU',{month:'short',year:'numeric'});};
-const monthRow=(s,back)=>s.monthly.find(m=>m.lbl===monthLbl(back))||{total:0,bets:0};
+const monthRow=(s,back)=>{const l=monthLbl(back);return s.monthly.find(m=>m.lbl===l)||{total:0,bets:0};};
 // Every dated change to a student's profit, oldest first
 const profitEvents=s=>s._ev||(s._ev=s.bets.filter(b=>b.date).map(b=>({d:new Date(b.date),v:_betPnl(b)}))
   .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(b.createdAt),v:_bonPnl(b)})))
@@ -1475,12 +1552,12 @@ async function loadAccount(s){
 const VERDICTS={ready:['Ready to bump','var(--g)'],not_yet:['Not yet','var(--am)'],check_in:['Needs a check-in','var(--r)']};
 let _reports={},_reportsErr=null;   // userId -> newest first
 let _nowReviews={},_reviewing=new Set();   // latest mid-week review per student, and the ones being written
-async function loadReports(){
-  const since=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
-  const{data,error}=await supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details,created_at').gte('week_of',since).order('week_of',{ascending:false});
+const askReports=()=>supa.from('weekly_reports').select('user_id,week_of,checkpoint,verdict,summary,details,created_at')
+  .gte('week_of',new Date(Date.now()-90*86400000).toISOString().slice(0,10)).order('week_of',{ascending:false});
+const askNowReviews=()=>supa.from('review_now').select('user_id,created_at,checkpoint,verdict,summary,student_message');
+function useReports({data,error},{data:nRows,error:nErr}){
   _reports={};_reportsErr=error?error.message:null;
   // Mid-week reviews from the Review now button. Fine if the table isn't created yet.
-  const{data:nRows,error:nErr}=await supa.from('review_now').select('user_id,created_at,checkpoint,verdict,summary,student_message');
   if(nErr)console.warn('Review now:',nErr.message);
   _nowReviews={};(nRows||[]).forEach(r=>{_nowReviews[r.user_id]=r;});
   if(error)return;
