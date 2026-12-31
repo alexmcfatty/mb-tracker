@@ -1033,6 +1033,8 @@ function clr(n){return n>0?'g':n<0?'r':''}
 function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp','Deposit Match':'bd',Cleared:'bv'};return`<span class="badge ${m[r]||'bv'}">${esc(r)}</span>`}
 // Names and notes are typed by people: always esc() them inside innerHTML so they show as text and never run
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+// For a record's id inside a button's own code, such as onclick="editBet('...')": esc() alone isn't enough there. Normal ids come out unchanged
+function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
 function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
 function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -1946,18 +1948,18 @@ function editBet(id){
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
   const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${id}-${r}" onclick="selEditR('${id}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
   tr.innerHTML=`
     <td></td>
-    <td><input class="inp-sm" type="date" id="ed-date-${id}" value="${b.date}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
-    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
-    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
-    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
+    <td><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
+    <td><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
+    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
+    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${id}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${id}')">🗑</button></div></td>`;
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${ej(id)}')">🗑</button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -2086,7 +2088,7 @@ function renderTodayBets(){
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${esc(b.id)}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${esc(b.id)}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${ej(b.id)}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${ej(b.id)}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
 }
 
 function renderPendingBets(){
@@ -2098,15 +2100,15 @@ function renderPendingBets(){
   const cfg=ls(K.settings,DEF_SETTINGS);
   let _ps=0,_pl=null;
   el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
-    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
+    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
     <td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td>
     <td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td>
     <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">
-      <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
-      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
-      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
-      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${b.id}','Bonus',document.getElementById('sbsp-${b.id}').value)">B</button>`:''}
-      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${b.id}','Void',document.getElementById('sbsp-${b.id}').value)">V</button>
+      <input class="inp-sm" type="number" id="sbsp-${esc(b.id)}" placeholder="BSP" step="0.01" style="width:58px">
+      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Win',document.getElementById('sbsp-${ej(b.id)}').value)">W</button>
+      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Loss',document.getElementById('sbsp-${ej(b.id)}').value)">L</button>
+      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Bonus',document.getElementById('sbsp-${ej(b.id)}').value)">B</button>`:''}
+      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Void',document.getElementById('sbsp-${ej(b.id)}').value)">V</button>
     </div></td>
   </tr>`}).join('')}</tbody></table>`;
 }
@@ -2136,10 +2138,10 @@ function renderBatchForm(bets){
       <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
       <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
       <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${esc(typeVal)}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
-          <input type="hidden" id="br-cat-${idx}" value="${b.betCategory}"></td>
-      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${b.stake||''}" placeholder="Stake" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${b.fixedOdds||''}" placeholder="Odds" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${b.bsp||''}" placeholder="BSP" step="0.01" style="width:72px"></td>
+          <input type="hidden" id="br-cat-${idx}" value="${esc(b.betCategory)}"></td>
+      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${esc(b.stake||'')}" placeholder="Stake" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${esc(b.fixedOdds||'')}" placeholder="Odds" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01" style="width:72px"></td>
     </tr>`;
   });
   window._batchCount=startI+bets.length;
@@ -2295,7 +2297,7 @@ function renderBonuses(){
   // The search box filters this list too; the totals under it always cover every bonus
   const hist=_bq?completed.filter(b=>[bkName(b.bookieId),(b.bonusType||''),(b.notes||'')].join(' ').toLowerCase().includes(_bq)):completed;
   const histNote=_bq?`<div style="padding:8px 0;font-size:12px;color:var(--tx3)">${hist.length} of ${completed.length} match your search. The totals below cover every bonus.</div>`:'';
-  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?b.layOdds:'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${b.id}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${b.id}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
+  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
   const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
@@ -2323,32 +2325,32 @@ function renderPcardActions(b,btOpts){
   const method=getBonusTurnoverMethod();
   const bid=b.id;const ba=b.bonusAmount;
   if(method==='lay'){
-    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${b.layOdds} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
+    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${esc(b.layOdds)} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
     return `<div class="pinputs" style="flex-direction:column;gap:6px">
       ${liabDisplay}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
-        <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
-        <input class="inp-sm" type="number" id="lf-lstake-${bid}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${b.layStake||''}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lstake')">
-        <span id="lf-out-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+        <input class="inp-sm" type="number" id="lf-bodds-${esc(bid)}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.backOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','bodds')">
+        <input class="inp-sm" type="number" id="lf-lodds-${esc(bid)}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.layOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lodds')">
+        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
+        <span id="lf-out-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${bid}','Win')">Win</button>
-        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${bid}','Loss')">Loss</button>
-        <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-        <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${ej(bid)}','Win')">Win</button>
+        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${ej(bid)}','Loss')">Loss</button>
+        <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+        <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
       </div>
     </div>`;
   } else {
     return `<div class="pinputs">
-      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${bid}',this.value)">${btOpts}</select>
-      <input class="inp-sm" type="number" id="pb-odds-${bid}" placeholder="Odds" step="0.01" min="1.01" value="${b.fixedOdds||''}" onkeydown="bonusFieldKey(event,'${bid}','odds')" oninput="updateBonusEV('${bid}')">
-      <input class="inp-sm" type="number" id="pb-bsp-${bid}" placeholder="BSP" step="0.01" value="${b.bsp||''}" onkeydown="bonusFieldKey(event,'${bid}','bsp')" oninput="updateBonusEV('${bid}')">
-      <span id="pb-ev-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
-      <button id="pb-win-${bid}" class="btn btn-s btn-sm" onclick="resolveBonus('${bid}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${bid}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${bid}')?.focus()}">Win</button>
-      <button id="pb-loss-${bid}" class="btn btn-d btn-sm" onclick="resolveBonus('${bid}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${bid}')?.focus()}">Loss</button>
-      <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-      <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${ej(bid)}',this.value)">${btOpts}</select>
+      <input class="inp-sm" type="number" id="pb-odds-${esc(bid)}" placeholder="Odds" step="0.01" min="1.01" value="${esc(b.fixedOdds||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','odds')" oninput="updateBonusEV('${ej(bid)}')">
+      <input class="inp-sm" type="number" id="pb-bsp-${esc(bid)}" placeholder="BSP" step="0.01" value="${esc(b.bsp||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','bsp')" oninput="updateBonusEV('${ej(bid)}')">
+      <span id="pb-ev-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+      <button id="pb-win-${esc(bid)}" class="btn btn-s btn-sm" onclick="resolveBonus('${ej(bid)}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${ej(bid)}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${ej(bid)}')?.focus()}">Win</button>
+      <button id="pb-loss-${esc(bid)}" class="btn btn-d btn-sm" onclick="resolveBonus('${ej(bid)}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${ej(bid)}')?.focus()}">Loss</button>
+      <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+      <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
     </div>`;
   }
 }
@@ -3149,7 +3151,7 @@ function renderAdjList(){
   const total=adjs.reduce((s,a)=>s+a.amount,0);
   el.innerHTML=`<div class="card"><table>
     <thead><tr><th>Date</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
-    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
+    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${ej(a.id)}')">×</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="${clr(total)}">${fmt$(total)}</td><td colspan="2"></td></tr></tfoot>
   </table></div>`;
 }
@@ -3340,26 +3342,26 @@ function renderSettings(){
   const bankAccounts=ls(K.bankAccounts,[]);
   if(document.getElementById('bank-accounts-list'))document.getElementById('bank-accounts-list').innerHTML=bankAccounts.map(a=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(a.name)}</span>
-    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${a.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${ej(a.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${a.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${a.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${ej(a.id)}')">Remove</button>
   </div>`).join('')||'<div style="font-size:12px;color:var(--tx5);padding:6px 0">No bank accounts added yet</div>';
   renderBkList();
   document.getElementById('promos-list').innerHTML=promos.map(p=>{
     const isFormula=p.evMode==='formula';
     return`<div class="srow" style="flex-wrap:wrap;gap:6px">
-    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${p.id}',this.value)" style="flex:1;min-width:120px">
+    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${ej(p.id)}',this.value)" style="flex:1;min-width:120px">
     <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
-      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
+      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
+      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
     </div>
-    ${!isFormula?`<input type="number" value="${p.ev??''}" onchange="updatePromoEV('${p.id}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
-    <button class="btn btn-d btn-xs" onclick="removePromo('${p.id}')">✕</button>
+    ${!isFormula?`<input type="number" value="${esc(p.ev??'')}" onchange="updatePromoEV('${ej(p.id)}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
+    <button class="btn btn-d btn-xs" onclick="removePromo('${ej(p.id)}')">✕</button>
   </div>`}).join('');
   document.getElementById('npt-list').innerHTML=npts.map(t=>`<div class="srow">
-    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${t.id}',this.value)" style="width:205px">
+    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${ej(t.id)}',this.value)" style="width:205px">
     <span class="spacer"></span>
-    <button class="btn btn-d btn-xs" onclick="removeNPT('${t.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeNPT('${ej(t.id)}')">Remove</button>
   </div>`).join('');
   if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${esc(t)}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
   document.getElementById('s-offset').value=cfg.profitOffset||0;
@@ -3376,9 +3378,9 @@ function renderBkList(){
   const el=document.getElementById('bookies-list');if(!el)return;
   el.innerHTML=bookies.map(b=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(b.alias||b.name)}</span>
-    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${ej(b.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBookie('${ej(b.id)}')">Remove</button>
   </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${esc(q)}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
@@ -3630,18 +3632,18 @@ function renderBankBalances(){
             const btnCls=inline==='deposit'?'btn-p':'btn-d';
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-              <input type="number" id="bank-amt-${a.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${a.id}','${inline}')">Confirm</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${ej(a.id)}','${inline}')">Confirm</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }else if(inline==='set'){
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-              <input type="number" id="bank-amt-${a.id}" value="${bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${a.id}')">Confirm Set</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" value="${esc(bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${ej(a.id)}')">Confirm Set</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }
           let txnHtml='';
@@ -3655,7 +3657,7 @@ function renderBankBalances(){
                 <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
                 <td>${fmt$(t.balAfter)}</td>
                 <td style="color:var(--tx4)">${esc(t.note||'-')}</td>
-                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${t.id}','${a.id}')">✕</button></td>
+                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${ej(t.id)}','${ej(a.id)}')">✕</button></td>
               </tr>`).join('')}</tbody></table>`
               :'<div style="font-size:11px;color:var(--tx5)">No transactions yet</div>'}
             </div>`;
@@ -3667,10 +3669,10 @@ function renderBankBalances(){
                 <div style="font-size:24px;font-weight:700" class="${bal>=0?'g':'r'}">${fmt$(bal)}</div>
               </div>
               <div class="flex gap-2" style="flex-wrap:wrap">
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','deposit')" style="color:var(--up)">＋ Deposit</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','set')" style="color:var(--ev)">Set</button>
-                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${a.id}')">${expanded?'Hide':'History'}</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','deposit')" style="color:var(--up)">＋ Deposit</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','set')" style="color:var(--ev)">Set</button>
+                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${ej(a.id)}')">${expanded?'Hide':'History'}</button>
               </div>
             </div>
             ${inlineHtml}${txnHtml}
@@ -3747,18 +3749,18 @@ function renderBalances(){
       const btnCls=inline==='deposit'?'btn-p':'btn-d';
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-        <input type="number" id="bal-amt-${b.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${b.id}','${inline}')">Confirm</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${ej(b.id)}','${inline}')">Confirm</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     } else if(inline==='set'){
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-        <input type="number" id="bal-amt-${b.id}" value="${b.bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${b.id}')">Confirm Set</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" value="${esc(b.bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${ej(b.id)}')">Confirm Set</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     }
 
@@ -3774,7 +3776,7 @@ function renderBalances(){
             <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
             <td>${fmt$(t.balAfter)}</td>
             <td style="color:var(--tx4)">${esc(t.note)}</td>
-            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${t.id}','${b.id}')">✕</button></td>
+            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${ej(t.id)}','${ej(b.id)}')">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`:'<div class="empty" style="padding:10px">No transactions yet</div>'}
       </div>`;
@@ -3795,10 +3797,10 @@ function renderBalances(){
           <div style="font-size:17px;font-weight:700" class="${b.pnl>=0?'g':'r'}">${fmt$(b.pnl)}</div>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','deposit')" style="color:var(--up)">＋ Dep</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','withdraw')" style="color:var(--down)">－ With</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','set')" style="color:var(--ev)">Set</button>
-          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${b.id}')">${expanded?'History ▼':'History ▶'}</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','deposit')" style="color:var(--up)">＋ Dep</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','withdraw')" style="color:var(--down)">－ With</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','set')" style="color:var(--ev)">Set</button>
+          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">${expanded?'History ▼':'History ▶'}</button>
         </div>
       </div>
       ${b.bets>0||b.dmFace>0?`<div style="display:flex;gap:16px;flex-wrap:wrap;padding:7px 0 2px;font-size:11px;border-top:1px solid var(--bdr2);margin-top:8px">
