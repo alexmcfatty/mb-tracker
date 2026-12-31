@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your invoice | MB Tracker</title>
+<meta property="og:title" content="Your invoice">
+<meta property="og:site_name" content="MB Tracker">
+<meta property="og:image" content="https://matchedbtracker.com/icon-512.png">
+<link rel="icon" href="/icon-192.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Manrope',system-ui,sans-serif;background:#eef0f2;color:#0b0c0e;font-size:15px;line-height:1.55;padding:28px 16px 40px}
+main{max-width:600px;margin:0 auto}
+.sheet{background:#fff;border-top:4px solid #ff3b2f;box-shadow:0 1px 2px #0b0c0e14,0 12px 32px #0b0c0e12;padding:30px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.brand{font-family:'Unbounded',sans-serif;font-size:14px;font-style:italic;font-weight:600}
+.chip{font-size:13px;font-weight:700;padding:4px 10px;white-space:nowrap;background:#e8f1ff;color:#0a4bc4}
+.chip.g{background:#e2f6ea;color:#0a6b3c}.chip.r{background:#ffe9e7;color:#b3201a}.chip.n{background:#eceef0;color:#4b5057}
+h1{font-size:15px;font-weight:600;color:#4b5057;margin-top:30px}
+.big{font-family:'Unbounded',sans-serif;font-weight:500;font-size:40px;letter-spacing:-.03em;line-height:1.2;margin:4px 0 6px}
+.sub{color:#4b5057}
+section{border-top:1px solid #e3e5e8;margin-top:26px;padding-top:22px}
+h2{font-size:16px;font-weight:700;margin-bottom:12px}
+.cta{display:block;text-align:center;background:#0b0c0e;color:#fff;text-decoration:none;font-weight:700;padding:15px;margin-bottom:16px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #eef0f2}
+.kv:last-child{border-bottom:0}.kv span{color:#4b5057}.kv b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.kv div{display:flex;align-items:center;gap:10px;min-width:0}
+.kv>b{white-space:nowrap}
+button{font:inherit;font-size:13px;font-weight:700;background:#eceef0;color:#0b0c0e;border:0;padding:8px 12px;cursor:pointer;flex-shrink:0}
+button:focus-visible,a:focus-visible{outline:3px solid #1463ff;outline-offset:2px}
+.tot b{font-size:18px}.note{font-size:13px;color:#4b5057;margin-top:10px}
+.foot{font-size:13px;color:#4b5057;margin-top:18px;text-align:center}.foot a{color:inherit}
+.print{margin-top:22px;width:100%;padding:12px}
+.msg{padding:30px 0 8px}
+@media(max-width:480px){.sheet{padding:24px 20px}.big{font-size:34px}}
+@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:0}button,.cta,.noprint{display:none!important}.brand{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+  <div class="sheet" id="sheet"><div class="brand">MB TRACKER</div><p class="msg" role="status">Loading your invoice…</p></div>
+  <p class="foot"><a href="/refunds/">Refunds</a> · <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a><br>If a message ever says our bank details have changed, check with your coach before paying.</p>
+</main>
+<script>
+const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jcWR4b3Zoemp2ZG9ydW9vb2tqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NzY4ODUsImV4cCI6MjEwMzI1Mjg4NX0.nNL_8zCFoYCZv1lrkFLY4jAF5k1mcx-1ji8_CJ94JWI';
+const el=document.getElementById('sheet'),brand='<div class="brand">MB TRACKER</div>';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cents=n=>Math.round(Number(n||0)*100),money=c=>(c<0?'-':'')+'$'+(Math.abs(c)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'long',year:'numeric'}):'';
+const say=(t,again)=>{el.innerHTML=brand+`<p class="msg" role="status">${t}</p>${again?'<button onclick="load()">Try again</button>':''}`;};
+const kv=(k,v,copy)=>v?`<div class="kv"><span>${k}</span><div><b>${esc(v)}</b>${copy?`<button data-copy="${esc(v)}">Copy</button>`:''}</div></div>`:'';
+function show(p){
+  const b=p.business||{},bank=p.bank||{},amt=cents(p.amount),paid=cents(p.paid),back=cents(p.refunded),no='INV-'+p.number;
+  const owing=p.cancelled?0:Math.max(0,amt-paid),d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const late=owing&&p.due_on&&p.due_on<today,all=back>0&&back>=paid;
+  const [label,c]=all?['Refunded','n']:p.cancelled?['Cancelled','n']:!owing?[back?'Part refunded':'Paid',back?'n':'g']:late?['Overdue','r']:[paid?'Part paid':'To pay',''];
+  const doc=!owing&&!p.cancelled?'Receipt':b.gst?'Tax invoice':'Invoice',bankOk=(bank.bsb&&bank.account)||bank.payid;
+  document.title=doc+' '+no+' | MB Tracker';
+  el.innerHTML=`<div class="top"><div><div class="brand">MB TRACKER</div>${b.name?`<div class="sub" style="margin-top:8px">${esc(b.name)}</div>`:''}</div><span class="chip ${c}">${label}</span></div>
+  <h1>${owing?(paid?'Left to pay':'Amount to pay'):p.cancelled?'This invoice was cancelled':'Amount paid'}</h1>
+  <div class="big">${money(owing||(p.cancelled?amt:paid))}</div>
+  <p class="sub">${owing?(p.due_on?(late?'Was due ':'Due ')+day(p.due_on):''):p.cancelled?'You don\'t need to pay anything.':all?money(back)+' has been refunded to you.':back?money(back)+' of this has been refunded to you.':'Thanks, this is all paid.'}</p>
+  ${owing?`<section class="noprint"><h2>How to pay</h2>${/^https:\/\//.test(p.card_link||'')?`<a class="cta" href="${esc(p.card_link)}" rel="noopener">Pay by card</a>`:''}
+    ${bankOk?`${kv('PayID',bank.payid,1)}${kv('Account name',bank.account_name)}${kv('BSB',bank.bsb,1)}${kv('Account number',bank.account,1)}${kv('Reference',no,1)}<p class="note">Use ${no} as the reference so we can match your payment. We mark this page as paid once we see it arrive.</p>`:p.card_link?'':'<p class="sub">Your coach will tell you how to pay.</p>'}</section>`:''}
+  <section><h2>${doc} ${no}</h2>${kv('For',p.name)}${kv('Date',day(p.issued_on))}${kv('ABN',b.abn)}
+    <div class="kv"><span>${esc(p.description)}</span><b>${money(amt)}</b></div>
+    <div class="kv tot"><span>Total</span><b>${money(amt)}</b></div>
+    <p class="note">${b.gst?'The total includes GST of '+money(Math.round(amt/11))+'.':'No GST has been charged.'}</p></section>
+  ${p.events.length?`<section><h2>Payments</h2>${p.events.map(e=>`<div class="kv"><span>${e.kind==='refund'?'Refund':'Payment'}, ${day(e.on)}${e.method?', '+esc(e.method):''}</span><b>${money(e.kind==='refund'?-cents(e.amount):cents(e.amount))}</b></div>`).join('')}</section>`:''}
+  ${b.email?`<p class="note">Questions? Message your coach, or email <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>.</p>`:''}
+  <button class="print" onclick="print()">Print or save as PDF</button>`;
+}
+el.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy';},1500);}catch(x){}});
+async function load(){
+  const t=(new URLSearchParams(location.search).get('i')||'').toLowerCase();
+  if(!/^[0-9a-f]{32}$/.test(t))return say('This invoice link isn\'t complete. Ask your coach to send it again.');
+  try{
+    const r=await fetch(URL_+'/rest/v1/rpc/get_invoice',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({p_token:t})});
+    if(!r.ok)throw 0;const p=await r.json();
+    p?show(p):say('We couldn\'t find this invoice. Check the link, or ask your coach to send it again.');
+  }catch(e){say('Your invoice could not load. Check your connection and try again.',1);}
+}
+load();
+</script>
+</body>
+</html>
