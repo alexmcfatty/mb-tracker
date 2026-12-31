@@ -999,6 +999,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 
 <script>
+// Saving each bet on its own (row-sync.js). Off for everyone: it needs supabase/tracker_rows.sql and an account listed there
+const ROW_SYNC=false;
+if(ROW_SYNC)document.write('<script src="/row-sync.js"><\/script>');
+</script>
+<script>
 // ── CONSTANTS ────────────────────────────────────────────────────────────────
 const K={bets:'mb_bets',bonuses:'mb_bonuses',bookies:'mb_bookies',promos:'mb_promos',npt:'mb_npt',adj:'mb_adj',settings:'mb_settings',btypes:'mb_btypes',balances:'mb_balances',txns:'mb_txns',bankAccounts:'mb_bank_accounts',bankTxns:'mb_bank_txns',bankBals:'mb_bank_bals',agentProfile:'mb_agent_profile'};
 const DEF_BONUS_TYPES=['Horses','Dogs','Trots','Sports'];
@@ -1145,6 +1150,7 @@ async function supaSync(){
   if(!_syncUser||READONLY||COACHVIEW)return;
   const id=_syncUser.id;
   if(!_deviceIs(id))return;
+  if(ROW_SYNC)return RowSync.sync();
   if(_isLoading){_syncPending=true;return;}
   if(_isSyncing){_syncAgain=true;return;}
   if(_loadedFor!==id){
@@ -1170,7 +1176,7 @@ async function supaSync(){
 }
 // ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
 // signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
-const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct'];
+const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct','mb_rows_state'];
 function claimDevice(id){
   const was=localStorage.getItem(OWNER_KEY);
   if(was===id)return true;
@@ -1269,6 +1275,7 @@ function scheduleSync(){
 function setupRealtimeSync(){
   if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}
   if(!_syncUser||COACHVIEW)return;
+  if(ROW_SYNC){RowSync.watch();return;}
   _realtimeCh=supa.channel('user-data-'+_syncUser.id)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data',filter:`user_id=eq.${_syncUser.id}`},
       async()=>{
@@ -1285,6 +1292,7 @@ async function supaLoad(){
   if(!_syncUser||COACHVIEW||SHAREVIEW)return;
   const id=_syncUser.id;
   if(!_deviceIs(id))return;
+  if(ROW_SYNC)return RowSync.sync();
   _isLoading=true;_syncPending=false;
   let data,error;
   try{({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
