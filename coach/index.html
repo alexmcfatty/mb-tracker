@@ -210,6 +210,14 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .step{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.step span{display:none}
 .td-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.5;color:var(--tx3)}.td-txt b{display:block;font-size:13.5px;color:var(--tx);overflow-wrap:anywhere}.td-txt b i{font-style:normal;font-weight:500;font-size:11px;color:var(--tx5)}
 .td-btns{display:flex;gap:6px;flex-shrink:0}
+.emp-chg{margin-top:14px;font-size:13px;color:var(--tx3)}.emp-chg b{font-weight:700}
+.emp-plot{position:relative;margin:12px -18px 0;touch-action:pan-y;cursor:crosshair}.emp-plot svg{display:block;width:100%;height:170px}.ln,.spark path{fill:none;stroke:var(--g);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.emp-cur,.emp-dot,.emp-tip{position:absolute;opacity:0;pointer-events:none;transition:opacity .15s}.emp-cur{top:0;bottom:0;width:1px;background:var(--tx5)}
+.emp-dot{width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--g);border:2px solid var(--surf)}
+.emp-tip{top:-10px;transform:translateX(-50%);white-space:nowrap;padding:6px 11px;border-radius:10px;font-size:12px;font-weight:700;background:var(--surf2);color:var(--tx);box-shadow:var(--pop)}
+.emp-ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--tx4);padding-top:8px}.emp-seg{margin:16px 0 0}
+.spark{width:72px;height:26px;flex-shrink:0}.spark.down path{stroke:var(--r)}.spark.flat path{stroke:var(--tx5)}
+.flt,.st-x,.st-all{display:none}
 .td-more{background:none;border:0;border-top:1px solid var(--line);width:100%;padding:13px 0 10px;color:var(--bl);font-size:13px;font-weight:600;cursor:pointer;text-align:left}
 @media(max-width:680px){
   .td{padding:16px 14px 4px}.td-row{display:grid;grid-template-columns:38px 1fr 38px;align-items:start;gap:4px 12px}.td-txt b{font-size:15px}.td-txt{font-size:13px}.td-btns{grid-column:2/4;margin-top:7px}.td-btns:empty{display:none}.td-row>.tick{grid-column:3;grid-row:1}
@@ -237,7 +245,15 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
   .lstats{grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:5px}.lstats.four{grid-template-columns:repeat(4,1fr)}.lstats .lstat{border:0;background:none;box-shadow:none;padding:11px 10px}.lstat-v{font-size:16px}.lstat-l{font-size:11px}
   .sc{flex-wrap:wrap;gap:12px;padding:15px 14px;align-items:flex-start}.sc-main{flex:1 1 60%}.sc-side{width:100%;gap:12px}.sc-pnl{text-align:left}.sc-pnl small{display:inline;margin-left:5px}.sc-side .btn{margin-left:auto}
   .stbar-l{width:62px}.stbar-v{width:128px}
-  .lwrap.st td,.lwrap.st th{white-space:nowrap}.lwrap.st td:first-child:not(.empty),.lwrap.st th:first-child{position:sticky;left:0;background:var(--surf);min-width:104px;max-width:150px;white-space:normal;overflow-wrap:break-word;border-right:1px solid var(--bdr2)}
+  .lwrap.st{overflow:hidden}.lwrap.st thead,.lwrap.st .late,.lwrap.st .xtra{display:none}.lwrap.st table,.lwrap.st tbody{display:block}
+  .lwrap.st tr,.lwrap.st.all .late{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:14px;border-bottom:1px solid var(--line)}.lwrap.st tr:last-child{border-bottom:0}
+  .lwrap.st td{display:block;padding:0;border:0;font-size:14px;white-space:normal;overflow-wrap:anywhere;background:none!important}.lwrap.st tr.open .xtra{display:block}
+  .lwrap.st td[data-l]:not(:first-child):before{content:attr(data-l);display:block;font-size:11.5px;color:var(--tx4);margin-bottom:2px}
+  .lwrap.st td:first-child:not(.empty){grid-column:1/3;font-size:15px;align-self:center}.lwrap.st td:nth-child(2){font-weight:700;font-size:15px}.lwrap.st .empty{grid-column:1/-1}
+  .st-x{grid-column:1/-1;padding:0!important}.st-x button,.st-all{font:inherit;font-size:13px;font-weight:600;color:var(--bl);background:none;border:0;padding:4px 0;min-height:32px;margin-bottom:-6px;cursor:pointer}.st-all{display:block;width:100%;min-height:46px;margin:0;border-top:1px solid var(--line)}.lwrap.st td.st-x{display:block}
+  .flt{display:inline-flex;align-items:center;gap:7px;min-height:44px}.flt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.flt.used{color:var(--bl)}
+  .lbar:has(.flt) input[type=text]{flex:1 1 0;min-width:0}.lbar:has(.flt):not(.open)>:is(select,label){display:none}
+  .sc-side .cp-badge{min-width:54px}.spark{width:60px}.sc-side{gap:10px}
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
@@ -1093,15 +1109,63 @@ function empGoalsHtml(counted){
 }
 const monthLbl=back=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-back,1).toLocaleDateString('en-AU',{month:'short',year:'numeric'});};
 const monthRow=(s,back)=>s.monthly.find(m=>m.lbl===monthLbl(back))||{total:0,bets:0};
+// Every dated change to a student's profit, oldest first
+const profitEvents=s=>s._ev||(s._ev=s.bets.filter(b=>b.date).map(b=>({d:new Date(b.date),v:_betPnl(b)}))
+  .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(b.createdAt),v:_bonPnl(b)})))
+  .concat((s.data.adj||[]).filter(a=>a.date).map(a=>({d:new Date(a.date),v:parseFloat(a.amount)||0})))
+  .filter(e=>!isNaN(e.d)).sort((a,b)=>a.d-b.d));
+// Total profit at the end of each day for the last so many days (0 = since the first bet), ending on the total shown everywhere else.
+// Anything without a date counts from the start, so it lifts the whole line instead of showing as a jump.
+function profitLine(list,days){
+  const DAY=86400000,end=new Date();end.setHours(23,59,59,999);
+  const ev=list.flatMap(profitEvents),total=list.reduce((a,s)=>a+s.stats.totalPnl,0);
+  const first=ev.length?Math.min(...list.map(s=>profitEvents(s)[0]).filter(Boolean).map(e=>+e.d)):+end;
+  const n=Math.max(2,Math.min(1500,days||Math.ceil((end-first)/DAY)+1)),v=new Array(n).fill(0);
+  let base=total;
+  ev.forEach(e=>{const i=n-1-Math.floor((end-Math.min(e.d,end))/DAY);if(i>0){v[i]+=e.v;base-=e.v;}});
+  let cum=base;
+  return v.map((x,i)=>{cum+=x;return{t:new Date(end-(n-1-i)*DAY),v:Math.round(cum*100)/100};});
+}
+function linePath(pts,w,h,pad){
+  const lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v)),y=v=>hi===lo?h/2:h-pad-(v-lo)/(hi-lo)*(h-2*pad);
+  return{lo,hi,y,d:pts.map((p,i)=>(i?'L':'M')+(i/(pts.length-1)*w).toFixed(1)+' '+y(p.v).toFixed(1)).join('')};
+}
+// The small line on a student's row: their last 60 days
+function sparkline(s){
+  const pts=profitLine([s],60),l=linePath(pts,72,26,3),up=pts[59].v-pts[0].v;
+  const say=Math.abs(up)<.5?'No change in 60 days':(up>0?'Up ':'Down ')+money0(Math.abs(up))+' in 60 days';
+  return`<svg class="spark ${say[0]==='N'?'flat':up>0?'':'down'}" viewBox="0 0 72 26" role="img" aria-label="${say}"><title>${say}</title><path d="${l.d}"/></svg>`;
+}
+let _empRange=90,_empPts=[];
+function setEmpRange(n){_empRange=n;renderEmpire();}
+function empChart(list){
+  const pts=_empPts=profitLine(list,_empRange),W=600,H=170,l=linePath(pts,W,H,14),up=pts[pts.length-1].v-pts[0].v;
+  const day=t=>t.toLocaleDateString('en-AU',{day:'numeric',month:'short'}),pick=(n,t)=>`<button class="${_empRange===n?'on':''}" onclick="setEmpRange(${n})">${t}</button>`;
+  return`<div class="emp-chg"><b class="${up>=0?'g':'r'}">${up>=0?'▲':'▼'} ${money0(Math.abs(up))}</b> ${_empRange?'in the last '+_empRange+' days':'since the first bet'}</div>
+    <div class="emp-plot" onpointermove="empHover(event)" onpointerdown="empHover(event)" onpointerleave="empHover()">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Total student profit from ${money0(pts[0].v)} on ${day(pts[0].t)} to ${money0(pts[pts.length-1].v)} today">
+        <defs><linearGradient id="emp-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g)" stop-opacity=".34"/><stop offset="1" stop-color="var(--g)" stop-opacity="0"/></linearGradient></defs>
+        <path d="${l.d}L${W} ${H}L0 ${H}Z" fill="url(#emp-fill)"/><path class="ln" d="${l.d}"/></svg>
+      <i class="emp-cur" id="emp-cur"></i><i class="emp-dot" id="emp-dot"></i><span class="emp-tip" id="emp-tip"></span></div>
+    <div class="emp-ax"><span>${day(pts[0].t)} · ${money0(pts[0].v)}</span><span>Today</span></div>
+    <div class="seg emp-seg">${pick(30,'30 days')}${pick(90,'90 days')}${pick(0,'All time')}</div>`;
+}
+// Slide a finger or the mouse along the graph to read any day
+function empHover(e){
+  const g=id=>document.getElementById(id),cur=g('emp-cur'),dot=g('emp-dot'),tip=g('emp-tip');if(!cur)return;
+  const on=e&&_empPts.length;[cur,dot,tip].forEach(x=>x.style.opacity=on?1:0);if(!on)return;
+  const b=e.currentTarget.getBoundingClientRect(),i=Math.max(0,Math.min(_empPts.length-1,Math.round((e.clientX-b.left)/b.width*(_empPts.length-1)))),p=_empPts[i];
+  const x=i/(_empPts.length-1)*b.width;
+  cur.style.left=dot.style.left=x+'px';dot.style.top=linePath(_empPts,600,170,14).y(p.v)/170*b.height+'px';
+  tip.textContent=p.t.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})+' · '+money0(p.v);
+  tip.style.left=Math.max(tip.offsetWidth/2,Math.min(b.width-tip.offsetWidth/2,x))+'px';
+}
 function studentMilestones(s){
   const out=[],add=(date,text)=>out.push({date,text,s});
   const bets=s.bets.filter(b=>b.date).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
   if(bets.length)add(new Date(bets[0].date),'logged their first bet');
   BET_MARKS.forEach(n=>{if(bets.length>=n)add(new Date(bets[n-1].date),'hit '+n.toLocaleString('en-AU')+' bets');});
-  const ev=bets.map(b=>({d:new Date(b.date),v:_betPnl(b)}))
-    .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(b.createdAt),v:_bonPnl(b)})))
-    .concat((s.data.adj||[]).filter(a=>a.date).map(a=>({d:new Date(a.date),v:parseFloat(a.amount)||0})))
-    .sort((a,b)=>a.d-b.d);
+  const ev=profitEvents(s);
   let cum=0,i=0;
   ev.forEach(e=>{cum+=e.v;while(i<MONEY_MARKS.length&&cum>=MONEY_MARKS[i]){add(e.d,'passed '+money0(MONEY_MARKS[i])+' profit');i++;}});
   return out;
@@ -1122,7 +1186,7 @@ function renderEmpire(){
   let out='';
   if(!_empReady)out+=`<div class="emp-note">Goals and who counts can't be saved yet: run supabase/coach_settings.sql in Supabase.</div>`;
   out+=`<div class="emp-hero"><div class="emp-lbl">Made by your students</div><div class="emp-big">${money0(made)}</div>
-    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> </div></div>`;
+    <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> </div>${list.some(s=>profitEvents(s).length)?empChart(list):''}</div>`;
   if(_empPicker){
     out+=`<div class="emp-sub" style="padding:14px 4px 0">Unticked people are left out of every figure and list.</div><div class="emp-picker">${_students.map(s=>`<label><input type="checkbox" ${isRemoved(s.userId)?'':'checked'} onchange="setRemoved('${s.userId}',!this.checked)"> ${escL(s.displayName)} <span>${money0(s.stats.totalPnl)}</span></label>`).join('')}</div>`;
   }
@@ -1528,7 +1592,7 @@ function renderGrid(){
         <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
         ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
       </div>
-      <div class="sc-side"><span class="cp-badge">${cpLabel(s)}</span><span class="sc-pnl" style="color:${fmtC(pnl)}">${fmt$0(pnl)}<small>profit</small></span>
+      <div class="sc-side"><span class="cp-badge">${cpLabel(s)}</span><span class="sc-pnl" style="color:${fmtC(pnl)}">${fmt$0(pnl)}<small>profit</small></span>${profitEvents(s).length?sparkline(s):'<span class="spark"></span>'}
         <button class="btn btn-s btn-sm" onclick="event.stopPropagation();openStudentApp('${s.userId}')">Open app</button></div>
     </div>`;
   }).join('');
@@ -2124,6 +2188,7 @@ function toggleTheme(){
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
 function showView(v){
+  markFilters();
   ['empire','students','leads','pipeline','payments','stats','bookies'].forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
   // Bookies and promos is the second half of Stats
   document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'?'stats':v)));
@@ -2558,6 +2623,11 @@ function windowStudents(studs){
       adj:[],settings:{...(d.settings||{}),profitOffset:0}}},s.email);
   }).filter(w=>w.bets.length||w.bonuses.length);
 }
+// One stats table. On a phone each row is a block: the name, its main figure, then the rest; long lists and wide rows open on a tap.
+function stTable(head,rows,empty){
+  const wide=head.length>5,many=rows.length>8;
+  return`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map((c,n)=>`<tr${n>7?' class="late"':''}>${c.map((v,i)=>`<td data-l="${head[i]}"${i>4?' class="xtra"':''}${i?'':' style="font-weight:600;color:var(--tx)"'}>${v}</td>`).join('')}${wide?'<td class="st-x"><button onclick="const o=this.closest(\'tr\').classList.toggle(\'open\');this.textContent=o?\'Less\':\'More\';this.setAttribute(\'aria-expanded\',o)" aria-expanded="false">More</button></td>':''}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table>${many?`<button class="st-all" onclick="this.parentElement.classList.add('all');this.remove()">Show all ${rows.length}</button>`:''}</div>`;
+}
 function renderStats(){
   const el=document.getElementById('stbody');
   document.getElementById('stfrom').value=getStatsFrom();
@@ -2570,8 +2640,8 @@ function renderStats(){
     const ds=s.bets.map(b=>b.date?new Date(b.date).getTime():NaN).filter(t=>!isNaN(t));
     return{s,first:ds.length?Math.min(...ds):null,last:ds.length?Math.max(...ds):null};
   });
-  const tbl=(head,rows,empty)=>`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table></div>`;
-  const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i?'':' style="font-weight:600;color:var(--tx)"'}>${c}</td>`).join('')}</tr>`;
+  const tbl=stTable;
+  const tr=cells=>cells;
   const sec=(t,sub,inner)=>`<div class="sttitle">${t}</div>${sub?`<div class="msub" style="margin-bottom:8px">${sub}</div>`:''}${inner}`;
   const stat=(v,l,c)=>`<div class="lstat"><div class="lstat-v ${c||''}">${v}</div><div class="lstat-l">${l}</div></div>`;
   const monthKeys=[];
@@ -2688,8 +2758,8 @@ function renderBookieStats(){
     studs=studs.filter(s=>s.email&&em.has(s.email.toLowerCase()));
   }
   studs=windowStudents(studs);
-  const tbl=(head,rows,empty)=>`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table></div>`;
-  const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i?'':' style="font-weight:600;color:var(--tx)"'}>${c}</td>`).join('')}</tr>`;
+  const tbl=stTable;
+  const tr=cells=>cells;
   const sec=(t,sub,inner)=>`<div class="sttitle">${t}</div>${sub?`<div class="msub" style="margin-bottom:8px">${sub}</div>`:''}${inner}`;
   const pc=v=>`<span style="color:${v>=0?'var(--g)':'var(--r)'}">${fmt$0(v)}</span>`;
 
@@ -2758,6 +2828,21 @@ async function pipeFromNewStudent(name,email,emailSent){
   }catch(e){console.warn('Pipeline add:',e);}
 }
 
+// On a phone the filters sit behind one button beside the search box. It says how many are in use.
+const FILTER_START={lfstatus:'open'};
+function markFilters(){
+  document.querySelectorAll('.flt').forEach(b=>{
+    const n=[...b.parentElement.querySelectorAll('select,input[type=checkbox]')].filter(x=>x.id!=='ssort'&&(x.type==='checkbox'?x.checked:x.value!==(FILTER_START[x.id]||''))).length;
+    b.lastChild.textContent=n?'Filters · '+n:'Filters';b.classList.toggle('used',n>0);
+  });
+}
+document.querySelectorAll('.lbar').forEach(bar=>{
+  const box=bar.querySelector('input[type=text]');if(!box)return;
+  const b=document.createElement('button');b.className='btn btn-s flt';b.type='button';b.setAttribute('aria-expanded','false');
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filters</span>';
+  b.onclick=()=>b.setAttribute('aria-expanded',bar.classList.toggle('open'));
+  box.after(b);bar.addEventListener('change',markFilters);
+});
 let _tt;
 function toast(msg,type='ok'){
   const el=document.getElementById('toast');el.textContent=msg;
