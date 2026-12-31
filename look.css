@@ -159,7 +159,7 @@ body.light .modal{background:#0b0c0e59}
   /* Free accounts have one more tab */
   .nav-tab.locked:not([data-tab=dashboard]):after{display:none}.nav-tab[data-free]{flex-grow:1.35}
   /* "Dashboard" is too wide for one of seven */
-  .nav-tab[data-tab=dashboard]{font-size:0!important}.nav-tab[data-tab=dashboard]:after{content:'Home'!important;font-size:11px!important}
+  .nav-tab[data-tab=dashboard]{font-size:0!important;gap:0}.nav-tab[data-tab=dashboard]:before{margin-bottom:4px}.nav-tab[data-tab=dashboard]:after{content:'Home'!important;font-size:11px!important}
   body>.content,#main>.content{padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
   .toast{left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 82px);max-width:none;transform:translateY(20px)}
   .btn-xs,.btn-sm{min-height:40px;padding:9px 14px;font-size:13px}
@@ -172,13 +172,13 @@ body.light .modal{background:#0b0c0e59}
   .modal-box{position:relative}
   @keyframes sheet-in{from{transform:translateY(60%);opacity:.4}}
   /* Student app */
-  .stats-grid{gap:10px;margin-bottom:14px}.stat{padding:14px}.stat-lbl{font-size:12px!important;margin-bottom:7px}.stat-val{font-size:18px}
+  .stats-grid{gap:10px;margin-bottom:14px}:is(.stat,.stat:first-child){padding:14px}.stat-lbl{font-size:12px!important;margin-bottom:7px}.stat-val{font-size:18px}
   #stats-grid .stat:first-child{grid-column:1/-1}#stats-grid .stat:first-child .stat-val{font-size:30px}
   .rbtns{grid-template-columns:repeat(6,1fr)}.rbtn{grid-column:span 2;min-height:46px}.rbtn:nth-child(4),.rbtn:nth-child(5){grid-column:span 3}
   .bet-cards tr{margin:0 0 9px;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--soft)!important}
   .bet-cards tr:last-child{margin-bottom:0}
   /* The BSP box, Set and Edit share one line under the bet */
-  .bet-cards .bc-set{flex:1 1 150px}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
+  .bet-cards .bc-set{flex:1 1 calc(100% - 90px)}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
   .bet-cards .btn[style*="2px solid"]{border-width:1.5px!important}
   #tab-balances .content>div:first-child{flex-direction:column-reverse}#total-outlay-box{align-items:flex-start!important}
   #tab-balances>.content{padding-left:0;padding-right:0}#tab-balances .btn-xs{padding:9px 12px}
