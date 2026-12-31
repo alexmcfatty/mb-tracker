@@ -1166,10 +1166,12 @@ const _ownRows=()=>ROW_KEYS.flatMap(k=>ls(K[k],[])).filter(x=>x&&!x.deleted);
 // Kept apart means set aside on this device, not deleted. Anything logged since signing in stays with this account.
 // Rows on a device count as an account's own when at least half are in its saved copy. One shared bet isn't enough: some accounts
 // were mixed before this existed, and only a few rows can be waiting to upload.
-const _mostlyIn=(rows,has)=>rows.filter(x=>has.has(x.id)).length*2>=rows.length;
+// The id alone isn't enough: old imports numbered every account's bets the same way (bet_00001), so when it was made must match too.
+const _rowKey=x=>x.id+'|'+(x.createdAt||'');
+const _mostlyIn=(rows,has)=>rows.filter(x=>has.has(_rowKey(x))).length*2>=rows.length;
 // Bets set aside earlier (Cancel below) come back when the account they belong to signs in.
 function returnOther(saved){
-  const other=k=>'mb_kept_other_'+K[k],has=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(x=>x.id));
+  const other=k=>'mb_kept_other_'+K[k],has=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(_rowKey));
   const kept=ROW_KEYS.flatMap(k=>ls(other(k),[])).filter(x=>x&&!x.deleted);
   if(!kept.length||!_mostlyIn(kept,has))return;
   try{
@@ -1184,11 +1186,11 @@ function returnOther(saved){
 }
 async function settleUnsure(saved){
   const since=localStorage.getItem(UNSURE_KEY);if(!since)return true;
-  const known=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(x=>x.id));
+  const known=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(_rowKey));
   const mineNow=x=>x.createdAt>=since&&(!x.updatedAt||x.updatedAt>=since);   // deposits and some bonuses have no updatedAt
   const old=_ownRows().filter(x=>!mineNow(x));
   if(old.length&&!_mostlyIn(old,known)){
-    const n=old.filter(x=>!known.has(x.id)).length;
+    const n=old.filter(x=>!known.has(_rowKey(x))).length;
     const yes=confirm('This device already has '+n+' bet'+(n===1?'':'s')+' or bonuses that are not in this account.\n\nPress OK only if they are yours and belong in this account.\n\nPress Cancel if another account was used here. They stay out of this one.');
     // Another tab may have asked too. Let its changes arrive, and if it has been answered there, leave everything alone.
     await new Promise(r=>setTimeout(r,400));
