@@ -619,7 +619,7 @@ const ODDS_MIN=1.7,ODDS_MAX=4.5,ODDS_WAY_OUT=10,BONUS_ODDS_MIN=7;
 let _contacts={};
 // A student marked Done has finished the checkpoints, so show "Done" wherever their CP would show.
 // (Their stored checkpoint number is left alone, so un-marking Done puts them back where they were.)
-const cpLabel=s=>s&&s.settings&&s.settings.cpDone?'Done':'CP '+(s?s.checkpoint:'');
+const cpLabel=s=>s&&s.settings&&s.settings.cpDone?'Done':'CP '+(s?escL(s.checkpoint):'');
 
 // ── RESOLVED FLAGS (shared between coaches in coach_resolved; this browser only if that table is missing) ──
 function _resolvedKey(userId){return'coach_resolved_'+userId;}
@@ -2694,7 +2694,7 @@ function renderBookieStats(){
     s.bookies.forEach(b=>{const n=b.name||b.alias;if(!n)return;const r=getB(n);if(b.active)r.open++;else r.notActive++;});
     s.bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void').forEach(b=>{
       const n=nameOf(b.bookieId);if(!n)return;
-      const r=getB(n);r.users.add(s.userId);r.bets++;r.turnover+=b.stake||0;r.cash+=_betPnl(b);
+      const r=getB(n);r.users.add(s.userId);r.bets++;r.turnover+=+b.stake||0;r.cash+=_betPnl(b);
     });
     s.bonuses.filter(b=>b.result!=='Pending').forEach(b=>{
       const n=nameOf(b.bookieId);if(!n)return;
@@ -2717,7 +2717,7 @@ function renderBookieStats(){
     else{const p=s.promos.find(x=>x.id===b.promoId);name=p&&p.name||'Promo (no name)';}
     const k=name.toLowerCase().trim();
     const r=pr[k]||(pr[k]={name,users:new Set(),n:0,stake:0,odds:[],pnl:0,ev:0});
-    r.users.add(s.userId);r.n++;r.stake+=b.stake||0;if(b.fixedOdds)r.odds.push(b.fixedOdds);
+    r.users.add(s.userId);r.n++;r.stake+=+b.stake||0;if(+b.fixedOdds)r.odds.push(+b.fixedOdds);
     if(b.result&&b.result!=='Pending')r.pnl+=_betPnl(b);
     r.ev+=_betEV(b,s.promos,s.settings)||0;
   }));
