@@ -173,7 +173,7 @@ end $$;
 --   A coach or the database itself: every difference counts, including things taken out.
 --   The student's own old app: it may be out of date, so new items and later changes count and nothing is ever taken out.
 create or replace function public.tracker_file_written()
-returns trigger language plpgsql security definer set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' set enable_nestloop = off as $$
 declare s bigint; top double precision; own boolean; n int;
 begin
   if current_setting('tracker.from_rows',true) = 'on' then return new; end if;
@@ -223,15 +223,18 @@ $$;
 -- Copies one account from its full file, which stays the real one until the account is moved. Only reads user_data.
 -- Run it as often as wanted: only what differs is written, and anything no longer in the old copy is marked deleted.
 create or replace function public.tracker_copy_from_old(p_user uuid)
-returns int language plpgsql security definer set search_path = '' as $$
+-- Nested loops are off here and in the trigger above: straight after a move the database has no counts for the new rows and
+-- would otherwise compare every bet with every other bet (9 seconds for 9,000 bets instead of a fraction of one)
+returns int language plpgsql security definer set search_path = '' set enable_nestloop = off as $$
 declare s bigint; n int;
 begin
   select a.seq into s from public.tracker_accounts a where a.user_id = p_user and a.mode in ('test','copy') for update;
   if not found then raise exception 'account not listed for copying'; end if;
   if not exists (select 1 from public.user_data d where d.user_id = p_user and jsonb_typeof(d.data) = 'object' and d.data <> '{}'::jsonb) then
     raise exception 'no old copy to read'; end if;
-  drop table if exists pg_temp._new;
   create temp table _new on commit drop as select i.kind, i.id, i.data, i.pos, false gone, i.at from public.user_data d, public.tracker_items(d.data) i where d.user_id = p_user;
+  analyze pg_temp._new;
+  analyze public.tracker_rows;
   -- Keep the places already given out when the order hasn't changed, so removing one item doesn't rewrite the whole list
   update pg_temp._new x set pos = coalesce(o.pos, o.top + x.pos)
     from (select n.kind, n.id, r.pos, max(r.pos) over (partition by n.kind) top,
