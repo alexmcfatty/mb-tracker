@@ -1400,7 +1400,8 @@ Chart.defaults.color='#8b9097';
 let cM=null,cT=null;
 // Profit line colour: green above $0, red below, changing exactly where the line crosses it.
 function upDown(alpha){return ctx=>{
-  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;if(!a||!y)return up;
+  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;
+  if(!a||!y||!(a.bottom>a.top))return up; // no height while another tab is open: a gradient would throw and stop whatever redrew the chart
   const at=Math.min(1,Math.max(0,(y.getPixelForValue(0)-a.top)/(a.bottom-a.top)));
   const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,up);g.addColorStop(at,up);g.addColorStop(at,down);g.addColorStop(1,down);return g}}
 function renderChart2(){
