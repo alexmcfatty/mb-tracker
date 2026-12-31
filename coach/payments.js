@@ -53,7 +53,7 @@ function renderPayments(){
   const rows=_pays.filter(p=>{const s=st.get(p.id);
     if(q&&![p.name,p.email,p.description,payNo(p)].some(x=>(x||'').toLowerCase().includes(q)))return false;
     return !f||(f==='owed'?s.owing>0:f==='overdue'?s.label==='Overdue':f==='paid'?/^Paid|Part refunded/.test(s.label):/efunded|Cancelled/.test(s.label));});
-  h+=`<div class="pay-list">${rows.length?rows.map(p=>{const s=st.get(p.id);return`<button class="pay-row" onclick="openPay('${p.id}')"><span class="pay-who"><b>${escL(p.name)}</b><small>${escL(payNo(p))} · ${escL(p.description)}</small></span><span class="pay-amt"><b>${payM(payC(p.amount))}</b>${payChip(s)}<small>${s.owing?(s.paid?payM(s.owing)+' to go':p.due_on?'due '+fmtLD(p.due_on):''):''}</small></span></button>`;}).join(''):`<div class="empty">${_pays.length?'Nothing matches.':'No invoices yet. Press + New invoice.'}</div>`}</div>`;
+  h+=`<div class="pay-list">${rows.length?rows.map(p=>{const s=st.get(p.id);return`<button class="pay-row" onclick="openPay('${p.id}')"><span class="who">${av(p.name)}<span class="pay-who"><b>${escL(p.name)}</b><small>${escL(payNo(p))} · ${escL(p.description)}</small></span></span><span class="pay-amt"><b>${payM(payC(p.amount))}</b>${payChip(s)}<small>${s.owing?(s.paid?payM(s.owing)+' to go':p.due_on?'due '+fmtLD(p.due_on):''):''}</small></span></button>`;}).join(''):`<div class="empty">${_pays.length?'Nothing matches.':'No invoices yet. Press + New invoice.'}</div>`}</div>`;
   const outs=_payEv.filter(e=>e.kind==='payout');
   if(outs.length&&!q&&!f)h+=`<div class="stitle">Referral thank yous</div><div class="pay-list">${outs.map(e=>{const l=_leads.find(x=>x.id===e.lead_id);return`<div class="pay-row"><span class="pay-who"><b>${escL(e.payee||'Student')}</b><small>${l?'for sending '+escL(l.name)+' · ':''}${fmtLD(e.happened_on)}</small></span><span class="pay-amt"><b>-${payM(payC(e.amount))}</b></span></div>`;}).join('')}</div>`;
   el.innerHTML=h;
@@ -140,7 +140,9 @@ async function savePayEv(){
   const{error}=await supa.from('payment_events').insert({payment_id:p.id,kind,amount,method:payV('pe-method'),happened_on:date,note:payV('pe-note')||null,created_by:_user?.email||null});
   if(error){err.textContent='Could not save: '+error.message;btn.disabled=false;return;}
   await loadPayments();await payToPipeline(p.id);
-  toast(kind==='paid'?'Payment recorded':'Refund recorded','ok');if(_payId===p.id)renderPay();
+  toast(kind==='paid'?'Payment recorded':'Refund recorded','ok');
+  if(kind==='paid'&&payC(amount)===s.owing)celebrate([{name:p.name,text:'has paid in full'}]);
+  if(_payId===p.id)renderPay();
 }
 async function payUndo(id){
   const e=_payEv.find(x=>x.id===id);if(!e||!confirm('Remove this '+payM(payC(e.amount))+' '+(e.kind==='paid'?'payment':'refund')+' from the record? Only do this if it was a mistake.'))return;

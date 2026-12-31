@@ -62,6 +62,13 @@ h2{font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;letter-spac
 ol,ul{padding-left:20px;margin-bottom:18px}li{color:#c3c8cf;font-size:15px;line-height:1.65;margin-bottom:9px}li b{color:#f5f6f7}
 main p a{color:inherit}main p.lead{font-size:16px;color:#c3c8cf}
 body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{color:#33383f}
+/* Rounded to match the tracker */
+input:not([type=checkbox]),button,.go,#hint button{border-radius:14px}form>button,.go{padding:16px;font-size:15px}
+body:not(.light) :is(form>button,.go){background:linear-gradient(180deg,#fff,#d5d9e0);box-shadow:0 8px 24px -10px #ffffff3d}
+label{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600}form .check{font-size:16px;font-weight:400}
+.notice{border-left:0;border-radius:14px;background:#e8b84a1c;padding:13px 15px}
+.brand{border-left:0;padding-left:0;display:inline-flex;align-items:center;gap:9px}.brand:before{content:'';width:26px;height:26px;border-radius:8px;flex-shrink:0;box-shadow:inset 0 1px 0 #ffffff59,0 4px 14px -3px #ff4a3d8c;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='%23fff'%3E%3Cpath d='M6 19l1.3-4.5h3L9 19zM11 19l2.2-7.5h3L14 19zM16 19l3.5-12h3L19 19z'/%3E%3C/svg%3E") center/20px no-repeat,linear-gradient(145deg,#ff7a55,#f0282f)}
+body:not(.light) .check input{color-scheme:dark}
 </style>
 </head>
 <body>
@@ -70,7 +77,7 @@ body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{colo
   <div id="form-view">
     <h1>Your first matched bets, with help</h1>
     <p class="lead">A free walkthrough inside our tracker. It takes you through two bonus bets step by step and does the sums. Just your name and email to start.</p>
-    <p class="lead" id="mate" style="display:none"><b>A mate sent you.</b> We've noted who, so there's nothing extra to fill in. If you'd rather talk to us first, ask your mate to put you in a chat with us.</p>
+    <p class="lead" id="mate" style="display:none"><b>A mate sent you.</b> There's nothing extra to fill in. New to this? Read <a href="/mate/">the short version</a> first, or ask whoever sent you to put you in a chat with us.</p>
     <p class="must"><b>18+ only. Profit is not guaranteed</b>, and mistakes can cost you money.</p>
     <form id="f" novalidate>
       <label for="name">Name</label><input id="name" type="text" autocomplete="name" autocapitalize="words" maxlength="80">
@@ -127,7 +134,7 @@ function cameFrom(){
   return '';
 }
 const SRC=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40)||cameFrom();
-if(/^ref-[0-9a-f]{5}\b/i.test(SRC))$('mate').style.display='block';
+if(/^(ref-[0-9a-f]{5}|friend)\b/i.test(SRC)){$('mate').style.display='block';$('mate').querySelector('a').href='/mate/?src='+encodeURIComponent(SRC.split(' ')[0]);}
 function ping(event){try{fetch(URL_+'/functions/v1/free-signup',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({event})}).catch(()=>{});}catch(e){}}
 ping('view');
 // A mistyped email means the approval never arrives, so offer the likely spelling. It never blocks anyone.
