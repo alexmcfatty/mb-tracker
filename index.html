@@ -1391,6 +1391,11 @@ function toggleAcc(id){
 // ── DASHBOARD ────────────────────────────────────────────────────────────────
 Chart.defaults.color='#8b9097';
 let cM=null,cT=null;
+// Profit line colour: green above $0, red below, changing exactly where the line crosses it.
+function upDown(alpha){return ctx=>{
+  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;if(!a||!y)return up;
+  const at=Math.min(1,Math.max(0,(y.getPixelForValue(0)-a.top)/(a.bottom-a.top)));
+  const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,up);g.addColorStop(at,up);g.addColorStop(at,down);g.addColorStop(1,down);return g}}
 function renderChart2(){
   if(cT)cT.destroy();
   const mode=window._chart2Mode||'roll';
@@ -1408,15 +1413,15 @@ function renderChart2(){
       options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:9},maxRotation:45}},y:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
   } else {
-    const d=window._cum||[];
+    const d=window._cum||[],lc=d.length&&d[d.length-1].profit<0?'#ff4d40':'#22b573';
     cT=new Chart(document.getElementById('chart-trigger'),{
       type:'line',
       data:{labels:d.map(r=>r.lbl),datasets:[
-        {label:'Profit',data:d.map(r=>r.profit),borderColor:'#22b573',backgroundColor:'#22b57315',borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
+        {label:'Profit',data:d.map(r=>r.profit),borderColor:upDown(''),backgroundColor:upDown('15'),pointBorderColor:d.map(r=>r.profit>=0?'#22b573':'#ff4d40'),pointBackgroundColor:d.map(r=>r.profit>=0?'#22b573':'#ff4d40'),borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
         {label:'EV',data:d.map(r=>r.ev),borderColor:'#2f86ff',backgroundColor:'transparent',borderWidth:2,pointRadius:2,pointStyle:'line',tension:0.3,order:1}
       ]},
       options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#8b9097',font:{size:13},usePointStyle:true,generateLabels:()=>[
-        {text:'Profit',fillStyle:'#22b57315',strokeStyle:'#22b573',lineWidth:2,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
+        {text:'Profit',fillStyle:lc+'15',strokeStyle:lc,lineWidth:2,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
         {text:'EV',fillStyle:'transparent',strokeStyle:'#2f86ff',lineWidth:2,pointStyle:'line',fontColor:'#8b9097',hidden:false,datasetIndex:1}
       ]}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10}}},y:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
