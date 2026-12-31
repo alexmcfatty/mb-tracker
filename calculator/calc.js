@@ -57,6 +57,8 @@
     draw();
   }));
   ['stake','back','other','comm','whole'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='back'||id==='other')touched=true;draw();}));
+  // Tapping a number box selects what's in it, so typing replaces it
+  ['stake','back','other'].forEach(id=>$(id).addEventListener('focus',e=>setTimeout(()=>{try{e.target.select();}catch(x){}},0)));
   $('copy').addEventListener('click',async()=>{
     const p=new URLSearchParams({t:st.type,how:st.how,s:$('stake').value,b:$('back').value,o:$('other').value});
     if(st.how==='lay')p.set('c',$('comm').value);

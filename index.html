@@ -48,7 +48,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png?v=2">
-<link rel="stylesheet" href="/site.css?v=1">
+<link rel="stylesheet" href="/site.css?v=2">
 <style>#front{display:none}html.front #front{display:block;min-height:100vh}html.front body>:not(#front){display:none!important}</style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -56,10 +56,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MB Tracker">
 <link rel="apple-touch-icon" href="icon-192.png?v=2">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/themes/dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <style>
 :root{--bg:#0f172a;--surf:#1e293b;--surf2:#0f172a;--bdr:#334155;--bdr2:#263348;--tx:#e2e8f0;--tx2:#cbd5e1;--tx3:#94a3b8;--tx4:#64748b;--tx5:#475569;--hover:#263348;--inp:#0f172a;--sel-opt:#1e293b;--row-alt:#0f172a}
 body.light{--bg:#f1f5f9;--surf:#ffffff;--surf2:#f1f5f9;--bdr:#e2e8f0;--bdr2:#f1f5f9;--tx:#0f172a;--tx2:#1e293b;--tx3:#475569;--tx4:#64748b;--tx5:#94a3b8;--hover:#f8fafc;--inp:#f8fafc;--sel-opt:#ffffff;--row-alt:#dbeafe}
@@ -250,6 +247,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .bet-cards td.bc-wide .inp-sm{width:84px!important;min-height:42px;font-size:14px}
   .bet-cards td.bc-act .btn,.bet-cards td.bc-set .btn{padding:9px 13px;font-size:12px}
   .bet-cards td.bc-set .inp-sm{width:74px;padding:8px}
+  /* Thumb-sized buttons and boxes, and totals two to a row instead of off the side */
+  .nav-tabs{margin-right:0}
+  .btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}
+  .nav .btn-xs{min-height:34px}
+  .btn{white-space:nowrap}
+  .preset-btn{min-height:38px;padding:8px 11px!important;font-size:12px!important}
+  .inp-sm{min-height:40px;font-size:14px}
+  .pinputs select{min-height:40px;font-size:14px!important}
+  #tab-data [id$="-stats"]>div[style*="repeat("]{grid-template-columns:1fr 1fr!important}
+  .charts-grid>*,.stat{min-width:0}
+  /* Nothing a student needs to read is smaller than 11px */
+  .lbl,.slabel,.stat-lbl,.stat-sub,.badge,.pdate,.tab-pane th,.lbl .mu,.tab-pane [style*="font-size:9px"],.tab-pane [style*="font-size:10px"]{font-size:11px!important}
+  .stat-lbl,.slabel{letter-spacing:.1em}
+  .pinputs{margin-left:0;width:100%}.pinputs>div{width:100%}.pinputs .inp-sm{flex:1;min-width:80px}.pinputs .btn{flex:1}
 }
 @media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
 #cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
@@ -274,7 +285,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <div class="split"><div>
 <h1>Matched betting, one step at a time</h1>
 <p class="lead">Bookies hand out bonus bets. Matched betting means betting on both sides of a match, so a bonus bet turns into cash you can withdraw, whichever side wins. We walk you through your first ones for free.</p>
-<div class="row"><a class="cta" href="/join/">Get the free walkthrough</a><a class="cta alt" href="/calculator/">Try the calculator</a></div>
+<div class="row"><a class="cta" href="/join/">Get the free walkthrough</a><a class="cta alt" href="/practice/">Try it with pretend money</a></div>
 <p class="muted">18+, Australia. Profit is not guaranteed and mistakes can cost you money.</p>
 </div>
 <div class="demo">
@@ -306,22 +317,31 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <p>We would rather you knew that now. The <a href="/guide/">guide</a> goes through each one and how to avoid it.</p>
 <h2>Free tools and guides</h2>
 <ul class="links">
+<li><a href="/practice/"><b>Practice with pretend money</b><span>Do a whole matched bet yourself. Two minutes, no sign-up.</span></a></li>
 <li><a href="/calculator/"><b>Bonus bet calculator</b><span>How much to put on the other side, and what you keep. No sign-up.</span></a></li>
 <li><a href="/guide/"><b>Matched betting in Australia: a beginner's guide</b><span>The whole idea with one example worked through to the cent.</span></a></li>
 <li><a href="/bonus-bets/"><b>How bonus bets work</b><span>Why you can't withdraw them, and which odds keep the most.</span></a></li>
 <li><a href="/lay-betting/"><b>Lay betting, explained</b><span>Betting against something, what liability means and what commission costs.</span></a></li>
 <li><a href="/legal-and-tax/"><b>Is it legal, and is it taxed?</b><span>What the tax office says, and what bookies can do to your account.</span></a></li>
+<li><a href="/deposit-bonus/"><b>Deposit bonuses and turnover</b><span>What a deposit match really asks for.</span></a></li>
+<li><a href="/account-limited/"><b>Why bookies limit accounts</b><span>What they can take away and what you can do about it.</span></a></li>
+<li><a href="/how-much-can-you-make/"><b>How much can you make?</b><span>What decides it, without the hype.</span></a></li>
 </ul>
 <section class="end"><h2>Do your first one with help</h2><p>Name and email, about 20 seconds. No payment details.</p><div class="row"><a class="cta" href="/join/">Get the free walkthrough</a></div></section>
 </div>
 </main>
 <footer><div class="wrap wide">
-<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/join/">Free walkthrough</a></p>
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/glossary/">Glossary</a><a href="/join/">Free walkthrough</a></p>
 <p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
 <p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
 </div></footer>
 </div>
+<!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
+<script src="/site.js?v=1"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 
 <div id="cv-bar">
   <button type="button" onclick="cvBack()" aria-label="Back to the coach dashboard">← Back</button>
@@ -473,10 +493,10 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div class="slabel" style="margin:0">Bet History</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap">
-        <button class="preset-btn active" id="lhist-week" onclick="setHistPreset('week',this)" style="padding:3px 8px;font-size:10px">This Week</button>
+        <button class="preset-btn" id="lhist-week" onclick="setHistPreset('week',this)" style="padding:3px 8px;font-size:10px">This Week</button>
         <button class="preset-btn" id="lhist-lastweek" onclick="setHistPreset('lastweek',this)" style="padding:3px 8px;font-size:10px">Last Week</button>
         <button class="preset-btn" id="lhist-month" onclick="setHistPreset('month',this)" style="padding:3px 8px;font-size:10px">This Month</button>
-        <button class="preset-btn" id="lhist-all" onclick="setHistPreset('all',this)" style="padding:3px 8px;font-size:10px">All Time</button>
+        <button class="preset-btn active" id="lhist-all" onclick="setHistPreset('all',this)" style="padding:3px 8px;font-size:10px">All Time</button>
         <button class="preset-btn" id="lhist-custom" onclick="setHistPreset('custom',this)" style="padding:3px 8px;font-size:10px">Custom</button>
       </div>
       <div id="lhist-custom-range" style="display:none;align-items:center;gap:4px">
@@ -688,7 +708,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
       <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-      <div id="learn-practice-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openPractice()">🎯 Practice: pick the lay</button></div>
+      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')">🎯 Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()">🎯 Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')">🎯 Use the calculator</button></div>
       <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
@@ -998,8 +1018,15 @@ function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
 function ss(k,v){localStorage.setItem(k,JSON.stringify(v));scheduleSync()}
 function today(){return new Date().toISOString().split('T')[0]}
-function fmtD(s){if(!s)return'-';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
-function fmtDt(s){if(!s)return'-';return new Date(s).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}
+// One shared date formatter: making a new one for every row is slow with thousands of bets
+const _dmFmt=new Intl.DateTimeFormat('en-AU',{day:'2-digit',month:'short'});
+function _dm(d){return isNaN(d)?'Invalid Date':_dmFmt.format(d)}
+function fmtD(s){if(!s)return'-';return _dm(new Date(s+'T00:00:00'))}
+function fmtDt(s){if(!s)return'-';return _dm(new Date(s))}
+// Long lists draw the newest 100 first, because drawing every row makes phones freeze. Display only.
+const _shown={bets:100,bonuses:100};
+function showMoreRows(k,all){_shown[k]=all?Infinity:_shown[k]+200;k==='bets'?renderTodayBets():renderBonuses()}
+function moreRows(k,total){const n=_shown[k];if(total<=n)return'';return`<div class="flex items-center gap-2" style="padding:12px 0;flex-wrap:wrap;font-size:12px;color:var(--tx3)"><span>Showing the newest ${n} of ${total.toLocaleString('en-AU')}</span><button class="btn btn-s btn-sm" onclick="showMoreRows('${k}')">Show ${Math.min(200,total-n)} more</button>${total-n>200?`<button class="btn btn-s btn-sm" onclick="showMoreRows('${k}',true)">Show all</button>`:''}</div>`}
 function fmt$(n){return(n<0?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
 function fmtP(n){return n.toFixed(1)+'%'}
 function fmtO(n){return n?n.toFixed(2):'-'}
@@ -1007,6 +1034,8 @@ function clr(n){return n>0?'g':n<0?'r':''}
 function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp','Deposit Match':'bd',Cleared:'bv'};return`<span class="badge ${m[r]||'bv'}">${esc(r)}</span>`}
 // Names and notes are typed by people: always esc() them inside innerHTML so they show as text and never run
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+// For a record's id inside a button's own code, such as onclick="editBet('...')": esc() alone isn't enough there. Normal ids come out unchanged
+function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
 function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
 function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -1069,7 +1098,32 @@ function updateKellyDisplay(){
 function betType(b){if(b.betCategory==='non-promo')return b.nonPromoType||'Non-Promo';return prName(b.promoId)}
 function bonusPnl(b){if((b.result==='Win'||b.result==='Loss')&&b.layStake&&b.layOdds){const bo=b.backOdds||b.fixedOdds||0;return b.result==='Win'?(bo?(bo-1)*b.bonusAmount:0)-b.layStake*(b.layOdds-1):b.layStake*0.90}if(b.result==='Win'&&b.fixedOdds)return(b.fixedOdds-1)*b.bonusAmount;return 0}
 // active bonuses = not split
-function activeBonuses(){return ls(K.bonuses,[]).filter(b=>b.result!=='split'&&!b.deleted)}
+// Splits made before 12 Nov 2026 saved a deposit match's parts with the plain type 'split', so they dropped out of EV and the
+// deposit totals. Read the type off the bonus they were split from. For showing only: the saved records are never changed.
+function withSplitTypes(all){
+  const live=all.filter(b=>b.result==='split'&&!b.deleted&&!b.parentBetId),memo=new Map();
+  const sec=b=>Math.floor(new Date(b.createdAt)/1000);
+  const typeOf=(b,depth)=>{
+    if(b.sourceType!=='split'||b.parentBetId||depth>20)return b.sourceType;
+    if(memo.has(b))return memo.get(b);
+    // Parts of one split are made together at one bookie. The bonus they came from is older and at least as big as their sum.
+    const total=all.filter(x=>x.sourceType==='split'&&!x.parentBetId&&x.bookieId===b.bookieId&&Math.abs(sec(x)-sec(b))<=1).reduce((s,x)=>s+(+x.bonusAmount||0),0);
+    const from=live.filter(x=>x.id!==b.id&&x.bookieId===b.bookieId&&sec(x)<sec(b)&&(+x.bonusAmount||0)>=total-0.2).sort((x,y)=>new Date(y.createdAt)-new Date(x.createdAt));
+    const p=from.find(x=>Math.abs(x.bonusAmount-total)<=0.2)||from[0];
+    const t=p?typeOf(p,depth+1):b.sourceType;memo.set(b,t);return t;
+  };
+  return all.map(b=>{const t=b.sourceType==='split'?typeOf(b,0):b.sourceType;return t===b.sourceType?b:{...b,sourceType:t}});
+}
+function activeBonuses(){return withSplitTypes(ls(K.bonuses,[])).filter(b=>b.result!=='split'&&!b.deleted)}
+// The student's own conversion rate on finished bonuses, deposit matches left out. A deposit match is worth its face value
+// times this, and every EV total uses the same sum, so they agree with Total EV on the dashboard.
+function conversionPct(bonuses,cfg){
+  const done=bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared'&&b.sourceType!=='deposit_match');
+  const face=done.reduce((s,b)=>s+b.bonusAmount,0);
+  return face>0?done.reduce((s,b)=>s+bonusPnl(b),0)/face*100:cfg.extractionRate;
+}
+function depositRate(){const cfg={...DEF_SETTINGS,...ls(K.settings,{})};return(conversionPct(activeBonuses(),cfg)||cfg.extractionRate||80)/100}
+function depositEV(bonuses,rate){return bonuses.reduce((s,b)=>s+(b.sourceType==='deposit_match'?b.bonusAmount*rate:0),0)}
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SUPA_URL='https://ncqdxovhzjvdoruoookj.supabase.co';
@@ -1193,7 +1247,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':/invalid login credentials/i.test(e.message)?'That email and password don\u2019t match. Try again, or ask your coach to reset it.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1354,6 +1408,12 @@ function toggleAcc(id){
 // ── DASHBOARD ────────────────────────────────────────────────────────────────
 Chart.defaults.color='#8b9097';
 let cM=null,cT=null;
+// Profit line colour: green above $0, red below, changing exactly where the line crosses it.
+function upDown(alpha){return ctx=>{
+  const up='#22b573'+alpha,down='#ff4d40'+alpha,{chartArea:a,scales:{y}}=ctx.chart;
+  if(!a||!y||!(a.bottom>a.top))return up; // no height while another tab is open: a gradient would throw and stop whatever redrew the chart
+  const at=Math.min(1,Math.max(0,(y.getPixelForValue(0)-a.top)/(a.bottom-a.top)));
+  const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,up);g.addColorStop(at,up);g.addColorStop(at,down);g.addColorStop(1,down);return g}}
 function renderChart2(){
   if(cT)cT.destroy();
   const mode=window._chart2Mode||'roll';
@@ -1371,15 +1431,15 @@ function renderChart2(){
       options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:9},maxRotation:45}},y:{grid:{color:'#80808030'},ticks:{color:'#7a8088',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
   } else {
-    const d=window._cum||[];
+    const d=window._cum||[],lc=d.length&&d[d.length-1].profit<0?'#ff4d40':'#22b573';
     cT=new Chart(document.getElementById('chart-trigger'),{
       type:'line',
       data:{labels:d.map(r=>r.lbl),datasets:[
-        {label:'Profit',data:d.map(r=>r.profit),borderColor:'#22b573',backgroundColor:'#22b57315',borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
+        {label:'Profit',data:d.map(r=>r.profit),borderColor:upDown(''),backgroundColor:upDown('15'),pointBorderColor:d.map(r=>r.profit>=0?'#22b573':'#ff4d40'),pointBackgroundColor:d.map(r=>r.profit>=0?'#22b573':'#ff4d40'),borderWidth:2,pointRadius:2,tension:0.3,fill:true,order:2},
         {label:'EV',data:d.map(r=>r.ev),borderColor:'#2f86ff',backgroundColor:'transparent',borderWidth:2,pointRadius:2,pointStyle:'line',tension:0.3,order:1}
       ]},
       options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#8b9097',font:{size:13},usePointStyle:true,generateLabels:()=>[
-        {text:'Profit',fillStyle:'#22b57315',strokeStyle:'#22b573',lineWidth:2,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
+        {text:'Profit',fillStyle:lc+'15',strokeStyle:lc,lineWidth:2,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
         {text:'EV',fillStyle:'transparent',strokeStyle:'#2f86ff',lineWidth:2,pointStyle:'line',fontColor:'#8b9097',hidden:false,datasetIndex:1}
       ]}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10}}},y:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
     });
@@ -1402,18 +1462,14 @@ function renderDashboard(){
   const triggers=nonVoid.filter(b=>b.result==='Bonus').length;
   const trigR=totalBets?triggers/totalBets*100:0;
   const wonB=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
-  const btoBase=completed.filter(b=>b.result!=='Cleared'&&b.sourceType!=='deposit_match');
-  const totalBonFace=btoBase.reduce((s,b)=>s+b.bonusAmount,0);
-  const totalBonP=btoBase.reduce((s,b)=>s+bonusPnl(b),0);
-  const extR=totalBonFace>0?totalBonP/totalBonFace*100:cfg.extractionRate;
+  const extR=conversionPct(bonuses,cfg),dmR=(extR||cfg.extractionRate||80)/100;
   const avgStake=totalBets?nonVoid.reduce((s,b)=>s+b.stake,0)/totalBets:0;
   const expP=avgStake*triggers*(cfg.extractionRate/100);
   const pending=bets.filter(b=>b.result==='Pending').length;
   const bonusCash=bonuses.filter(b=>b.result==='Pending').reduce((s,b)=>s+b.bonusAmount,0);
 
   const promos=ls(K.promos,[]);
-  const dmBonuses=bonuses.filter(b=>b.sourceType==='deposit_match');
-  const dmEV=dmBonuses.reduce((s,b)=>s+b.bonusAmount*((extR||cfg.extractionRate||80)/100),0);
+  const dmEV=depositEV(bonuses,dmR);
   const totalEV=nonVoid.reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)+dmEV;
   document.getElementById('stats-grid').innerHTML=`
     <div class="stat"><div class="stat-lbl">Total Profit</div><div class="stat-val ${clr(total)}">${fmt$(total)}</div></div>
@@ -1427,21 +1483,22 @@ function renderDashboard(){
   renderLuck(bets,bonuses,extR);
 
   // Monthly chart — all months with data
-  const allDates=bets.map(b=>b.date).filter(Boolean);
+  const allDates=[...bets.map(b=>b.date),...bonuses.map(b=>b.createdAt),...ls(K.adj,[]).map(a=>a.date)].filter(Boolean);
   let mon=[];
   if(allDates.length){
-    const minD=new Date(Math.min(...allDates.map(d=>new Date(d))));
+    const minD=new Date(Math.min(...allDates.map(d=>+new Date(d)).filter(Number.isFinite)));
     const now=new Date();
     let cur=new Date(minD.getFullYear(),minD.getMonth(),1);
     while(cur<=now){
       const y=cur.getFullYear(),m=cur.getMonth();
       const mb=bets.filter(b=>{if(!b.date)return false;const dd=new Date(b.date);return dd.getFullYear()===y&&dd.getMonth()===m});
-      const mn=bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===y&&dd.getMonth()===m&&b.result!=='Pending'});
+      const ma=bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===y&&dd.getMonth()===m});
+      const mn=ma.filter(b=>b.result!=='Pending');
       const cashP=mb.reduce((s,b)=>s+betPnl(b),0);
       const bonP=mn.reduce((s,b)=>s+bonusPnl(b),0);
       const adjP=ls(K.adj,[]).filter(a=>{const dd=new Date(a.date+'T00:00:00');return dd.getFullYear()===y&&dd.getMonth()===m}).reduce((s,a)=>s+a.amount,0);
       const promos=ls(K.promos,[]);
-      const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0);
+      const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)+depositEV(ma,dmR);
       const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
       mon.push({lbl,total:cashP+bonP+adjP,ev});
       cur=new Date(y,m+1,1);
@@ -1475,7 +1532,7 @@ function renderDashboard(){
     const adjD=ls(K.adj,[]).filter(a=>a.date===ds).reduce((s,a)=>s+a.amount,0);
     const profit=db.reduce((s,b)=>s+betPnl(b),0)+db2.reduce((s,b)=>s+bonusPnl(b),0)+adjD;
     const lbl=new Date(ds+'T00:00:00Z').toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
-    return{lbl,profit,ev:dayEV(db)};
+    return{lbl,profit,ev:dayEV(db)+depositEV(bonuses.filter(b=>b.createdAt&&b.createdAt.startsWith(ds)),dmR)};
   });
   // Cumulative (all-time by month) — seed with profitOffset so final value matches total profit
   let cumP=cfg.profitOffset||0,cumEV=0;
@@ -1835,6 +1892,20 @@ function scanUse(i){
   document.getElementById('f-date').scrollIntoView({behavior:'smooth',block:'center'});
 }
 
+// Says what is wrong with a bet's numbers, or '' if they are fine. Odds of 1 or less can't be real odds.
+function badNumbers(stake,odds,bsp,needOdds){
+  if(!(stake>0))return'Stake must be more than 0';
+  if(odds==null||isNaN(odds)){if(needOdds)return'Fill in the odds';}
+  else if(odds<=1)return'Odds must be more than 1';
+  if(bsp!=null&&!isNaN(bsp)&&bsp<=1)return'BSP must be more than 1';
+  return'';
+}
+// The bookie someone typed: an exact name, or part of a name when only one bookie fits
+function findBookie(text,list){
+  const t=(text||'').trim().toLowerCase(),n=b=>(b.alias||b.name).toLowerCase();if(!t)return null;
+  const same=list.filter(b=>n(b)===t);if(same.length)return same.find(b=>b.active)||same[0];
+  const part=list.filter(b=>b.active&&n(b).includes(t));return part.length===1?part[0]:null;
+}
 function saveBet(){
   if(!navigator.onLine){toast('No internet — bet not logged','warn');return;}
   const date=document.getElementById('f-date').value;
@@ -1852,6 +1923,7 @@ function saveBet(){
   else{nonPromoType=document.getElementById('f-nonpromo-type').value.trim()||'Other'}
   if(betCat==='non-promo'&&!bsp&&(selResult||'Pending')!=='Pending'){toast('BSP is required for non-promo bets','warn');document.getElementById('f-bsp')?.focus();return}
   if(!date||!bookieId||!stake||!fixedOdds){toast(bookieId?'Fill date, stake and odds':'Bookie not found — check spelling','warn');return}
+  const bad=badNumbers(stake,fixedOdds,bsp,true);if(bad){toast(bad,'warn');return}
   const result=selResult||'Pending';
   const bet={id:uid(),date,bookieId,promoId,nonPromoType,betCategory:betCat,stake,fixedOdds,bsp,result,notes,createdAt:now(),updatedAt:now()};
   const bets=ls(K.bets,[]);bets.push(bet);ss(K.bets,bets);
@@ -1872,23 +1944,23 @@ window._sel=new Set();window._editR={};
 function editBet(id){
   const bets=ls(K.bets,[]);const b=bets.find(x=>x.id===id);if(!b)return;
   const bookies=ls(K.bookies,[]).filter(x=>x.active);const promos=ls(K.promos,[]);
-  const bk=bookies.find(x=>x.id===b.bookieId);
+  const bk=ls(K.bookies,[]).find(x=>x.id===b.bookieId);
   const bkVal=bk?(bk.alias||bk.name):'';
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
   const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${id}-${r}" onclick="selEditR('${id}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
   tr.innerHTML=`
     <td></td>
-    <td><input class="inp-sm" type="date" id="ed-date-${id}" value="${b.date}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${id}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${id}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
-    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${id}" value="${b.stake||''}" style="width:55px"></td>
-    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${id}" value="${b.fixedOdds||''}" style="width:50px"></td>
-    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${id}" value="${b.bsp||''}" style="width:50px"></td>
+    <td><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
+    <td><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
+    <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
+    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${id}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${id}')">🗑</button></div></td>`;
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${ej(id)}')">🗑</button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -1912,12 +1984,17 @@ function saveEditedBet(id){
   const odds=parseFloat(document.getElementById(`ed-odds-${id}`)?.value)||null;
   const bsp=parseFloat(document.getElementById(`ed-bsp-${id}`)?.value)||null;
   const result=window._editR[id]||b.result;
-  if(date)b.date=date;
-  if(bkVal){const bk=bookies.find(x=>(x.alias||x.name).toLowerCase()===bkVal.toLowerCase())||bookies.find(x=>(x.alias||x.name).toLowerCase().includes(bkVal.toLowerCase()));if(bk)b.bookieId=bk.id;}
-  if(typeVal){if(b.betCategory==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());if(pr)b.promoId=pr.id;}else b.nonPromoType=typeVal;}
-  const prevResult=b.result;
+  const all=ls(K.bookies,[]),own=all.find(x=>x.id===b.bookieId);
+  // Unchanged name: keep the same account, even if two share a name or this one is switched off
+  const bk=!bkVal||(own&&(own.alias||own.name).toLowerCase()===bkVal.toLowerCase())?own:findBookie(bkVal,all);
+  if(bkVal&&!bk){toast('Bookie not found — check spelling','warn');return}
+  const badN=badNumbers(stake||b.stake,odds,bsp,result==='Win');if(badN){toast(badN,'warn');return}
   if(b.betCategory==='non-promo'&&!bsp&&result!=='Pending'){toast('BSP is required before setting a result on non-promo bets','warn');document.getElementById(`ed-bsp-${id}`)?.focus();return}
   const oldSnap={...b};
+  if(date)b.date=date;
+  if(bk)b.bookieId=bk.id;
+  if(typeVal){if(b.betCategory==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());if(pr)b.promoId=pr.id;}else b.nonPromoType=typeVal;}
+  const prevResult=b.result;
   if(stake)b.stake=stake;b.fixedOdds=odds;b.bsp=bsp;b.result=result;b.updatedAt=now();
   ss(K.bets,bets);
   applyBetPnlToBalance(oldSnap,-1);applyBetPnlToBalance(b,1);
@@ -1925,6 +2002,11 @@ function saveEditedBet(id){
     const bonuses=ls(K.bonuses,[]);
     bonuses.push({id:uid(),parentBetId:b.id,bookieId:b.bookieId,bonusAmount:b.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:new Date().toISOString()});
     ss(K.bonuses,bonuses);toast('Bonus triggered!','info');
+  }else if(prevResult==='Bonus'&&result!=='Bonus'){
+    // The bet no longer gave a bonus, so take back the one it made, unless some of it has been used
+    const bonuses=ls(K.bonuses,[]),mine=bonuses.filter(x=>x.parentBetId===id&&!x.deleted&&x.result!=='split');
+    if(mine.length&&mine.every(x=>x.result==='Pending')){const t=now();mine.forEach(x=>{x.deleted=true;x.updatedAt=t;});ss(K.bonuses,bonuses);toast('Bet updated and its bonus removed');}
+    else toast(mine.length?'Bet updated. Its bonus was already used, so it is still under Bonuses':'Bet updated',mine.length?'warn':'ok');
   }else toast('Bet updated');
   renderTodayBets();renderPendingBets();
 }
@@ -1945,7 +2027,7 @@ function deleteBet(id){
 }
 function _updCloneBtn(){const b=document.getElementById('clone-btn');if(b){b.style.display=window._sel.size?'inline-block':'none';b.textContent=`Clone Selected (${window._sel.size})`;}}
 function toggleBetCheck(id){if(window._sel.has(id))window._sel.delete(id);else window._sel.add(id);_updCloneBtn();}
-let _histPreset='week',_histFrom=null,_histTo=null;
+let _histPreset='all',_histFrom=null,_histTo=null;
 function _fmtDateShort(d){return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'});}
 function setHistPreset(p,btn){
   _histPreset=p;
@@ -2007,7 +2089,7 @@ function renderTodayBets(){
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${b.id}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${b.id}" value="${b.bsp||''}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${b.id}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${b.id}')">Edit</button></td></tr>`}).join('')}</tbody></table>`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=betEV(b,cfg);return`<tr id="bet-row-${esc(b.id)}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${esc(b.id)}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${ej(b.id)}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${ej(b.id)}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
 }
 
 function renderPendingBets(){
@@ -2019,15 +2101,15 @@ function renderPendingBets(){
   const cfg=ls(K.settings,DEF_SETTINGS);
   let _ps=0,_pl=null;
   el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>EV</th><th>Settle</th></tr></thead><tbody>${bets.map(b=>{if(b.bookieId!==_pl){_ps=1-_ps;_pl=b.bookieId;}const rbg=_ps?'background:var(--row-alt)':'';const ev=betEV(b,cfg);return`<tr style="${rbg}">
-    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${b.id}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
+    <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
     <td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td>
     <td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td>
     <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">
-      <input class="inp-sm" type="number" id="sbsp-${b.id}" placeholder="BSP" step="0.01" style="width:58px">
-      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${b.id}','Win',document.getElementById('sbsp-${b.id}').value)">W</button>
-      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${b.id}','Loss',document.getElementById('sbsp-${b.id}').value)">L</button>
-      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${b.id}','Bonus',document.getElementById('sbsp-${b.id}').value)">B</button>`:''}
-      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${b.id}','Void',document.getElementById('sbsp-${b.id}').value)">V</button>
+      <input class="inp-sm" type="number" id="sbsp-${esc(b.id)}" placeholder="BSP" step="0.01" style="width:58px">
+      <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Win',document.getElementById('sbsp-${ej(b.id)}').value)">W</button>
+      <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Loss',document.getElementById('sbsp-${ej(b.id)}').value)">L</button>
+      ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Bonus',document.getElementById('sbsp-${ej(b.id)}').value)">B</button>`:''}
+      <button class="btn btn-sm" style="border:2px solid var(--tx3);color:var(--tx3);background:color-mix(in srgb,var(--tx3) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Void',document.getElementById('sbsp-${ej(b.id)}').value)">V</button>
     </div></td>
   </tr>`}).join('')}</tbody></table>`;
 }
@@ -2057,10 +2139,10 @@ function renderBatchForm(bets){
       <td><input class="inp-sm" type="date" id="br-date-${idx}" value="${today()}" style="width:108px"></td>
       <td><input class="inp-sm" type="text" id="br-bookie-${idx}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:120px" placeholder="Bookie"></td>
       <td><input class="inp-sm" type="text" id="br-type-${idx}" value="${esc(typeVal)}" list="${isPromo?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:140px" placeholder="Promo/Type">
-          <input type="hidden" id="br-cat-${idx}" value="${b.betCategory}"></td>
-      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${b.stake||''}" placeholder="Stake" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${b.fixedOdds||''}" placeholder="Odds" step="0.01" style="width:72px"></td>
-      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${b.bsp||''}" placeholder="BSP" step="0.01" style="width:72px"></td>
+          <input type="hidden" id="br-cat-${idx}" value="${esc(b.betCategory)}"></td>
+      <td><input class="inp-sm" type="number" id="br-stake-${idx}" value="${esc(b.stake||'')}" placeholder="Stake" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-odds-${idx}" value="${esc(b.fixedOdds||'')}" placeholder="Odds" step="0.01" style="width:72px"></td>
+      <td><input class="inp-sm" type="number" id="br-bsp-${idx}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01" style="width:72px"></td>
     </tr>`;
   });
   window._batchCount=startI+bets.length;
@@ -2100,7 +2182,8 @@ function removeBatchRow(i){const t=document.getElementById('brow-'+i);if(t)t.rem
 function clearBatch(){const s=document.getElementById('batch-form-section');s.innerHTML='';s.style.display='none';}
 function saveBatchBets(){
   const bookies=ls(K.bookies,[]);const promos=ls(K.promos,[]);
-  const allBets=ls(K.bets,[]);let saved=0;
+  const allBets=ls(K.bets,[]);let saved=0,firstBad='';
+  const mark=(id,bad)=>{const el=document.getElementById(id);if(el)el.style.borderColor=bad?'var(--down)':'';};
   document.querySelectorAll('#batch-table tbody tr').forEach(tr=>{
     const i=tr.id.replace('brow-','');
     const date=document.getElementById(`br-date-${i}`)?.value;
@@ -2110,14 +2193,19 @@ function saveBatchBets(){
     const stake=parseFloat(document.getElementById(`br-stake-${i}`)?.value);
     const odds=parseFloat(document.getElementById(`br-odds-${i}`)?.value)||null;
     const bsp=parseFloat(document.getElementById(`br-bsp-${i}`)?.value)||null;
-    if(!date||!bkVal||!stake)return;
-    const bk=bookies.find(b=>(b.alias||b.name).toLowerCase()===bkVal.toLowerCase())||bookies.find(b=>(b.alias||b.name).toLowerCase().includes(bkVal.toLowerCase()));
+    if(!bkVal&&!stake&&!odds)return;   // an empty row
+    const bk=findBookie(bkVal,bookies);
     let promoId=null,nonPromoType=null;
     if(cat==='promo'){const pr=promos.find(p=>p.name.toLowerCase()===typeVal.toLowerCase());promoId=pr?.id||null;}
     else nonPromoType=typeVal||'horses';
-    allBets.push({id:uid(),date,bookieId:bk?.id||null,promoId,nonPromoType,betCategory:cat,stake,fixedOdds:odds,bsp,result:'Pending',notes:'',createdAt:new Date().toISOString()});
+    const noPromo=cat==='promo'&&!promoId;
+    mark(`br-date-${i}`,!date);mark(`br-bookie-${i}`,!bk);mark(`br-type-${i}`,noPromo);mark(`br-stake-${i}`,!(stake>0));mark(`br-odds-${i}`,!(odds>1));mark(`br-bsp-${i}`,bsp!=null&&bsp<=1);
+    const why=!date?'Fill in the date':!bk?(bkVal?'Bookie not found: '+bkVal:'Fill in the bookie'):noPromo?'Promo type not found'+(typeVal?': '+typeVal:''):badNumbers(stake,odds,bsp,true);
+    if(why){firstBad=firstBad||why;return;}
+    allBets.push({id:uid(),date,bookieId:bk.id,promoId,nonPromoType,betCategory:cat,stake,fixedOdds:odds,bsp,result:'Pending',notes:'',createdAt:new Date().toISOString()});
     saved++;
   });
+  if(firstBad){toast(firstBad+'. Nothing saved yet, fix the red boxes','warn');return;}
   if(!saved){toast('Nothing to save','warn');return;}
   ss(K.bets,allBets);toast(`${saved} bet${saved>1?'s':''} added as Pending`);
   clearBatch();renderTodayBets();renderPendingBets();
@@ -2128,6 +2216,9 @@ function settleBet(id,result,bspStr){
   const bspFromParam=bspStr?parseFloat(bspStr):null;
   const bspFromEl=document.getElementById('sbsp-'+id)?.value?parseFloat(document.getElementById('sbsp-'+id).value):null;
   const bsp=bspFromParam||bspFromEl||b.bsp||null;
+  if(b.result!=='Pending')return;   // already settled, for example a double tap
+  if(result==='Win'&&!(b.fixedOdds>1)){toast('This bet has no odds. Press Edit in Bet History and add them first','warn');return;}
+  if(bsp!=null&&bsp<=1){toast('BSP must be more than 1','warn');return;}
   if(b.betCategory==='non-promo'&&!bsp){toast('BSP is required for non-promo bets','warn');document.getElementById('sbsp-'+id)?.focus();return;}
   b.result=result;if(bsp)b.bsp=bsp;b.updatedAt=now();
   ss(K.bets,bets);
@@ -2158,12 +2249,12 @@ function hideDMForm(){document.getElementById('dm-form').style.display='none'}
 
 function addDepositMatch(){
   const bookieName=document.getElementById('dm-bookie').value.trim();
-  const bk=ls(K.bookies,[]).find(b=>b.active&&(b.alias||b.name)===bookieName);
+  const bk=ls(K.bookies,[]).find(b=>b.active&&(b.alias||b.name).toLowerCase()===bookieName.toLowerCase());
   const bookieId=bk?.id;
   const amount=parseFloat(document.getElementById('dm-amount').value);
   const notes=document.getElementById('dm-notes').value.trim();
   const dateVal=document.getElementById('dm-date').value||new Date().toISOString().slice(0,10);
-  if(!bookieId||!amount){toast('Enter bookie and amount','warn');return}
+  if(!bookieId||!(amount>0)){toast(bookieName&&!bookieId?'Bookie not found — check spelling':'Enter bookie and amount','warn');return}
   const createdAt=dateVal+'T'+new Date().toISOString().slice(11);
   const dmType=document.getElementById('dm-type')?.value||'deposit_match';const bonus={id:uid(),parentBetId:null,bookieId,bonusAmount:amount,fixedOdds:null,bsp:null,result:'Pending',sourceType:dmType,bonusType:'Horses',notes,date:dateVal,createdAt,updatedAt:now()};
   const bonuses=ls(K.bonuses,[]);bonuses.push(bonus);ss(K.bonuses,bonuses);
@@ -2204,7 +2295,10 @@ function renderBonuses(){
 
   const hel=document.getElementById('bonus-history');
   if(!completed.length){hel.innerHTML='<div class="empty">No completed bonus bets yet</div>';document.getElementById('bonus-totals').innerHTML='';const adjDate=document.getElementById('adj-date');if(adjDate&&!adjDate.value)adjDate.value=today();renderAdjList();return}
-  hel.innerHTML=`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${completed.map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?b.layOdds:'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${b.id}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${b.id}')">Del</button></td></tr>`}).join('')}</tbody></table>`;
+  // The search box filters this list too; the totals under it always cover every bonus
+  const hist=_bq?completed.filter(b=>[bkName(b.bookieId),(b.bonusType||''),(b.notes||'')].join(' ').toLowerCase().includes(_bq)):completed;
+  const histNote=_bq?`<div style="padding:8px 0;font-size:12px;color:var(--tx3)">${hist.length} of ${completed.length} match your search. The totals below cover every bonus.</div>`:'';
+  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
   const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
@@ -2232,32 +2326,32 @@ function renderPcardActions(b,btOpts){
   const method=getBonusTurnoverMethod();
   const bid=b.id;const ba=b.bonusAmount;
   if(method==='lay'){
-    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${b.layOdds} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
+    const liabDisplay=b.layStake?`<div style="font-size:11px;color:var(--tx3);font-weight:600;margin-bottom:4px">Lay: ${fmt$(b.layStake)} @ ${esc(b.layOdds)} | Liability: ${fmt$(Math.round(b.layStake*(b.layOdds-1)*100)/100)}</div>`:'';
     return `<div class="pinputs" style="flex-direction:column;gap:6px">
       ${liabDisplay}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input class="inp-sm" type="number" id="lf-bodds-${bid}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${b.backOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','bodds')">
-        <input class="inp-sm" type="number" id="lf-lodds-${bid}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${b.layOdds||''}" oninput="document.getElementById('lf-lstake-${bid}').dataset.manual='';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lodds')">
-        <input class="inp-sm" type="number" id="lf-lstake-${bid}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${b.layStake||''}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${bid}')" onchange="saveLayDetails('${bid}')" onkeydown="layFieldKey(event,'${bid}','lstake')">
-        <span id="lf-out-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+        <input class="inp-sm" type="number" id="lf-bodds-${esc(bid)}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.backOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','bodds')">
+        <input class="inp-sm" type="number" id="lf-lodds-${esc(bid)}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.layOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lodds')">
+        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
+        <span id="lf-out-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${bid}','Win')">Win</button>
-        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${bid}','Loss')">Loss</button>
-        <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-        <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+        <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${ej(bid)}','Win')">Win</button>
+        <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${ej(bid)}','Loss')">Loss</button>
+        <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+        <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
       </div>
     </div>`;
   } else {
     return `<div class="pinputs">
-      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${bid}',this.value)">${btOpts}</select>
-      <input class="inp-sm" type="number" id="pb-odds-${bid}" placeholder="Odds" step="0.01" min="1.01" value="${b.fixedOdds||''}" onkeydown="bonusFieldKey(event,'${bid}','odds')" oninput="updateBonusEV('${bid}')">
-      <input class="inp-sm" type="number" id="pb-bsp-${bid}" placeholder="BSP" step="0.01" value="${b.bsp||''}" onkeydown="bonusFieldKey(event,'${bid}','bsp')" oninput="updateBonusEV('${bid}')">
-      <span id="pb-ev-${bid}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
-      <button id="pb-win-${bid}" class="btn btn-s btn-sm" onclick="resolveBonus('${bid}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${bid}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${bid}')?.focus()}">Win</button>
-      <button id="pb-loss-${bid}" class="btn btn-d btn-sm" onclick="resolveBonus('${bid}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${bid}')?.focus()}">Loss</button>
-      <button class="btn btn-purple btn-sm" onclick="openSplit('${bid}')">Split</button>
-      <button class="btn btn-d btn-sm" onclick="deleteBonus('${bid}','${ba}')">Delete</button>
+      <select style="width:82px;padding:4px 6px;font-size:11px" onchange="saveBonusType('${ej(bid)}',this.value)">${btOpts}</select>
+      <input class="inp-sm" type="number" id="pb-odds-${esc(bid)}" placeholder="Odds" step="0.01" min="1.01" value="${esc(b.fixedOdds||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','odds')" oninput="updateBonusEV('${ej(bid)}')">
+      <input class="inp-sm" type="number" id="pb-bsp-${esc(bid)}" placeholder="BSP" step="0.01" value="${esc(b.bsp||'')}" onkeydown="bonusFieldKey(event,'${ej(bid)}','bsp')" oninput="updateBonusEV('${ej(bid)}')">
+      <span id="pb-ev-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
+      <button id="pb-win-${esc(bid)}" class="btn btn-s btn-sm" onclick="resolveBonus('${ej(bid)}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${ej(bid)}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${ej(bid)}')?.focus()}">Win</button>
+      <button id="pb-loss-${esc(bid)}" class="btn btn-d btn-sm" onclick="resolveBonus('${ej(bid)}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${ej(bid)}')?.focus()}">Loss</button>
+      <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
+      <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
     </div>`;
   }
 }
@@ -2520,12 +2614,12 @@ function confirmCustomSplit(){
   const amt=parseFloat(parseFloat(document.getElementById('split-amount').value).toFixed(2));
   const rem=parseFloat((b.bonusAmount-amt).toFixed(2));
   if(!amt||amt<=0||amt>=b.bonusAmount){toast('Enter a valid amount less than total','warn');return}
-  b.result='split';
+  b.result='split';b.updatedAt=now();
   // The amount being used now
-  bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:amt,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+  bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:amt,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   // The remainder stays pending
   if(rem>0){
-    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:rem,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:rem,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   }
   ss(K.bonuses,bonuses);closeSplitModal();
   toast(`${fmt$(amt)} ready to place, ${fmt$(rem)} stays pending`,'info');
@@ -2574,12 +2668,12 @@ function confirmEqualSplit(){
   const bonuses=ls(K.bonuses,[]);
   const b=bonuses.find(x=>x.id===splitTarget);
   if(!b)return;
-  b.result='split';
+  b.result='split';b.updatedAt=now();
   const each=parseFloat((b.bonusAmount/n).toFixed(2));
   for(let i=0;i<n;i++){
-    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:each,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,createdAt:new Date().toISOString()});
+    bonuses.push({id:uid(),parentBetId:b.parentBetId,bookieId:b.bookieId,bonusAmount:i===n-1?Math.round((b.bonusAmount-each*(n-1))*100)/100:each,fixedOdds:null,bsp:null,result:'Pending',sourceType:splitSource(b),bonusType:b.bonusType,notes:b.notes||'',createdAt:new Date().toISOString(),updatedAt:now()});
   }
-  ss(K.bonuses,bonuses);closeSplitModal();toast(`Split into ${n} × ${fmt$(each)}`,'info');renderBonuses();
+  ss(K.bonuses,bonuses);closeSplitModal();toast(`Split into ${n} parts of about ${fmt$(each)}`,'info');renderBonuses();
 }
 
 document.getElementById('split-modal').addEventListener('click',e=>{if(e.target===document.getElementById('split-modal'))closeSplitModal()});
@@ -2645,6 +2739,12 @@ function renderData(){
     bonuses=bonuses.filter(b=>inRange(b.createdAt));
   }
   renderMonthlyData(bets,bonuses,cfg);
+  // The dashboard total also counts adjustments, so say why the two differ. Only with no date filter, when they are the same bets.
+  const adjSum=ls(K.adj,[]).reduce((s,a)=>s+a.amount,0)+(cfg.profitOffset||0);
+  if(!drFrom&&!drTo&&Math.abs(adjSum)>=0.005&&document.querySelector('#data-monthly table')){
+    const all=bets.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0);
+    document.getElementById('data-monthly').insertAdjacentHTML('beforeend',`<div style="font-size:12px;color:var(--tx3);padding:10px 12px;line-height:1.5">This is profit from bets and bonuses. Your dashboard shows ${fmt$(all+adjSum)} because it also counts ${fmt$(adjSum)} of adjustments.</div>`);
+  }
   renderBonusData(bonuses,cfg);
   renderPromoData(bets,bonuses,cfg);
   renderNonPromoData(bets,cfg);
@@ -2654,6 +2754,7 @@ function renderData(){
 }
 
 function renderMonthlyData(bets,bonuses,cfg){
+  const dmR=depositRate();
   // Find all months with data
   const allDates=bets.map(b=>b.date).concat(bonuses.map(b=>b.createdAt.split('T')[0]));
   if(!allDates.length){document.getElementById('data-monthly').innerHTML='<div class="empty">No data yet</div>';return}
@@ -2666,7 +2767,8 @@ function renderMonthlyData(bets,bonuses,cfg){
     const mb=bets.filter(b=>{const dd=new Date(b.date);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m});
     const mn=bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m&&b.result!=='Pending'});
     const nv=mb.filter(b=>b.result!=='Void');
-    if(!nv.length&&!mn.length)return null;
+    const dmE=depositEV(bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m}),dmR);
+    if(!nv.length&&!mn.length&&!dmE)return null;
     const turnover=nv.reduce((s,b)=>s+b.stake,0);
     const avgOdds=nv.length?nv.reduce((s,b)=>s+b.fixedOdds,0)/nv.length:0;
     const triggers=nv.filter(b=>b.result==='Bonus').length;
@@ -2676,7 +2778,7 @@ function renderMonthlyData(bets,bonuses,cfg){
     const bonP=mn.reduce((s,b)=>s+bonusPnl(b),0);
     const total=cashP+bonP;
     const promosList=ls(K.promos,[]);
-    const expP=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0);
+    const expP=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+dmE;
     const netPct=turnover?total/turnover*100:0;
     return{lbl:mo.lbl,bets:nv.length,turnover,avgOdds,triggers,trigR,bonFace,cashP,bonP,total,expP,netPct};
   }).filter(Boolean);
@@ -2716,7 +2818,8 @@ function renderBonusData(bonuses,cfg){
   const face=btoComp.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=btoComp.reduce((s,b)=>s+bonusPnl(b),0)+dmPnl;
   const winR=completed.length?wonB.length/completed.length*100:0;
-  const extR=face>0?pnl/face*100:cfg.extractionRate;
+  const allFace=face+dmCompleted.filter(b=>b.result!=='Cleared').reduce((s,b)=>s+b.bonusAmount,0);   // pnl counts deposit matches, so the face must too
+  const extR=allFace>0?pnl/allFace*100:cfg.extractionRate;
   const types=[...new Set(completed.map(b=>b.bonusType||'Horses'))].sort();
   const typeRows=types.map(t=>{
     const tb=completed.filter(b=>(b.bonusType||'Horses')===t);
@@ -2785,7 +2888,7 @@ function renderPromoData(bets,bonuses,cfg){
     const bonFace=triggers.reduce((s,b)=>s+b.stake,0);
     const bonP=bonFace*(globalExtR/100);
     const total=cashP+bonP;
-    const expP=(pr.ev?pr.ev/100:0)*turnover;
+    const expP=pb.reduce((s,b)=>s+(betEV(b,cfg)||0),0);
     const netPct=turnover?total/turnover*100:0;
     return{name:pr.name,bets:pb.length,wins,losses,turnover,avgOdds,triggers:triggers.length,trigR,bonFace,cashP,bonP,total,expP,netPct};
   }).filter(Boolean).sort((a,b)=>b.bets-a.bets);
@@ -2869,14 +2972,14 @@ function renderWeeklyAvg(bets,bonuses,cfg){
   }
   const weeks={};
   nonVoid.forEach(b=>{const w=isoWeek(b.date);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bets.push(b);});
-  bonuses.filter(b=>b.result!=='Pending').forEach(b=>{const w=isoWeek(b.createdAt.split('T')[0]);if(weeks[w])weeks[w].bonuses.push(b);});
-  const wKeys=Object.keys(weeks).sort();
+  bonuses.filter(b=>b.result!=='Pending'||b.sourceType==='deposit_match').forEach(b=>{const w=isoWeek(b.createdAt.split('T')[0]);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bonuses.push(b);});
+  const wKeys=Object.keys(weeks).sort(),dmR=depositRate();
   const promos=ls(K.promos,[]);
   const wRows=wKeys.map(w=>{
     const wb=weeks[w].bets;const wbn=weeks[w].bonuses;
     const cashP=wb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=wbn.reduce((s,b)=>s+bonusPnl(b),0);
-    const ev=wb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0);
+    const ev=wb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+depositEV(wbn,dmR);
     const total=cashP+bonP;
     // label: Mon dd Mmm
     const d=new Date(w+'T00:00:00');
@@ -2973,6 +3076,7 @@ function renderBookieData(bets,bonuses,cfg){
   const statsEl=document.getElementById('data-bookies-stats');
   if(!el)return;
   const promos=ls(K.promos,[]);
+  const dmR=depositRate();
   const allBkIds=new Set([...bets.map(b=>b.bookieId),...bonuses.map(b=>b.bookieId)].filter(Boolean));
   const rows=[...allBkIds].map(bkId=>{
     const bb=bets.filter(b=>b.bookieId===bkId&&b.result!=='Void');
@@ -2982,13 +3086,14 @@ function renderBookieData(bets,bonuses,cfg){
     const cashP=bb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=bn.reduce((s,b)=>s+bonusPnl(b),0);
     const total=cashP+bonP;
-    const ev=bb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0);
+    const dmE=depositEV(bonuses.filter(b=>b.bookieId===bkId),dmR);
+    const ev=bb.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+dmE;
     const turnover=bb.reduce((s,b)=>s+b.stake,0);
     const wins=bb.filter(b=>b.result==='Win').length;
     const losses=bb.filter(b=>b.result==='Loss').length;
     const bkLabel=bkName(bkId);
     return{bk:bkLabel,bets:bb.length,bonuses:bn.length,wins,losses,turnover,cashP,bonP,ev,total,lastUsed};
-  }).filter(r=>r.bets>0||r.bonuses>0).sort((a,b)=>b.lastUsed.localeCompare(a.lastUsed));
+  }).filter(r=>r.bets>0||r.bonuses>0||r.ev).sort((a,b)=>b.lastUsed.localeCompare(a.lastUsed));
   if(!rows.length){if(statsEl)statsEl.innerHTML='';el.innerHTML='<div class="empty">No data</div>';return}
   const tot={cashP:sum(rows,'cashP'),bonP:sum(rows,'bonP'),ev:sum(rows,'ev'),total:sum(rows,'total')};
   if(statsEl)statsEl.innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0">
@@ -3047,7 +3152,7 @@ function renderAdjList(){
   const total=adjs.reduce((s,a)=>s+a.amount,0);
   el.innerHTML=`<div class="card"><table>
     <thead><tr><th>Date</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
-    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${a.id}')">×</button></td></tr>`).join('')}</tbody>
+    <tbody>${adjs.map(a=>`<tr><td>${fmtD(a.date)}</td><td class="${clr(a.amount)}">${fmt$(a.amount)}</td><td style="color:var(--tx3)">${esc(a.notes||'-')}</td><td><button class="btn btn-d btn-xs" onclick="removeAdj('${ej(a.id)}')">×</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="${clr(total)}">${fmt$(total)}</td><td colspan="2"></td></tr></tfoot>
   </table></div>`;
 }
@@ -3238,26 +3343,26 @@ function renderSettings(){
   const bankAccounts=ls(K.bankAccounts,[]);
   if(document.getElementById('bank-accounts-list'))document.getElementById('bank-accounts-list').innerHTML=bankAccounts.map(a=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(a.name)}</span>
-    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${a.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${a.active?'checked':''} onchange="toggleBankAccount('${ej(a.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${a.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${a.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBankAccount('${ej(a.id)}')">Remove</button>
   </div>`).join('')||'<div style="font-size:12px;color:var(--tx5);padding:6px 0">No bank accounts added yet</div>';
   renderBkList();
   document.getElementById('promos-list').innerHTML=promos.map(p=>{
     const isFormula=p.evMode==='formula';
     return`<div class="srow" style="flex-wrap:wrap;gap:6px">
-    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${p.id}',this.value)" style="flex:1;min-width:120px">
+    <input type="text" value="${esc(p.name)}" onchange="updatePromo('${ej(p.id)}',this.value)" style="flex:1;min-width:120px">
     <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
-      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${p.id}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
+      <button class="btn btn-xs ${!isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','fixed')" style="padding:3px 8px;font-size:10px">Fixed%</button>
+      <button class="btn btn-xs ${isFormula?'btn-p':'btn-s'}" onclick="setPromoEvMode('${ej(p.id)}','formula')" style="padding:3px 8px;font-size:10px">Back/BSP</button>
     </div>
-    ${!isFormula?`<input type="number" value="${p.ev??''}" onchange="updatePromoEV('${p.id}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
-    <button class="btn btn-d btn-xs" onclick="removePromo('${p.id}')">✕</button>
+    ${!isFormula?`<input type="number" value="${esc(p.ev??'')}" onchange="updatePromoEV('${ej(p.id)}',this.value)" step="0.1" min="0" placeholder="EV%" style="width:62px">`:'<span style="font-size:10px;color:var(--tx4);width:62px">back/BSP</span>'}
+    <button class="btn btn-d btn-xs" onclick="removePromo('${ej(p.id)}')">✕</button>
   </div>`}).join('');
   document.getElementById('npt-list').innerHTML=npts.map(t=>`<div class="srow">
-    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${t.id}',this.value)" style="width:205px">
+    <input type="text" value="${esc(t.name)}" onchange="updateNPT('${ej(t.id)}',this.value)" style="width:205px">
     <span class="spacer"></span>
-    <button class="btn btn-d btn-xs" onclick="removeNPT('${t.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeNPT('${ej(t.id)}')">Remove</button>
   </div>`).join('');
   if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${esc(t)}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
   document.getElementById('s-offset').value=cfg.profitOffset||0;
@@ -3274,9 +3379,9 @@ function renderBkList(){
   const el=document.getElementById('bookies-list');if(!el)return;
   el.innerHTML=bookies.map(b=>`<div class="srow">
     <span style="flex:1;color:var(--tx2);font-size:12px">${esc(b.alias||b.name)}</span>
-    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${b.id}',this.checked)"><span class="ts"></span></label>
+    <label class="toggle"><input type="checkbox" ${b.active?'checked':''} onchange="toggleBookie('${ej(b.id)}',this.checked)"><span class="ts"></span></label>
     <span style="font-size:10px;color:var(--tx5);min-width:44px">${b.active?'Active':'Off'}</span>
-    <button class="btn btn-d btn-xs" onclick="removeBookie('${b.id}')">Remove</button>
+    <button class="btn btn-d btn-xs" onclick="removeBookie('${ej(b.id)}')">Remove</button>
   </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${esc(q)}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
@@ -3411,7 +3516,9 @@ async function loadShare(id){
 
 // ── EXPORT / IMPORT ───────────────────────────────────────────────────────────
 function exportData(){
-  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),exportedAt:new Date().toISOString()};
+  const data={bets:ls(K.bets,[]),bonuses:ls(K.bonuses,[]),bookies:ls(K.bookies,[]),promos:ls(K.promos,[]),settings:ls(K.settings,DEF_SETTINGS),
+    // Kept for your records. Import doesn't read these, so it can't overwrite balances.
+    records:{adjustments:ls(K.adj,[]),balances:ls(K.balances,{}),transactions:ls(K.txns,[]),bankAccounts:ls(K.bankAccounts,[]),bankTransactions:ls(K.bankTxns,[])},exportedAt:new Date().toISOString()};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='mb-tracker-'+today()+'.json';a.click();toast('Exported');
 }
 function importData(e){
@@ -3526,18 +3633,18 @@ function renderBankBalances(){
             const btnCls=inline==='deposit'?'btn-p':'btn-d';
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-              <input type="number" id="bank-amt-${a.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${a.id}','${inline}')">
-              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${a.id}','${inline}')">Confirm</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmTxn('${ej(a.id)}','${inline}')">
+              <button class="btn ${btnCls} btn-sm" onclick="bankConfirmTxn('${ej(a.id)}','${inline}')">Confirm</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }else if(inline==='set'){
             inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
               <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-              <input type="number" id="bank-amt-${a.id}" value="${bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <input type="text" id="bank-note-${a.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${a.id}')">
-              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${a.id}')">Confirm Set</button>
-              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${a.id}')">Cancel</button>
+              <input type="number" id="bank-amt-${esc(a.id)}" value="${esc(bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <input type="text" id="bank-note-${esc(a.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')bankConfirmSet('${ej(a.id)}')">
+              <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="bankConfirmSet('${ej(a.id)}')">Confirm Set</button>
+              <button class="btn btn-s btn-sm" onclick="bankCancelInline('${ej(a.id)}')">Cancel</button>
             </div>`;
           }
           let txnHtml='';
@@ -3551,7 +3658,7 @@ function renderBankBalances(){
                 <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
                 <td>${fmt$(t.balAfter)}</td>
                 <td style="color:var(--tx4)">${esc(t.note||'-')}</td>
-                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${t.id}','${a.id}')">✕</button></td>
+                <td><button class="btn btn-d btn-xs" onclick="deleteBankTxn('${ej(t.id)}','${ej(a.id)}')">✕</button></td>
               </tr>`).join('')}</tbody></table>`
               :'<div style="font-size:11px;color:var(--tx5)">No transactions yet</div>'}
             </div>`;
@@ -3563,10 +3670,10 @@ function renderBankBalances(){
                 <div style="font-size:24px;font-weight:700" class="${bal>=0?'g':'r'}">${fmt$(bal)}</div>
               </div>
               <div class="flex gap-2" style="flex-wrap:wrap">
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','deposit')" style="color:var(--up)">＋ Deposit</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
-                <button class="btn btn-s btn-xs" onclick="bankInline('${a.id}','set')" style="color:var(--ev)">Set</button>
-                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${a.id}')">${expanded?'Hide':'History'}</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','deposit')" style="color:var(--up)">＋ Deposit</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','withdraw')" style="color:var(--down)">－ Withdrawal</button>
+                <button class="btn btn-s btn-xs" onclick="bankInline('${ej(a.id)}','set')" style="color:var(--ev)">Set</button>
+                <button class="btn btn-s btn-xs" onclick="bankToggleHistory('${ej(a.id)}')">${expanded?'Hide':'History'}</button>
               </div>
             </div>
             ${inlineHtml}${txnHtml}
@@ -3597,7 +3704,7 @@ function renderBalances(){
     .filter(b=>{if(!search)return true;const tokens=((b.name||'')+' '+(b.alias||'')).toLowerCase().split(/\s+/);return tokens.some(t=>t.startsWith(search));});
 
   const allBets=ls(K.bets,[]).filter(b=>!b.deleted);
-  const allBonuses=activeBonuses();
+  const allBonuses=activeBonuses(),dmR=depositRate();
   const allPromos=ls(K.promos,[]);
   list=list.map(b=>{
     const bal=balances[b.id]||0;
@@ -3606,7 +3713,7 @@ function renderBalances(){
     const cashP=bb.reduce((s,x)=>s+betPnl(x),0);
     const bonP=bn.reduce((s,x)=>s+bonusPnl(x),0);
     const pnl=cashP+bonP;
-    const ev=bb.reduce((s,x)=>{const v=betEV(x,null);return s+(v||0)},0);
+    const ev=bb.reduce((s,x)=>{const v=betEV(x,null);return s+(v||0)},0)+depositEV(allBonuses.filter(x=>x.bookieId===b.id),dmR);
     const turnover=bb.reduce((s,x)=>s+x.stake,0);
     const wins=bb.filter(x=>x.result==='Win').length;
     const losses=bb.filter(x=>x.result==='Loss').length;
@@ -3643,18 +3750,18 @@ function renderBalances(){
       const btnCls=inline==='deposit'?'btn-p':'btn-d';
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--tx4);text-transform:uppercase">${label}</span>
-        <input type="number" id="bal-amt-${b.id}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${b.id}','${inline}')">
-        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${b.id}','${inline}')">Confirm</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" placeholder="Amount" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Note (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmTxn('${ej(b.id)}','${inline}')">
+        <button class="btn ${btnCls} btn-sm" onclick="balConfirmTxn('${ej(b.id)}','${inline}')">Confirm</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     } else if(inline==='set'){
       inlineHtml=`<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr)">
         <span style="font-size:11px;font-weight:700;color:var(--ev);text-transform:uppercase">Set Balance</span>
-        <input type="number" id="bal-amt-${b.id}" value="${b.bal}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <input type="text" id="bal-note-${b.id}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${b.id}')">
-        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${b.id}')">Confirm Set</button>
-        <button class="btn btn-s btn-sm" onclick="balCancelInline('${b.id}')">Cancel</button>
+        <input type="number" id="bal-amt-${esc(b.id)}" value="${esc(b.bal)}" step="0.01" style="width:120px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <input type="text" id="bal-note-${esc(b.id)}" placeholder="Reason (optional)" style="width:150px" onkeydown="if(event.key==='Enter')balConfirmSet('${ej(b.id)}')">
+        <button class="btn btn-sm" style="background:var(--ev);color:#000;font-weight:700" onclick="balConfirmSet('${ej(b.id)}')">Confirm Set</button>
+        <button class="btn btn-s btn-sm" onclick="balCancelInline('${ej(b.id)}')">Cancel</button>
       </div>`;
     }
 
@@ -3670,7 +3777,7 @@ function renderBalances(){
             <td class="${t.type==='withdrawal'?'r':'g'}">${t.type==='withdrawal'?'-':''}${fmt$(Math.abs(t.amount))}</td>
             <td>${fmt$(t.balAfter)}</td>
             <td style="color:var(--tx4)">${esc(t.note)}</td>
-            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${t.id}','${b.id}')">✕</button></td>
+            <td><button class="btn btn-d btn-xs" onclick="deleteTxn('${ej(t.id)}','${ej(b.id)}')">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`:'<div class="empty" style="padding:10px">No transactions yet</div>'}
       </div>`;
@@ -3691,17 +3798,17 @@ function renderBalances(){
           <div style="font-size:17px;font-weight:700" class="${b.pnl>=0?'g':'r'}">${fmt$(b.pnl)}</div>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','deposit')" style="color:var(--up)">＋ Dep</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','withdraw')" style="color:var(--down)">－ With</button>
-          <button class="btn btn-s btn-xs" onclick="balInline('${b.id}','set')" style="color:var(--ev)">Set</button>
-          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${b.id}')">${expanded?'History ▼':'History ▶'}</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','deposit')" style="color:var(--up)">＋ Dep</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','withdraw')" style="color:var(--down)">－ With</button>
+          <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','set')" style="color:var(--ev)">Set</button>
+          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">${expanded?'History ▼':'History ▶'}</button>
         </div>
       </div>
       ${b.bets>0||b.dmFace>0?`<div style="display:flex;gap:16px;flex-wrap:wrap;padding:7px 0 2px;font-size:11px;border-top:1px solid var(--bdr2);margin-top:8px">
         ${b.bets>0?`<span><span style="color:var(--tx5)">Turnover</span> <span style="color:var(--tx2)">${fmt$(b.turnover)}</span></span>`:''}
         ${b.bets>0?`<span><span style="color:var(--tx5)">Cash P&L</span> <span class="${clr(b.cashP)}">${fmt$(b.cashP)}</span></span>`:''}
         ${b.bets>0?`<span><span style="color:var(--tx5)">Bonus P&L</span> <span class="${clr(b.bonP)}">${fmt$(b.bonP)}</span></span>`:''}
-        ${b.bets>0?`<span><span style="color:var(--tx5)">EV</span> <span class="am">${fmt$(b.ev)}</span></span>`:''}
+        ${b.bets>0||b.ev?`<span><span style="color:var(--tx5)">EV</span> <span class="am">${fmt$(b.ev)}</span></span>`:''}
         ${b.dmFace>0?`<span><span style="color:var(--tx5)">Dep. Matches</span> <span style="color:var(--tx2)">${fmt$(b.dmFace)}</span></span>`:''}
       </div>`:''}
       ${inlineHtml}${txnHtml}
@@ -3830,6 +3937,16 @@ function openPractice(){
   document.body.appendChild(el);
 }
 
+// learn-games.js holds the other two: startValidGame and startCalcGame. Same rules: made-up prices, only a best score kept.
+function openGame(start){
+  if(window[start]){window[start]();return;}
+  const el=document.createElement('script');
+  el.src='learn-games.js?v=1';
+  el.onload=()=>window[start]();
+  el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
+  document.body.appendChild(el);
+}
+
 // ── LEARNING VIDEOS ──────────────────────────────────────────
 // Add YouTube video IDs (the part after watch?v=) to src fields.
 // Leave src:'' for coming-soon videos — they'll show greyed out.
@@ -3898,6 +4015,17 @@ function closeVideoModal(){
 
 document.getElementById('video-modal').addEventListener('click',function(e){if(e.target===this)closeVideoModal();});
 
+// Tabs work from the keyboard, and each box is tied to its label so screen readers can say what it is
+document.querySelector('.nav-tabs').setAttribute('role','tablist');
+document.querySelectorAll('.nav-tab').forEach(tab=>{
+  tab.setAttribute('role','tab');tab.tabIndex=0;tab.setAttribute('aria-selected',tab.classList.contains('active'));
+  tab.addEventListener('keydown',e=>{if(e.target===tab&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tab.click();}});
+  new MutationObserver(()=>tab.setAttribute('aria-selected',tab.classList.contains('active'))).observe(tab,{attributes:true,attributeFilter:['class']});
+});
+document.querySelectorAll('label.lbl:not([for])').forEach(l=>{
+  const box=l.parentElement.querySelectorAll('input[id],select[id],textarea[id]');
+  if(box.length&&!l.contains(box[0])&&l.parentElement.querySelectorAll('label.lbl').length===1&&box[0].type!=='hidden')l.htmlFor=box[0].id;
+});
 const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();initAgent();},odds:renderOdds,settings:renderSettings};
 document.querySelectorAll('.nav-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
@@ -3907,8 +4035,11 @@ document.querySelectorAll('.nav-tab').forEach(tab=>{
     const id=tab.dataset.tab;
     document.getElementById('tab-'+id).classList.add('active');
     RENDERS[id]&&RENDERS[id]();
+    window.scrollTo(0,0);
   });
 });
+// iPhones open the full keyboard for number boxes unless told otherwise. The number pad has no minus key, so boxes that can go below zero keep the full one.
+['pointerdown','focusin'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(t&&t.type==='number'&&!t.inputMode&&!/^(adj-amount|s-offset|bal-amt|bank-amt)/.test(t.id))t.inputMode='decimal'},true));
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 function setTheme(light){
@@ -4180,7 +4311,7 @@ function _renderMsg(role,text,container){
 
 function _agentLiveContext(){
   const bets=ls(K.bets,[]).filter(b=>!b.deleted);
-  const bonuses=ls(K.bonuses,[]).filter(b=>b.result!=='split'&&!b.deleted);
+  const bonuses=activeBonuses();
   const cfg=ls(K.settings,DEF_SETTINGS);
   const bookies=ls(K.bookies,[]);
   const promos=ls(K.promos,[]);
@@ -4211,9 +4342,7 @@ function _agentLiveContext(){
   const MILESTONES=[
     {profit:1000, label:'2x units on free hits & 3-leg one-fail unlocked'},
     {profit:2000, label:'Double whacking comfortable'},
-    {profit:3000, label:'Step up to $30 unit (at $3k bankroll)'},
-    {profit:4000, label:'Step up to $40 unit (at $4k bankroll)'},
-    {profit:5000, label:'Step up to $50 unit (at $5k bankroll) + TAB boosted runners'},
+    {profit:5000, label:'TAB boosted runners (advanced, ask coach)'},
     {profit:7000, label:'Sport non-promos (requires ~$100/mo software — ask coach)'},
     {profit:10000,label:'Bet365 cash-out strategy unlocked — ask coach'},
     {profit:15000,label:'Bet365 daily sport boosts — ask coach'},
@@ -4222,11 +4351,11 @@ function _agentLiveContext(){
   const nextMilestone=MILESTONES.find(m=>total<m.profit);
 
   // ── Unit step-up readiness ─────────────────────────────────
+  // Units step up on total bankroll (start + profit), not on profit
+  const UNIT_STEPS=[[3000,30],[3500,35],[4000,40],[5000,50]];
   let recommendedUnit=25;
-  if(totalBankroll>=10000)recommendedUnit=50;
-  else if(totalBankroll>=5000)recommendedUnit=50;
-  else if(totalBankroll>=4000)recommendedUnit=40;
-  else if(totalBankroll>=3000)recommendedUnit=30;
+  UNIT_STEPS.forEach(([b,u])=>{if(totalBankroll>=b)recommendedUnit=u;});
+  const nextStep=UNIT_STEPS.find(([b])=>totalBankroll<b);
   const currentUnit=unit?parseInt(unit):0;
   const unitStepUp=currentUnit>0&&recommendedUnit>currentUnit?`Ready to step up from $${currentUnit} to $${recommendedUnit} unit`:null;
 
@@ -4265,11 +4394,10 @@ function _agentLiveContext(){
     const promoCount=bb.filter(x=>x.betCategory==='promo').length;
     const npCount=bb.filter(x=>x.betCategory==='non-promo').length;
     const nm=bk.alias||bk.name;
-    const nl=nm.toLowerCase();
-    let target=nl.includes('tab')||nl.includes('sportsbet')?3:2;
-    const ratio=promoCount>0&&npCount>0?(promoCount/npCount).toFixed(1):null;
-    const status=ratio?(parseFloat(ratio)>target?'⚠ low non-promos':'✓'):promoCount>3?'⚠ no non-promos':'';
-    return `  ${nm}: ${promoCount} promo / ${npCount} non-promo (target 1:${target}) ${status}`;
+    // One non-promo for every promo on every bookie; a small lag is normal
+    const short=promoCount-npCount;
+    const status=promoCount===0?'':short>Math.max(2,promoCount*0.1)?`⚠ ${short} non-promos behind`:'✓';
+    return `  ${nm}: ${promoCount} promo / ${npCount} non-promo (target 1 non-promo per promo) ${status}`;
   }).filter(l=>l);
 
   // ── Price quality on non-promos (last 60 days) ─────────────
@@ -4297,14 +4425,14 @@ function _agentLiveContext(){
   const weekStart=new Date(now);weekStart.setDate(now.getDate()-dayOfWeek);weekStart.setHours(0,0,0,0);
   const weekBets=nonVoid.filter(b=>new Date(b.date)>=weekStart);
   const weekDM=bonuses.filter(b=>b.sourceType==='deposit_match'&&b.createdAt&&new Date(b.createdAt)>=weekStart);
-  const weekEV=weekBets.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+weekDM.reduce((s,b)=>s+b.bonusAmount*extRNum,0);
+  const weekEV=weekBets.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+weekDM.reduce((s,b)=>s+b.bonusAmount*depositRate(),0);
   const weekPnl=weekBets.reduce((s,b)=>s+betPnl(b),0);
   const weekPromoCount=weekBets.filter(b=>b.betCategory==='promo').length;
   const weekNpCount=weekBets.filter(b=>b.betCategory==='non-promo').length;
 
   // ── Opportunities & flags ──────────────────────────────────
   const opps=[];
-  if(pendingBonusTotal>0) opps.push(`Convert $${pendingBonusTotal.toFixed(0)} in pending bonus bets (target odds $7-$15, formula: (odds-1)/BSP ≥ 0.80)`);
+  if(pendingBonusTotal>0) opps.push(`Convert $${pendingBonusTotal.toFixed(0)} in pending bonus bets (target odds $7-$15, check in the bonus calculator, green = 70%+ after commission)`);
   if(unitStepUp) opps.push(unitStepUp);
   if(nextMilestone) opps.push(`Next milestone: $${nextMilestone.profit.toLocaleString()} profit → ${nextMilestone.label}`);
 
@@ -4313,6 +4441,11 @@ function _agentLiveContext(){
   out+=`\nTotal profit: $${total.toFixed(2)}`;
   out+=`\nBankroll configured: ${bankroll?'$'+bankroll:'not set'}${unit?' | Unit size: $'+unit:''}`;
   out+=`\nTotal bankroll (incl. profit): ${totalBankroll?'$'+totalBankroll.toFixed(0):'unknown'}`;
+
+  if(bankroll&&nextStep)out+=`\nNext unit step: $${nextStep[1]} at a $${nextStep[0]} total bankroll ($${Math.ceil(nextStep[0]-totalBankroll)} to go)`;
+  {const _st=cfg.calcBfBalance;
+    if(_st!=null){const held=pendingBonus.filter(b=>b.layStake>0&&b.layOdds>1).reduce((s,b)=>s+b.layStake*(b.layOdds-1),0);
+      out+=`\nBetfair balance free for lays (as last entered in the tracker): $${(_st-held).toFixed(0)}`;}}
 
   out+=`\n\nActive bookies (${activeBks.length}): ${activeBks.map(b=>b.alias||b.name).join(', ')||'none'}`;
   { const _cp=parseInt(ls(K.settings,DEF_SETTINGS).checkpoint,10);
@@ -4392,7 +4525,7 @@ async function sendAgentMsg(){
 
   }catch(e){
     typing.remove();
-    appendAgentMsg('assistant','Error: '+e.message);
+    appendAgentMsg('assistant',/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':'Error: '+e.message);
   }finally{
     _agentBusy=false;
     if(btn){btn.disabled=false;btn.textContent='Send';}
@@ -4435,6 +4568,5 @@ function clearAgentHistory(){
 }
 </script>
 
-<script src="/site.js?v=1"></script>
 </body>
 </html>

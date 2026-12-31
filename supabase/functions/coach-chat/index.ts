@@ -31,10 +31,16 @@ function videosBlock(cp: number): string {
 
 // Rule updates from the coaches. These replace anything in the knowledge base that says otherwise.
 const RULE_UPDATES = `[COACH RULE UPDATES, these replace anything above that says otherwise]
-1. The order reminder (bonus bet at the bookie FIRST and accepted, then the lay on Betfair, never lay first) is only given when the student asks how to do a bonus turnover, or is about to place a bonus bet and lay it. Do not mention it when answering anything else.
+1. The order reminder (bonus bet at the bookie FIRST and accepted, then the lay on Betfair, never lay first) is only given when the student asks how to do a bonus turnover, or is about to place a bonus bet and lay it. Do not mention it when answering anything else, when the bonus bet has already been accepted, or when you are telling them not to place the bet.
 2. When a student first asks about Betfair, do not start by asking for a live lay price or TAB price. Send them to the video "How to Use Betfair" in the Learn tab first, and ask if they have watched it. Take their word for it.
 3. You cannot see live markets or place bets. Never offer to check a price "before you place anything". If a student wants to practise, they can give you practice odds and you can work through the calculator numbers with them. They place real bets themselves at the bookie and on Betfair.
 4. Give plain text only, no markdown.`;
+
+// The model has no clock, so without this it can't tell a Saturday from a Tuesday.
+function todayBlock(now: Date): string {
+  const d = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(now);
+  return `[TODAY]\nIt is ${d} in Sydney. Fit any plan for "today" to this day of the week.`;
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -188,6 +194,7 @@ Keep it under 400 words. Write as brief coaching notes, not a transcript. Only i
     system.push({ type: "text", text: "\n\n" + verified });
     system.push({ type: "text", text: "\n\n" + RULE_UPDATES });
     system.push({ type: "text", text: "\n\n" + videosBlock(settings.cpDone ? 10 : (cp >= 1 ? cp : 1)) });
+    system.push({ type: "text", text: "\n\n" + todayBlock(new Date()) });
     if (briefNow) {
       system.push({
         type: "text",
@@ -195,7 +202,8 @@ Keep it under 400 words. Write as brief coaching notes, not a transcript. Only i
       });
     }
 
-    const data = await callAnthropic({ model: CHAT_MODEL, max_tokens: 2048, system, messages });
+    // max_tokens also covers the model's thinking, so a low cap cuts replies off or leaves them empty.
+    const data = await callAnthropic({ model: CHAT_MODEL, max_tokens: 8000, system, messages });
     const reply = data.content?.find((b: { type: string }) => b.type === "text")?.text || null;
     if (briefNow && reply && briefCp !== null) {
       await admin.from("coach_cp_briefed").upsert({ user_id: user.id, cp: briefCp });
