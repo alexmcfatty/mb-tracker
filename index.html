@@ -1200,7 +1200,8 @@ async function settleUnsure(saved){
         _personal().forEach(k=>{
           const v=localStorage.getItem(k);if(v===null)return;
           localStorage.removeItem(k);moved.push([k,v]);
-          localStorage.setItem('mb_kept_other_'+k,v);
+          const rows=ROW_KEYS.some(r=>K[r]===k);   // what was logged since signing in is this account's, so it isn't set aside too
+          localStorage.setItem('mb_kept_other_'+k,rows?JSON.stringify(JSON.parse(v).filter(x=>!mineNow(x))):v);
         });
         Object.entries(mine).forEach(([k,l])=>localStorage.setItem(k,JSON.stringify(l)));
       }catch(e){
