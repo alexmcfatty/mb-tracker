@@ -200,7 +200,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .pay-box{border:1px solid var(--bdr);padding:14px;margin-bottom:12px}
 .pay-ev{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:13px}.pay-ev>i{width:9px;height:9px;border-radius:50%;background:var(--bl);margin-top:5px;flex-shrink:0}.pay-ev>div{flex:1;min-width:0;overflow-wrap:anywhere}.pay-ev small{display:block;color:var(--tx4);font-size:11.5px}
 .emp-note{font-size:12px;color:var(--am);margin-bottom:12px}
-.td{padding:18px 18px 8px;margin:0 0 16px}
+.td{padding:18px 18px 8px;margin:12px 0 0}
 .td-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:18px;font-weight:700;margin-bottom:6px}.td-h span{font-size:11px;font-weight:500;color:var(--tx4)}
 .td-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
 .av{display:inline-grid;place-items:center;width:38px;height:38px;flex-shrink:0;border-radius:13px;font-size:13px;font-weight:800;letter-spacing:-.02em;color:hsl(var(--h) 90% 86%);background:linear-gradient(145deg,hsl(var(--h) 62% 42%),hsl(calc(var(--h) + 38) 62% 27%));box-shadow:inset 0 1px 0 #ffffff33}
@@ -311,7 +311,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div id="nlist" style="max-height:200px;overflow-y:auto"><div class="empty">No notifications yet</div></div>
   </div>
   <div class="content">
-    <div id="view-empire" style="display:none"><div id="today"></div><div id="empire"></div></div>
+    <div id="view-empire" style="display:none"><div id="empire"></div><div id="today"></div></div>
     <div id="view-students">
     <div class="vh"><h2>Students<span id="scount"></span></h2><button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button></div>
     <div class="lbar">
@@ -1204,7 +1204,7 @@ function renderEmpire(){
     ${tile('They made this month',money0(thisM),'Last month '+money0(lastM))}
     ${tile('Revenue this month',money0(revMonth),'Last month '+money0(revLast))}
     ${tile('Revenue, all time',money0(revenue),_empPaid.length+' payment'+(_empPaid.length===1?'':'s'))}
-  </div>`;
+  </div><div id="today-slot"></div>`;
   out+=empGoalsHtml(list);
   const cutoff=now-30*86400000;
   const miles=list.flatMap(studentMilestones).filter(m=>m.date>=cutoff&&m.date<=now+86400000).sort((a,b)=>b.date-a.date).slice(0,12);
@@ -1218,7 +1218,10 @@ function renderEmpire(){
     <div class="emp-sec"><div class="emp-h">Leaderboard <span style="display:flex;gap:4px">${pick('month','This month')}${pick('last','Last month')}${pick('all','All time')}</span></div><div class="emp-card">
       ${board.length?board.map((s,i)=>`<div class="emp-row" onclick="openDetail(${_students.indexOf(s)})"><div><em>${i+1}</em>${av(s.displayName,1)}<p><b>${escL(s.displayName)}</b></p></div><span>${cnt(s).toLocaleString('en-AU')} bets · <strong class="${val(s)>=0?'g':'r'}">${money0(val(s))}</strong></span></div>`).join(''):'<div class="empty">Nothing logged yet</div>'}</div></div>
   </div>`;
+  // Today sits under the headline figures. It is drawn separately, so keep it and put it back in its place.
+  const today=document.getElementById('today');
   el.innerHTML=out;
+  document.getElementById('today-slot').append(today);
   if(_countAt)countStep();
 }
 // Opening Empire: the figures count up and the bars and graph draw in. A redraw part-way carries on from the same point.
@@ -1266,7 +1269,7 @@ function celebrate(list,more){
 // Everything waiting on a coach, in one list, worked out from what is already on this dashboard. It only reads.
 // "Done" hides a row on this device until tomorrow, or until something about it changes.
 let _todayReady=false,_todayAll=false;
-const TODAY_SHOW=8;
+const TODAY_SHOW=3;
 function _todayDone(){try{const d=JSON.parse(localStorage.getItem('coach_today_done')||'{}');return d.day===todayISO()&&Array.isArray(d.ids)?d.ids:[];}catch{return[];}}
 function todayDone(id){localStorage.setItem('coach_today_done',JSON.stringify({day:todayISO(),ids:[..._todayDone(),id]}));renderToday();}
 function todayUndo(){localStorage.removeItem('coach_today_done');renderToday();}
