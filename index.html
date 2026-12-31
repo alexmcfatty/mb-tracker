@@ -4287,9 +4287,7 @@ function _agentLiveContext(){
   const MILESTONES=[
     {profit:1000, label:'2x units on free hits & 3-leg one-fail unlocked'},
     {profit:2000, label:'Double whacking comfortable'},
-    {profit:3000, label:'Step up to $30 unit (at $3k bankroll)'},
-    {profit:4000, label:'Step up to $40 unit (at $4k bankroll)'},
-    {profit:5000, label:'Step up to $50 unit (at $5k bankroll) + TAB boosted runners'},
+    {profit:5000, label:'TAB boosted runners (advanced, ask coach)'},
     {profit:7000, label:'Sport non-promos (requires ~$100/mo software — ask coach)'},
     {profit:10000,label:'Bet365 cash-out strategy unlocked — ask coach'},
     {profit:15000,label:'Bet365 daily sport boosts — ask coach'},
@@ -4298,11 +4296,11 @@ function _agentLiveContext(){
   const nextMilestone=MILESTONES.find(m=>total<m.profit);
 
   // ── Unit step-up readiness ─────────────────────────────────
+  // Units step up on total bankroll (start + profit), not on profit
+  const UNIT_STEPS=[[3000,30],[3500,35],[4000,40],[5000,50]];
   let recommendedUnit=25;
-  if(totalBankroll>=10000)recommendedUnit=50;
-  else if(totalBankroll>=5000)recommendedUnit=50;
-  else if(totalBankroll>=4000)recommendedUnit=40;
-  else if(totalBankroll>=3000)recommendedUnit=30;
+  UNIT_STEPS.forEach(([b,u])=>{if(totalBankroll>=b)recommendedUnit=u;});
+  const nextStep=UNIT_STEPS.find(([b])=>totalBankroll<b);
   const currentUnit=unit?parseInt(unit):0;
   const unitStepUp=currentUnit>0&&recommendedUnit>currentUnit?`Ready to step up from $${currentUnit} to $${recommendedUnit} unit`:null;
 
@@ -4341,11 +4339,10 @@ function _agentLiveContext(){
     const promoCount=bb.filter(x=>x.betCategory==='promo').length;
     const npCount=bb.filter(x=>x.betCategory==='non-promo').length;
     const nm=bk.alias||bk.name;
-    const nl=nm.toLowerCase();
-    let target=nl.includes('tab')||nl.includes('sportsbet')?3:2;
-    const ratio=promoCount>0&&npCount>0?(promoCount/npCount).toFixed(1):null;
-    const status=ratio?(parseFloat(ratio)>target?'⚠ low non-promos':'✓'):promoCount>3?'⚠ no non-promos':'';
-    return `  ${nm}: ${promoCount} promo / ${npCount} non-promo (target 1:${target}) ${status}`;
+    // One non-promo for every promo on every bookie; a small lag is normal
+    const short=promoCount-npCount;
+    const status=promoCount===0?'':short>Math.max(2,promoCount*0.1)?`⚠ ${short} non-promos behind`:'✓';
+    return `  ${nm}: ${promoCount} promo / ${npCount} non-promo (target 1 non-promo per promo) ${status}`;
   }).filter(l=>l);
 
   // ── Price quality on non-promos (last 60 days) ─────────────
@@ -4380,7 +4377,7 @@ function _agentLiveContext(){
 
   // ── Opportunities & flags ──────────────────────────────────
   const opps=[];
-  if(pendingBonusTotal>0) opps.push(`Convert $${pendingBonusTotal.toFixed(0)} in pending bonus bets (target odds $7-$15, formula: (odds-1)/BSP ≥ 0.80)`);
+  if(pendingBonusTotal>0) opps.push(`Convert $${pendingBonusTotal.toFixed(0)} in pending bonus bets (target odds $7-$15, check in the bonus calculator, green = 70%+ after commission)`);
   if(unitStepUp) opps.push(unitStepUp);
   if(nextMilestone) opps.push(`Next milestone: $${nextMilestone.profit.toLocaleString()} profit → ${nextMilestone.label}`);
 
@@ -4389,6 +4386,11 @@ function _agentLiveContext(){
   out+=`\nTotal profit: $${total.toFixed(2)}`;
   out+=`\nBankroll configured: ${bankroll?'$'+bankroll:'not set'}${unit?' | Unit size: $'+unit:''}`;
   out+=`\nTotal bankroll (incl. profit): ${totalBankroll?'$'+totalBankroll.toFixed(0):'unknown'}`;
+
+  if(bankroll&&nextStep)out+=`\nNext unit step: $${nextStep[1]} at a $${nextStep[0]} total bankroll ($${Math.ceil(nextStep[0]-totalBankroll)} to go)`;
+  {const _st=cfg.calcBfBalance;
+    if(_st!=null){const held=pendingBonus.filter(b=>b.layStake>0&&b.layOdds>1).reduce((s,b)=>s+b.layStake*(b.layOdds-1),0);
+      out+=`\nBetfair balance free for lays (as last entered in the tracker): $${(_st-held).toFixed(0)}`;}}
 
   out+=`\n\nActive bookies (${activeBks.length}): ${activeBks.map(b=>b.alias||b.name).join(', ')||'none'}`;
   { const _cp=parseInt(ls(K.settings,DEF_SETTINGS).checkpoint,10);
