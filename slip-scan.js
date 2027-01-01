@@ -12,9 +12,13 @@ const squash=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const parts=name=>{const s=String(name||'').trim(),m=/^(.+?)[\s\-–(]+([A-Z]{2})\)?$/.exec(s);if(m)return{rest:m[1],who:m[2]};const f=/^([A-Z]{2})[\s\-–]+(.+)$/.exec(s);return f?{rest:f[2],who:f[1]}:{rest:s,who:''}};
 const kindOf=name=>{const n=squash(name),r=squash(parts(name).rest);return BOOKIES.find(b=>(n.includes(b.has)||r===b.short)&&!(b.not&&n.includes(b.not)))||null};
 const bname=b=>b.alias||b.name;
+// Reading the bets takes a moment once there are thousands, and one redraw asks for them many times over.
+// So each list is read once per press and forgotten straight after. Saving never uses these copies to write.
+let memo=null;
+const get=(k,f)=>{if(!memo){memo={};queueMicrotask(()=>{memo=null})}return k in memo?memo[k]:(memo[k]=ls(k,f))};
 const and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const me=()=>_syncUser&&_syncUser.id;
-const accounts=kind=>ls(K.bookies,[]).filter(b=>b.active&&kind&&(kindOf(b.name)===kind||kindOf(b.alias)===kind));
+const accounts=kind=>get(K.bookies,[]).filter(b=>b.active&&kind&&(kindOf(b.name)===kind||kindOf(b.alias)===kind));
 
 // ── What kind of promo some words describe. The same reading is used on the slip and on the student's own promo names. ──
 function promoKind(text){
@@ -71,7 +75,7 @@ function suits(b,name){
 function guessType(b){
   const names=typeNames(b),said=b.photo.lot.promo;
   if(b.cat==='promo'&&said&&names.includes(said)&&suits(b,said))return said;
-  const last=b.cat==='promo'&&vague(b)?'':ls(PICKS,{})[pickKey(b)];
+  const last=b.cat==='promo'&&vague(b)?'':get(PICKS,{})[pickKey(b)];
   if(last&&names.includes(last))return last;
   return b.cat==='promo'?pickPromo(b,names.map(name=>({name}))):b.cat==='non-promo'?pickType(b,names):'';
 }
@@ -112,7 +116,7 @@ async function readOne(p,who,mine){
       if(s.length>1){p.parts=s.length;photos.splice(photos.indexOf(p)+1,0,...s.slice(1).map(x=>({...x,lot:p.lot,from:p,state:'wait',kind:null,acct:'',read:''})))}
     }
     if(!navigator.onLine){p.state='failed';p.err=OFF;p.again=true;return draw()}
-    const names=ls(K.bookies,[]).filter(b=>b.active).map(bname);
+    const names=get(K.bookies,[]).filter(b=>b.active).map(bname);
     let bell;const{data,error}=await Promise.race([supa.functions.invoke('read-betslip',{body:{image:p.data,media_type:'image/jpeg',bookies:names}}),new Promise((_,no)=>{bell=setTimeout(()=>no(new Error('late')),LATE)})]).finally(()=>clearTimeout(bell));
     let out=data;if(error){try{out=await error.context.json()}catch(e){out={error:'server'}}}
     if(mine!==run||me()!==who)return;   // closed, or someone else signed in, while it was reading
@@ -156,7 +160,7 @@ function pickAcct(p){
 
 // ── What a bet still needs ──
 const skipped=b=>b.skip||!b.photo.kind;
-const typeNames=b=>(b.cat==='promo'?ls(K.promos,[]):ls(K.npt,[])).map(x=>x.name).filter(Boolean);
+const typeNames=b=>(b.cat==='promo'?get(K.promos,[]):get(K.npt,[])).map(x=>x.name).filter(Boolean);
 // A promo, type or account can be renamed or removed on another device while the list is open, so each is looked up again
 function needs(b){
   const n=[],typed=typeNames(b).includes(b.type);
@@ -174,12 +178,12 @@ function needs(b){
 const unused=(b,x)=>!x.deleted&&x.result==='Pending'&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&!x.backOdds&&!x.fixedOdds;
 function bonusFor(b){
   const ahead=bets.filter(x=>x.id<b.id&&x.cat==='bonus'&&!skipped(x)&&x.photo.acct===b.photo.acct&&+x.stake===+b.stake&&(x.touched?x.on:!twin(x))).length;
-  return ls(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
+  return get(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
 }
 // The same bonus bet photographed again: its odds are already on a bonus
-const spent=b=>ls(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&Math.abs(Date.now()-Date.parse(x.updatedAt||x.createdAt))<30*864e5);
+const spent=b=>get(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&Math.abs(Date.now()-Date.parse(x.updatedAt||x.createdAt))<30*864e5);
 function bonusName(x){
-  const from=x.parentBetId&&ls(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(ls(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
+  const from=x.parentBetId&&get(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(get(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
   return['Got '+new Date(x.createdAt).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}),x.sourceType==='deposit_match'?'Deposit match':promo,x.notes||(from&&from.notes)].filter(Boolean).join(' · ').slice(0,90);
 }
 const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
@@ -195,7 +199,7 @@ function twin(b){
   const early=twinOf(b);
   if(early)return early.photo===b.photo?'In this photo twice':'Already in this list, from another photo';
   if(b.cat==='bonus')return spent(b)?'Looks already logged':'';
-  const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&sameNote(x.notes,b));
+  const was=get(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&sameNote(x.notes,b));
   return was?'Looks already logged':'';
 }
 // A bonus bet with no unused bonus to go on is only labelled
@@ -275,8 +279,8 @@ function group(p){
 }
 // Promo names, the ones used most in the last 60 days first
 function promoNames(){
-  const from=Date.now()-60*864e5,n={};ls(K.bets,[]).forEach(b=>{if(!b.deleted&&b.promoId&&Date.parse(b.date)>from)n[b.promoId]=(n[b.promoId]||0)+1});
-  return ls(K.promos,[]).filter(p=>p.name).sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)).map(p=>p.name);
+  const from=Date.now()-60*864e5,n={};get(K.bets,[]).forEach(b=>{if(!b.deleted&&b.promoId&&Date.parse(b.date)>from)n[b.promoId]=(n[b.promoId]||0)+1});
+  return get(K.promos,[]).filter(p=>p.name).sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)).map(p=>p.name);
 }
 // Two questions for a whole lot of photos: whose accounts (only for anyone with more than one set of initials) and which promo
 function lotHead(lot,who,names){
@@ -330,6 +334,7 @@ function save(){
   localStorage.setItem(PICKS,JSON.stringify(picks));
   bets=bets.filter(b=>!go.includes(b)&&!over.includes(b));open=null;
   photos=photos.filter(p=>p.state!=='done'||bets.some(b=>b.photo===p)||(URL.revokeObjectURL(p.url),false));
+  memo=null;   // the list must see what was just saved
   renderTodayBets();renderPendingBets();renderDashboard();if(back.length||spend.length)renderBonuses();
   const left=bets.filter(b=>wanted(b)).length,busy=photos.some(p=>p.state!=='done');
   toast(go.length+' bet'+(go.length===1?'':'s')+' saved'+(left?'. '+left+' still to check':''));
