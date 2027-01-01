@@ -34,8 +34,10 @@
 .fc-slip.won{box-shadow:0 0 0 3px #22b866}.fc-slip.lost{opacity:.42}
 .fc-ask{text-align:center;font-weight:700;margin:18px 0 10px!important;color:var(--tx)!important}
 .fc-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fc-pick button{min-height:54px;padding:10px;border:0;border-radius:16px;color:#fff;font:700 16px/1.25 'Manrope',sans-serif;cursor:pointer;background:#2f6fe4;overflow-wrap:anywhere}.fc-pick button.a{background:#d8352a}
-.fc-demo-out{text-align:center;min-height:62px;margin-top:14px}.fc-demo-out b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;color:var(--up);letter-spacing:-.02em}.fc-demo-out span{font-size:15px;color:var(--tx3)}
+.fc-demo-out{text-align:center;min-height:104px;margin-top:14px}.fc-demo-out b{display:block;font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;color:var(--up);letter-spacing:-.02em}.fc-demo-out span{font-size:15px;color:var(--tx3)}
 /* pictures */
+.fc-big span+b+span{display:block;margin-top:4px}.fc-demo-out em{display:block;font-style:normal;font-size:14px;font-weight:700;color:var(--tx);margin-top:6px}.fc-demo-out span b{display:inline;font:inherit;font-weight:700;color:var(--tx);letter-spacing:0}
+.fc-card .fc-path-t{font-size:14px;color:var(--tx3);margin:14px 0 8px}.fc-crumbs{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:6px}.fc-crumbs span{position:relative;border-radius:11px;background:var(--soft);border:1px solid var(--line);padding:7px 12px;font-size:14px;font-weight:700;color:var(--tx)}.fc-crumbs span+span:before{content:'›';position:absolute;left:-14px;top:5px;color:var(--tx4)}
 .fc-h:focus-visible,.fc-help-in h3:focus-visible{outline:none!important;box-shadow:none!important}
 .fc-tot{background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--tx5);text-underline-offset:3px}
 .fc-wrap svg,.fc-help-in svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
