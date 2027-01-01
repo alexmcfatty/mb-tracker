@@ -2961,7 +2961,8 @@ function updateBonusEV(id){
 function editCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot edit','warn');return;}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(!b)return;
-  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();delete b.notLogged;
+  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();
+  delete b.notLogged;
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
   ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
 }
