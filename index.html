@@ -1865,6 +1865,8 @@ async function askOddsFeed(body){
 }
 // Fills the Log Bet form from the Odds tab, the way Scan slip does. Nothing is saved until a result is pressed.
 function oddsToLogBet(b){
+  // a bonus bet is used from Bonuses: logged as a bet, a loss would count as your own cash
+  if(b.bonus){showTab('bonuses');toast('Pick the bonus you are using. Odds '+b.odds+' at '+startOdds.bookName(b.book)+'.','info');return}
   showTab('logbet');setBetCat(b.promo?'promo':'non-promo');
   const mine=ls(K.bookies,[]).filter(x=>x.active&&startOdds.sameBook(x.name,b.book));
   const sports=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
