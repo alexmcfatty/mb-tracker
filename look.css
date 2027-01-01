@@ -300,3 +300,9 @@ table,.import-preview table{font-size:12.5px}.badge{font-size:11.5px}.btn-xs{fon
 @media(max-width:680px){.bet-cards tbody tr:not(.bc-edit){content-visibility:auto;contain-intrinsic-size:auto 125px}#tab-dashboard .bet-cards tbody tr{contain-intrinsic-size:auto 74px!important}.bh-cards tbody tr{contain-intrinsic-size:auto 160px!important}.lwrap.cards tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px}}
 /* Light mode: small coloured words on a tint of the same colour need a deeper shade to read */
 body.light .pay-chip{filter:brightness(.8)}body.light .bw{color:#0a6338}body.light .bl2{color:#a81d14}body.light .bp{color:#0d48c4}
+/* Writing boxes grow with what's in them, so nothing is cut off halfway through a line */
+textarea:not([readonly],#agent-input,#csv-paste){field-sizing:content;max-height:46vh}#bk-words{min-height:120px}
+/* A phone on its side is too short to keep the top bar in view all the time */
+@media(min-width:681px) and (max-height:480px){.nav,.header{position:static}}
+/* Swiping inside a pop-up doesn't drag the page behind it */
+.modal,.modal.open>*{overscroll-behavior:contain}
