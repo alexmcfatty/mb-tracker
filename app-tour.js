@@ -57,11 +57,11 @@
 
     {part:'Learn',tab:'agent',at:'.nav-tab[data-tab="agent"]',title:'Your lessons are in Learn',
       body:'Videos, practice and the AI coach are all on this one tab.'},
-    {part:'Learn',tab:'agent',at:['#learn-cp-row','#learn-video-row'],title:'Watch the videos',
+    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:['#learn-cp-row','#learn-video-row'],title:'Watch the videos',
       body:'Tap one to play it, and the cross to close it. Swipe sideways if there are more. You see the videos for your checkpoint (CP), and more open when your coach moves you up.'},
-    {part:'Learn',tab:'agent',at:'#learn-practice-row',title:'Practise with made-up prices',
+    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:'#learn-practice-row',title:'Practise with made-up prices',
       body:'<b>Pick the lay</b> is a short game for practising your choice before you use real money.'},
-    {part:'Learn',tab:'agent',at:['#agent-input','#agent-send-btn'],title:'Stuck? Ask the AI coach',
+    {part:'Learn',tab:'agent',open:()=>setLearn('chat'),at:['#agent-input','#agent-send-btn'],title:'Stuck? Ask the AI coach',
       body:'Type your question and tap <b>Send</b>. It can see the bets you have logged, so you can ask about your own. It can get things wrong, so check with your coach if you are unsure.'},
 
     {title:'That\'s everything you need',last:true,
