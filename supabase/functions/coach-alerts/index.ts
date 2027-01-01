@@ -177,12 +177,15 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
   // Free course: questions, and people who tapped to book a call
   if (prefs.on.course_help) {
     const { data: prog } = await admin.from("free_progress").select("user_id,state").gte("updated_at", new Date(now - 2 * DAY).toISOString());
+    const askedToday = async (id: string) => (await admin.from("coach_alert_log").select("key", { count: "exact", head: true })
+      .like("key", `ask:${id}:%`).gte("sent_at", new Date(now - DAY).toISOString())).count || 0;
     for (const p of (prog || []) as { user_id: string; state: { ask?: { t?: string; at?: string; step?: string }; call?: string } }[]) {
-      const isNew = (at?: string) => typeof at === "string" && now - new Date(at).getTime() < 2 * DAY; // they write this row themselves, so check it
+      const isNew = (at?: string) => { const age = typeof at === "string" ? now - new Date(at).getTime() : NaN; return age < 2 * DAY && age > -DAY; }; // they write this row themselves, so check it
       if (!isNew(p.state?.ask?.at) && !isNew(p.state?.call)) continue;
       const w = await who(p.user_id);
-      if (isNew(p.state.ask?.at)) alerts.push({ kind: "course_help", key: `ask:${p.user_id}:${p.state.ask!.at}`, text: `❓ ${w.name} is stuck in the free course and asked: "${String(p.state.ask!.t || "").slice(0, 600)}"\nReply to ${w.email}` });
-      if (isNew(p.state.call)) alerts.push({ kind: "course_help", key: `call:${p.user_id}:${p.state.call!.slice(0, 10)}`, text: `📞 ${w.name} (${w.email}) opened your booking page from the free course. Check your calendar for the booking.` });
+      // Five question alerts a day each, so one account can't fill the coaches' Telegram. The latest question is always on the Leads page.
+      if (isNew(p.state.ask?.at) && await askedToday(p.user_id) < 5) alerts.push({ kind: "course_help", key: `ask:${p.user_id}:${new Date(p.state.ask!.at!).toISOString()}`, text: `❓ ${w.name} is stuck in the free course and asked: "${String(p.state.ask!.t || "").slice(0, 600)}"\nReply to ${w.email}` });
+      if (isNew(p.state.call)) alerts.push({ kind: "course_help", key: `call:${p.user_id}:${new Date(p.state.call!).toISOString().slice(0, 10)}`, text: `📞 ${w.name} (${w.email}) opened your booking page from the free course. Check your calendar for the booking.` });
     }
   }
   // Price rules

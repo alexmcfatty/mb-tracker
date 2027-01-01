@@ -47,7 +47,8 @@ const MAX_COACH_EMAILS_PER_HOUR = 20; // after this, coaches get one "there are 
 // Counted in memory only, so addresses are never saved. A restart of the function clears it; MAX_PER_HOUR still holds.
 const visitorHits = new Map<string, number[]>();
 function visitorOverLimit(req: Request) {
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  // The first two are set by the network in front of us. A visitor can make up the start of x-forwarded-for, so it's the last resort.
+  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0]).trim();
   if (!ip) return false;
   const hourAgo = Date.now() - 3600_000;
   if (visitorHits.size > 5000) for (const [k, v] of visitorHits) if (v[v.length - 1] < hourAgo) visitorHits.delete(k);
@@ -59,6 +60,11 @@ function visitorOverLimit(req: Request) {
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Anyone can type any name next to anyone's email, so a name that goes in an email is a first name and nothing else: no links, no message
+const firstName = (v: string) => {
+  const w = v.trim().split(/\s+/)[0] || "";
+  return /^[\p{L}\p{M}'’-]{1,20}$/u.test(w) ? w : "there";
+};
 const clean = (v: unknown, max: number) => String(v || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
 
 async function tellCoaches(lines: string[], subject = "New free sign-up waiting for approval") {
@@ -115,6 +121,7 @@ async function sendStartLink(name: string, email: string) {
   const token = gl?.properties?.hashed_token;
   if (error || !token) throw new Error("Could not make the link: " + (error?.message || "no link"));
   const link = "https://matchedbtracker.com/reset/#new=1&t=" + encodeURIComponent(token);
+  name = firstName(name);
   const note = "18+ only. Profit is not guaranteed. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.";
   const text = `Hi ${name},\n\nYour free course is ready. Open this link to choose a password and start:\n${link}\n\nThe link works once, for one hour. If it has run out, get a new one at matchedbtracker.com/reset/\n\nDidn't sign up? Ignore this email.\n\n${note}`;
   const html = emailHtml("Your free course is ready", `Hi ${esc(name)}, choose a password and you're in.`, "Start the course", link, [
@@ -171,11 +178,8 @@ Deno.serve(async (req) => {
     const email = clean(body.email, 200).toLowerCase();
     const phone = clean(body.phone, 30);
     const heard = clean(body.heard, 80);
-    const chosenPassword = String(body.password || "");
-    const password = chosenPassword || randomPassword();
     if (!name) return json({ error: "Enter your name" }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address" }, 400);
-    if (chosenPassword && (password.length < 8 || password.length > 72)) return json({ error: "Choose a password of 8 to 72 characters" }, 400);
     if (body.over18 !== true) return json({ error: "You need to be 18 or over" }, 400);
 
     if (visitorOverLimit(req)) return json({ error: "Too many sign-ups right now. Try again later." }, 429);
@@ -187,10 +191,10 @@ Deno.serve(async (req) => {
     const instant = await instantOn();
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email,
-      password,
+      password: randomPassword(), // never one from the request, or someone could open an account on another person's email and keep the password
       email_confirm: true,
       user_metadata: { display_name: name, full_name: name },
-      app_metadata: { plan: "free", pending: !instant, set_password: !chosenPassword },
+      app_metadata: { plan: "free", pending: !instant, set_password: true },
     });
     if (createErr || !created?.user) {
       // Same answer either way, so the form can't be used to find out who has an account
@@ -243,7 +247,7 @@ Deno.serve(async (req) => {
       "Heard of us: " + (heard || "not given"),
       instant ? "Nothing to do. You can follow their progress on the Leads tab." : "Open the coach dashboard, Leads tab, and press Approve.",
     ], instant ? "New free course sign-up" : undefined).catch(() => {});
-    return json({ ok: true });
+    return json({ ok: true, instant }); // exactly what an email we already know gets
   } catch (_e) {
     return json({ error: "Something went wrong. Try again." }, 500);
   }
