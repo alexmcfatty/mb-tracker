@@ -38,6 +38,26 @@ function randomPassword() {
   return btoa(String.fromCharCode(...b));
 }
 
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// The app's look for an email: dark card, white button, ProfitLab logo. Tables and inline styles because mail apps
+// ignore most other styling. Everything passed in except the link must already be safe to put in HTML.
+function emailHtml(title: string, intro: string, button: string, link: string, notes: string[]) {
+  const font = "font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#0a0b0e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a0b0e" style="background:#0a0b0e"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
+<tr><td style="padding:0 4px 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="https://matchedbtracker.com/icon-192.png?v=3" width="34" height="34" alt="" style="display:block;border-radius:10px"></td><td style="${font}padding-left:10px;font-size:20px;font-weight:800;letter-spacing:-.6px;color:#ffffff">Profit<span style="color:#ff4a3d">Lab</span></td></tr></table></td></tr>
+<tr><td bgcolor="#15171c" style="${font}background:#15171c;border:1px solid #292d35;border-radius:22px;padding:30px 26px">
+<div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.6px;color:#f6f7f9">${title}</div>
+<div style="font-size:16px;line-height:1.6;color:#d9dce1;padding:12px 0 24px">${intro}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#f1f3f6" style="background:#f1f3f6;border-radius:14px"><a href="${esc(link)}" style="${font}display:block;padding:16px 20px;font-size:16px;font-weight:700;color:#0b0c0e;text-decoration:none">${button}</a></td></tr></table>
+${notes.map((n, i) => `<div style="font-size:14px;line-height:1.6;color:#aab0ba;padding-top:${i ? 12 : 24}px">${n}</div>`).join("")}
+</td></tr>
+<tr><td style="${font}padding:20px 6px 0;font-size:13px;line-height:1.6;color:#969ca7">Please do not reply to this email, it is not monitored.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -67,10 +87,15 @@ Deno.serve(async (req) => {
   if (link.user?.app_metadata?.offers !== true) return json({ ok: true }); // some other account: leave it alone
   const url = `https://matchedbtracker.com/offers/#t=${encodeURIComponent(link.properties.hashed_token)}`;
   const text = `Here is your link to Deposit offers. Open it and choose a password:\n\n${url}\n\nIt works once and expires soon. If you did not ask for this, ignore this email.\n\n18+ only. Gambling Help Online is free, 24/7: 1800 858 858.`;
+  const html = emailHtml("Your Deposit offers link", "Open it and choose a password.", "Open Deposit offers", url, [
+    "It works once and expires soon. If you did not ask for this, ignore this email.",
+    "18+ only. Gambling Help Online is free, 24/7: 1800 858 858.",
+  ]);
+  const from = Deno.env.get("WELCOME_FROM") || "";
   const sent = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: Deno.env.get("WELCOME_FROM"), to: [email], subject: "Your Deposit offers link", text }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "Your Deposit offers link", text, html }),
   });
   if (!sent.ok) return json({ error: "Could not send the email. Try again." }, 502);
   return json({ ok: true });
