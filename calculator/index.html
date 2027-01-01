@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bonus bet calculator for Australia | ProfitLab</title>
+<title>Matched betting calculator Australia: bonus bets and lay bets | ProfitLab</title>
 <meta name="description" content="Work out how much to bet on the other side of a bonus bet and what you keep. Covers a second bookie or a lay bet, with commission. Free, no sign-up.">
 <link rel="canonical" href="https://matchedbtracker.com/calculator/">
 <meta property="og:type" content="website">
@@ -26,13 +26,13 @@
 <body class="site" data-page="calculator">
 <header><div class="wrap"><a class="brand" href="/">Profit<b>Lab</b></a><a class="opt" href="/guide/">Guide</a><a class="opt" href="/calculator/">Calculator</a><a href="/?signin=">Student sign in</a></div></header>
 <main class="wrap">
-<h1>Bonus bet calculator</h1>
+<h1>Matched betting and bonus bet calculator</h1>
 <p class="lead">Type in the prices you can see. It tells you how much to put on the other side, and what you keep whichever way it goes. Free, for Australian decimal odds, no sign-up.</p>
 <div class="calc" id="calc">
 <div class="seg" role="group" aria-label="Type of bet"><button type="button" data-k="type" data-v="bonus" aria-pressed="true">Bonus bet</button><button type="button" data-k="type" data-v="cash" aria-pressed="false">Normal bet</button></div>
 <div class="seg" role="group" aria-label="How you cover the other side"><button type="button" data-k="how" data-v="hedge" aria-pressed="true">Second bookie</button><button type="button" data-k="how" data-v="lay" aria-pressed="false">Betting exchange</button></div>
 <p class="muted" id="note" style="margin:14px 0 0"></p>
-<div class="fields"><div id="f-stake"><label for="stake" id="l-stake">Bonus bet amount ($)</label><input type="number" inputmode="decimal" id="stake" min="1" step="0.01" value="100"></div><div id="f-back"><label for="back" id="l-back">Odds for the bonus bet</label><input type="number" inputmode="decimal" id="back" min="1.01" step="0.01" value="2.80"></div><div id="f-other"><label for="other" id="l-other">Odds for the other side</label><input type="number" inputmode="decimal" id="other" min="1.01" step="0.01" value="1.48"></div>
+<div class="fields"><div id="f-stake"><label for="stake" id="l-stake">Bonus bet amount ($)</label><input type="number" inputmode="decimal" id="stake" min="1" step="0.01" value="100"></div><div id="f-back"><label for="back" id="l-back">Odds for the bonus bet</label><input type="number" inputmode="decimal" id="back" min="1.01" step="0.01" value="3.00"></div><div id="f-other"><label for="other" id="l-other">Odds for the other side</label><input type="number" inputmode="decimal" id="other" min="1.01" step="0.01" value="1.40"></div>
 <div id="f-comm"><label for="comm">Exchange commission</label><select id="comm"><option value="10">10% (NSW/ACT racing, NRL)</option><option value="8">8% (other Aus racing)</option><option value="6">6% (most sports)</option><option value="5">5%</option><option value="2">2%</option><option value="0">0%</option></select></div></div>
 <div class="answer" aria-live="polite">
 <div id="out"><div id="do" class="muted"></div><div class="big" id="second"></div><p class="muted" id="liab" style="margin:0"></p>
@@ -50,6 +50,7 @@
 <p>With a <b>second bookie</b>, you back the opposite side there. It only works when there are exactly two results, so no draws. With a <b>betting exchange</b>, you bet against your own selection, called a <a href="/lay-betting/">lay bet</a>. That works for racing and anything else with more than two runners.</p>
 <h3>Commission</h3>
 <p>An exchange takes a cut of your net winnings. The rates listed are the ones reported for Betfair Australia in December 2026. They differ by sport and state and they change, so check the market you are betting in.</p>
+<p>Not using an exchange? <a href="/without-betfair/">Here is how to pick the match and the prices</a>.</p>
 <h2>The formulas</h2>
 <div class="tw"><table><thead><tr><th>Bet</th><th>Covering at a second bookie</th><th>Laying on an exchange</th></tr></thead><tbody>
 <tr><td><b>Bonus bet</b></td><td>bonus × (odds − 1) ÷ other odds</td><td>bonus × (odds − 1) ÷ (lay odds − commission)</td></tr>
@@ -62,12 +63,12 @@
 <ul class="links"><li><a href="/practice/"><b>Practice with pretend money</b><span>Do both bets yourself in two minutes.</span></a></li><li><a href="/bonus-bets/"><b>How bonus bets work</b><span>Which odds keep the most, in a table.</span></a></li><li><a href="/deposit-bonus/"><b>Deposit bonuses and turnover</b><span>What a deposit match really asks for, with a calculator.</span></a></li></ul>
 </main>
 <footer><div class="wrap wide">
-<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/glossary/">Glossary</a><a href="/join/">Free course</a></p>
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/is-matched-betting-worth-it/">Is it worth it</a><a href="/without-betfair/">Without Betfair</a><a href="/matched-betting-vs-arbitrage/">Matched betting vs arbitrage</a><a href="/home-loan-and-centrelink/">Home loans and Centrelink</a><a href="/glossary/">Glossary</a><a href="/join/">Free course</a></p>
 <p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
 <p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
 </div></footer>
 <script src="/site.js?v=3"></script>
-<script src="/calculator/calc.js?v=1"></script>
+<script src="/calculator/calc.js?v=2"></script>
 </body>
 </html>
