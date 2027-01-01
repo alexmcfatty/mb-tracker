@@ -1984,7 +1984,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=10';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=11';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -1993,6 +1993,7 @@ function renderOdds(){
     key:'mb_odds_prefs', // on this device only, not part of the synced data
     bookies:()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.name),
     kelly:(odds,fair)=>calcKellyStake(odds,fair),
+    money:()=>{const bal=ls(K.balances,{});return ls(K.bookies,[]).filter(b=>b.active).map(b=>({name:b.name,bal:bal[b.id]||0}))}, // read only
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
     load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
