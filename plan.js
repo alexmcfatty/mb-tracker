@@ -148,10 +148,11 @@ function build(d){
     const at=new Map();bets.filter(b=>b.result!=='Void').forEach(b=>{const l=at.get(b.bookieId);l?l.push(b):at.set(b.bookieId,[b])});
     const behind=bookies.map(k=>{const x=at.get(k.id)||[],p=x.filter(b=>b.betCategory==='promo').length,n=x.filter(b=>b.betCategory==='non-promo').length;
       return{k,gap:p-n,ok:!p||n/p>=0.95,live:x.some(b=>b.date&&since(b.date)<=14)}}).filter(r=>!r.ok&&r.live).sort((x,y)=>y.gap-x.gap);
-    if(behind.length)behindRow={k:'Place',t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'. One today is enough.',mins:5,btn:'Log one',go:"nextGo('log','non-promo')"};
+    // Someone a long way behind isn't keeping non-promos level, so it isn't put in front of them every day
+    if(behind.length&&behind[0].gap<=10)behindRow={k:'Place',t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'. One today is enough.',mins:5,btn:'Log one',go:"nextGo('log','non-promo')"};
   }
   const noBsp=bets.filter(b=>b.betCategory==='non-promo'&&!b.bsp&&b.result!=='Pending'&&b.result!=='Void'&&b.date&&since(b.date)<=14);
-  if(noBsp.length)bsp={k:'Track',t:plural(noBsp.length,'non-promo')+' missing a BSP',d:'Without it the bet counts as no EV.',mins:Math.min(10,noBsp.length),btn:'Add',go:"nextGo('history','non-promo')"};
+  if(noBsp.length&&noBsp.length<=10)bsp={k:'Track',t:plural(noBsp.length,'non-promo')+' missing a BSP',d:'Without it the bet counts as no EV.',mins:Math.min(10,noBsp.length),btn:'Add',go:"nextGo('history','non-promo')"};
 
   // ── Looking back, and learning ──
   const audit=d.audit&&d.audit.due?{k:'Review',t:d.audit.t,d:d.audit.d,mins:2,btn:d.audit.btn,go:d.audit.go}:null;
