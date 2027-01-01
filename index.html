@@ -1064,11 +1064,12 @@ function seeded(storageKeys){
 // bonus were saved as two separate facts, two devices changing the same bonus could leave them disagreeing. So the saved row
 // for a balance leaves those amounts out, and every copy of the account adds up "the rest + the winnings on its bonuses".
 // The full file in user_data still has the whole balance, as the app does (tracker_blob and tracker_items do the same sum).
+// s.won remembers what each bonus added when last seen here. If a bonus goes missing from this device by a fault, the balance
+// still has its winnings in it, so they still count until the bonus has been fetched again.
 function wins(s){
-  const list=open('bonuses'),m=s.m.bonuses||{};
-  // Bonuses this device should have are missing, so they will be fetched again. Until then, what they came to last time
-  if(!list||Object.keys(m).some(i=>m[i][0]!==''&&!list.has(i)))return s.wins||{};
-  const w={};list.forEach(b=>{if(b.bookieId&&typeof b.balAdj==='number')w[b.bookieId]=(w[b.bookieId]||0)+b.balAdj});
+  const won=s.won=s.won||{},w={};
+  (open('bonuses')||new Map()).forEach((b,i)=>{if(b.bookieId&&typeof b.balAdj==='number'&&b.balAdj)won[i]=[b.bookieId,b.balAdj];else delete won[i]});
+  for(const i in won)w[won[i][0]]=(w[won[i][0]]||0)+won[i][1];
   return w;
 }
 const shift=(map,w,sign)=>{for(const x in w){const v=map.get(x),c=Math.round(w[x]*100);if(c&&(v===undefined?sign>0:typeof v==='number'))map.set(x,Math.round((v||0)*100+sign*c)/100)}return map};
@@ -1094,6 +1095,7 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
         // Changed here and not sent when the account moved, or since the device lost its copy: this one is newer. Checkpoints stay the coach's
         if(!known&&here!==undefined&&hh!==hr&&!LOGGED.has(k)&&_unsent.has(K[k])&&(s.seed&&s.seed[k]||{})[r.id]!==hh&&!(k==='settings'&&(r.id==='checkpoint'||r.id==='cpDone'))){m[r.id]=['?',r.seq,r.pos];continue}
       }else if(r.sent!==undefined&&hh!==r.sent){m[r.id]=[hr,r.seq,r.pos];continue}   // edited again while this was being sent
+      if(k==='bonuses'&&r.deleted&&s.won)delete s.won[r.id];   // really gone, so its winnings go too
       if(hh!==hr){if(r.deleted)map.delete(r.id);else map.set(r.id,r.data);touched=true}
       m[r.id]=[hr,r.seq,r.pos];
     }
@@ -1113,9 +1115,9 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
       if(cut){close(k,map);changed=true}}
     delete s.seed;
   }
-  s.wins=wins(s);
+  const won=wins(s);
   if(bt||bals){
-    const was=localStorage.getItem(K.balances);close('balances',shift(bm,s.wins,1));
+    const was=localStorage.getItem(K.balances);close('balances',shift(bm,won,1));
     if(hash(raw('balances'))===hash(was===null?null:JSON.parse(was)))was===null||localStorage.setItem(K.balances,was);else changed=true;
   }
   if(!answer)rows.forEach(r=>{if(r.seq>s.since)s.since=r.seq});
@@ -1125,7 +1127,7 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
 
 // What is different here from what the server last had
 function pending(id){
-  const s=state(id),out=[],mine=touched();let refetch=false;
+  const s=state(id),out=[],mine=touched(),won=JSON.stringify(s.won);let refetch=false;
   for(const k of [...LISTS,...FIELDS,...WHOLE]){
     const map=k==='balances'?rest(s):open(k),m=s.m[k]||{};
     if(!map){if(Object.values(m).some(x=>x[0]!==''))refetch=true;continue}   // this device lost its copy: fetch it, never treat it as deleted
@@ -1137,7 +1139,8 @@ function pending(id){
     if(SOFT.has(k)||(!mine.has(K[k])&&gone.length>5&&gone.length>map.size)){refetch=true;gone.forEach(i=>delete m[i]);continue}
     gone.forEach(i=>out.push({kind:k,id:i,data:null,pos:m[i][2],deleted:true,base:m[i][1],at:new Date().toISOString(),h:''}));
   }
-  if(refetch){s.since=0;for(const k in s.m)if(!open(k))delete s.m[k];put(s)}
+  if(refetch){s.since=0;for(const k in s.m)if(!open(k))delete s.m[k]}
+  if(refetch||JSON.stringify(s.won)!==won)put(s);
   return{out,refetch};
 }
 // No answer at all is the same as no signal: stop waiting and try again later

@@ -203,7 +203,7 @@ end $$;
 --   Whatever doesn't count is kept in tracker_history as lost.
 create or replace function public.tracker_file_written()
 returns trigger language plpgsql security definer set search_path = '' set enable_nestloop = off as $$
-declare s bigint; top double precision; own boolean; coach boolean; n int;
+declare s bigint; top double precision; own boolean; coach boolean; n int; unsure text[] := '{}';
 begin
   if current_setting('tracker.from_rows',true) = 'on' then return new; end if;
   if not exists (select 1 from public.tracker_accounts a where a.user_id = new.user_id and a.mode = 'new') then return new; end if;
@@ -217,6 +217,15 @@ begin
   if new.data is null or jsonb_typeof(new.data) <> 'object' or new.data = '{}'::jsonb then
     new.data := public.tracker_file(new.user_id, case when tg_op = 'UPDATE' then old.data end); return new; end if;
   select coalesce(max(r.pos),0) into top from public.tracker_rows r where r.user_id = new.user_id;
+  -- An old app that has lost a won bonus still has its winnings in the balance, and they would be counted twice. So that
+  -- bookie's balance is left alone when the app has no bonuses at all, or when its balance is the one already saved
+  if own then
+    select coalesce(array_agg(distinct r.data->>'bookieId'),'{}') into unsure from public.tracker_rows r
+      where r.user_id = new.user_id and r.kind = 'bonuses' and not r.deleted and jsonb_typeof(r.data->'balAdj') = 'number' and r.data->'balAdj' <> '0'
+        and r.id not in (select b.v->>'id' from jsonb_array_elements(case when jsonb_typeof(new.data->'bonuses')='array' then new.data->'bonuses' else '[]' end) b(v) where b.v->>'id' is not null)
+        and (coalesce(new.data->'bonuses','[]') in ('[]','null')
+          or new.data->'balances'->(r.data->>'bookieId') = (select d.data->'balances'->(r.data->>'bookieId') from public.user_data d where d.user_id = new.user_id));
+  end if;
   with i as (select distinct on (x.kind, x.id) x.* from public.tracker_items(new.data) x order by x.kind, x.id, x.pos),
   d as (   -- everything that differs, and whether this version of it has been here before
     select i.kind, i.id, i.data, i.at, i.pos, r.id is null as fresh, r.pos rpos, r.changed_at, r.data ? 'updatedAt' as timed,
@@ -226,8 +235,9 @@ begin
       where r.id is null or r.deleted or r.data is distinct from i.data
   ), e as (
     select d.*, case
-        when not own or d.fresh then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
+        when not own or (d.fresh and not (d.kind = 'balances' and d.id = any(unsure))) then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
         when d.kind = 'settings' and d.id in ('checkpoint','cpDone') then coach
+        when d.kind = 'balances' and d.id = any(unsure) then false
         when d.kind in ('settings','balances','bankBals','btypes','agentProfile') then true
         when d.at is null and not coalesce(d.timed,false) then not d.stale
         else coalesce(d.at,'-infinity') > coalesce(d.changed_at,'-infinity') end as counts from d
