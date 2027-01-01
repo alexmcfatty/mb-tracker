@@ -2355,8 +2355,9 @@ function renderNext(bets,bonuses,cfg){
   const audit=none?null:window.SelfAudit?SelfAudit.row(bets):null;   // audit.js: last week's self-audit, or a look at this week
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
   let h,n;
-  if(window.Plan){const p=Plan.build(Plan.read(bets,bonuses,cfg));n=p.items.length;h=Plan.html(p,canAct)+'<div class="pl-rest">'}   // plan.js: today's plan, in order
-  else{
+  // plan.js: today's plan, in order. If it ever trips on an odd record, the old list shows instead and the rest of Home still draws
+  try{if(window.Plan){const p=Plan.build(Plan.read(bets,bonuses,cfg));n=p.items.length;h=Plan.html(p,canAct)+'<div class="pl-rest">'}}catch(er){h='';console.error(er)}
+  if(!h){if(none){pill.hidden=true;return}
     const rows=nextSteps(bets,bonuses,cfg);if(audit&&audit.due)rows.unshift(audit);n=rows.length;
     h='<h3 style="margin-bottom:2px">Do this next</h3>'+(rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>')+'<div>';
   }
