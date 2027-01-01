@@ -246,7 +246,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
   .lwrap.cards td:empty{display:none}
   .lwrap.cards tr{gap:10px 12px;padding:15px 14px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
   .lwrap.cards tr td,.lwrap.cards .lrow:hover td{background:none}.lwrap.cards .lrow.joined{border-color:color-mix(in srgb,var(--g) 35%,transparent)}
-  .lwrap.cards .c-name{font-size:15px}.lwrap.cards .lstat-sel{font-size:13px;min-height:38px;padding:7px 10px}
+  .lwrap.cards .c-name{font-size:15px}.lwrap.cards .lstat-sel{padding:7px 10px}
   #view-leads tr{display:grid;grid-template-columns:minmax(0,1fr) auto}
   #view-leads .c-name{order:-2}#view-leads .c-status{order:-1}#view-leads .c-contact{grid-column:1/-1;color:var(--tx2)}#view-leads .c-date{order:2;text-align:right;color:var(--tx5);font-size:12px}#view-leads .c-src{order:1;color:var(--tx4);font-size:12px}
   #view-leads .c-name .free-st{min-width:0!important;margin-right:-130px}#view-leads .c-name .free-st>.btn{margin-top:4px}
@@ -260,7 +260,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(max-width:680px){.emp-tiles{grid-template-columns:1fr 1fr;gap:10px}.emp-tile{padding:15px}.emp-val{font-size:19px}.header{flex-wrap:wrap;gap:8px 12px;padding-top:9px;padding-bottom:9px}.btn-xs,.btn-sm{min-height:38px;padding:8px 13px;font-size:12px}.mclose{top:4px;right:6px;width:44px;height:44px}.cp-row{flex-wrap:wrap}.d-more summary{padding:8px 0;margin-bottom:0}summary.btn{display:inline-flex;align-items:center}
   .content{padding:16px 14px}#lrefresh,.hide-s{display:none}.pcell .no{display:none}
-  .lbar input[type=text]{width:auto;flex:1 0 100%}.lbar select{flex:1;min-width:0;font-size:13px!important;padding-left:11px!important}.lbar{gap:9px}#view-students .lbar select:first-of-type{flex:1 0 100%}.seg{display:flex}.seg button{flex:1;padding:10px 6px}.lbar label{flex:1 0 100%;min-height:32px}.cpbox>b{flex:1 0 70%}.cpbox .btn{flex:1}
+  .lbar input[type=text]{width:auto;flex:1 0 100%}.lbar select{flex:1;min-width:0;padding-left:11px!important}.lbar{gap:9px}#view-students .lbar select:first-of-type{flex:1 0 100%}.seg{display:flex}.seg button{flex:1 1 auto;padding:10px 6px}.lbar label{flex:1 0 100%;min-height:32px}.cpbox>b{flex:1 0 70%}.cpbox .btn{flex:1}
   .lstats{grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:5px}.lstats.four{grid-template-columns:repeat(4,1fr)}.lstats .lstat{border:0;background:none;box-shadow:none;padding:11px 10px}.lstat-v{font-size:16px}.lstat-l{font-size:11px}
   .sc{flex-wrap:wrap;gap:12px;padding:15px 14px;align-items:flex-start}.sc-main{flex:1 1 60%}.sc-side{width:100%;gap:12px}.sc-pnl{text-align:left}.sc-pnl small{display:inline;margin-left:5px}.sc-side .btn{margin-left:auto}
   .stbar-l{width:62px}.stbar-v{width:128px}
@@ -277,8 +277,8 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=8">
-<script src="/keyboard.js?v=3"></script>
+<link rel="stylesheet" href="/look.css?v=9">
+<script src="/keyboard.js?v=4"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
@@ -662,7 +662,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div><b>Win:</b> <span id="hi-win"></span></div>
       <div id="hi-note-row" style="margin-top:6px"><b>Worth knowing:</b> <span id="hi-note"></span></div>
       <div class="lform" style="margin-top:14px"><label for="hi-text">Rough opener, make it your own</label><textarea id="hi-text" style="min-height:110px"></textarea></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
         <button class="btn btn-p" style="padding:10px 16px" onclick="copyHi()">Copy</button>
         <button class="btn btn-s" style="padding:10px 16px" onclick="openHi(_hi.id,true)">Another one</button>
         <button class="btn btn-s" style="padding:10px 16px" onclick="doneHi()">I've messaged them</button>
