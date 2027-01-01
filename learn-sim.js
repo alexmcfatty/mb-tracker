@@ -67,7 +67,7 @@
     close();
     root=h('div','position:fixed;inset:0;z-index:9000;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch');
     root.setAttribute('role','dialog');root.setAttribute('aria-label','Practice: pick the lay');
-    const top=h('div','position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--bdr);display:flex;justify-content:space-between;align-items:center;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))');
+    const top=h('div','position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--bdr);display:flex;justify-content:space-between;align-items:center;padding:12px 16px;padding-top:max(12px,var(--sat))');
     top.append(h('div','font-weight:700;font-size:14px','Practice: pick the lay'));
     const x=btn('Close',close);x.style.width='auto';x.style.textAlign='center';top.append(x);
     body=h('div','max-width:560px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px');
