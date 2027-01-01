@@ -193,7 +193,7 @@ body.light .modal{background:#0b0c0e59}
   #learn-practice-row{flex-wrap:wrap;gap:10px!important;margin-top:14px!important}#learn-practice-row .btn{flex:1 1 40%;min-height:48px}#learn-tour-row .btn{width:100%;min-height:48px}
   #agent-msgs>div>div{max-width:92%!important;font-size:15px!important}
   #agent-input{min-height:46px;field-sizing:content;max-height:130px;border-radius:16px!important}#agent-send-btn{height:46px!important;border-radius:16px}
-  #agent-hint{display:none}#agent-seen{font-size:11.5px!important;line-height:1.35}#agent-foot button{font-size:12px!important;padding:6px 0!important;white-space:nowrap}
+  #agent-hint{display:none}#agent-seen{white-space:nowrap}#agent-foot{flex-wrap:wrap;row-gap:0!important}#agent-left:not(:empty){order:-1;flex-basis:100%}#agent-foot button{font-size:12px!important;padding:6px 0!important;white-space:nowrap}
   #tab-balances .content>div:first-child{flex-direction:column-reverse}#total-outlay-box{align-items:flex-start!important}
   #tab-balances>.content{padding-left:0;padding-right:0}#tab-balances .btn-xs{padding:9px 12px}
   #bal-search{max-width:none!important;flex:1 0 100%}
