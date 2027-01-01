@@ -107,15 +107,16 @@
     return bonus?{bonus,s,hedge,ifA:r2(hedge*(oa-1)),ifB:r2(s*(ob-1)-hedge)}
       :{bonus,s,hedge,ifA:r2(s*oa-s-hedge),ifB:r2(hedge*ob-hedge-s)};
   }
+  const even=id=>id==='deposits'&&!!C.books.even, maxLoss=()=>C.books.maxLoss||0.065;
   function check(id,oa,ob){
     if(!(oa>1&&ob>1))return{bad:'Type both prices',why:'They look like 1.52 or 2.50.'};
     if(oa>=10||ob>=30)return{bad:'Did a decimal point go missing?',why:'Prices look like 1.52 or 2.50, not 152 or 250.'};
-    if(oa>ob)return{bad:'Are these the right way round?',why:'The favourite is the team with the lower price.',swap:true};
+    if(oa>ob&&!even(id))return{bad:'Are these the right way round?',why:'The favourite is the team with the lower price.',swap:true};
     const w=work(id,oa,ob),worst=Math.min(w.ifA,w.ifB),tip=w.bonus?C.tips.bonus.replace('{bookie}',bonusOf(id).at.name):C.tips.cash;
     // Two prices that add up to less than this nearly always mean a draw is possible, or a slip of the finger
     if(1/oa+1/ob<0.97)return{bad:'Those prices look too good',why:'Check two things. Is there a third option called Draw? If so, find another match. Or did a decimal point go missing, like 15.2 for 1.52?'};
     if(!w.bonus&&(oa<A().minPrice||ob<B().minPrice))return{bad:'Not this one',why:tip};
-    if(w.bonus?worst/w.s<0.48:-worst/(w.s+w.hedge)>0.065)return{bad:'Not this one',why:'You would give up too much at these prices. '+tip};
+    if(w.bonus?worst/w.s<0.48:-worst/(w.s+w.hedge)>maxLoss())return{bad:'Not this one',why:'You would give up too much at these prices. '+tip};
     if(w.bonus){
       const bal=balances(),c=bonusOf(id).cashAt.name,pot=Object.values(bal).reduce((a,b)=>a+Math.max(0,b),0);
       if(w.hedge>Math.max(pot,needFor(id)))return{bad:'This one needs too much cash',why:'You would have to put '+money(w.hedge)+' on the favourite. '+tip};
@@ -200,6 +201,7 @@
   const SPOT=[{k:'draw',p:[['Lions',1.9],['Draw',3.4],['Bears',4.1]],no:'This one has a Draw',why:'If it\'s a draw, both your bets lose. Skip any match with a third option.'},
     {k:'far',p:[['Sharks',1.08],['Crows',8]],no:'These two are too far apart',why:'The favourite\'s price is too low. You want about 1.50, not 1.08.'},
     {k:'yes',p:[['Kings',1.52],['Hawks',2.53]]}];
+  const spots=()=>C.books.even?[SPOT[0],{...SPOT[1],why:'You want both prices close to 1.90, not 1.08 and 8.00.'},{k:'yes',p:[['Kings',1.88],['Hawks',1.92]]}]:SPOT;
   const WORDS=[['Price','The number next to a team, also called the odds. Bet $10 at 2.50 and you get $25 back if they win.'],['Favourite','The team more likely to win. It has the lower price.'],['Head to Head','A bet on who wins. Some apps call it Match Winner.'],['Bonus bet','Like a gift card. If it wins you keep the winnings, but not the bonus itself.'],['Settled','The match is over and the app has paid out.'],['Withdraw','Move money from the app back to your bank.']];
 
   // ── Each kind of screen ──
@@ -233,21 +235,21 @@
         +(draw?`<div class="fc-opt"><b>Move your own money across</b><p>Withdraw ${money(short)} from ${other}, wait for it to reach your bank, then put it into ${T}. It can take a day or more, so start now. <b>First check in ${other} that withdrawing won't cancel your bonus.</b></p>${btn('I\'ve withdrawn it, now waiting',`fcSent('${s.pair}',1)`)}${btn(`It's already in ${T}`,`fcMoved('${other}','${T}',${short})`,'fc-alt')}</div>`:'')
         +`<div class="fc-opt"><b>${draw?'Or add':'Add'} ${money(short)} from your bank</b><p>${draw?'Faster, but it\'s extra money in until you finish. Skip this if you\'d miss it.':'It stays in your own account, and you take it out at the end with the rest.'}</p>${btn(`I've added ${money(short)}`,`fcMoved('','${T}',${short})`,draw?'fc-alt':'fc-go')}</div>`;
     },
-    spot(){return head('Which match would you pick?','A quick practice. You want two teams, <b>no draw</b>, and prices around <b>1.50</b> and <b>2.50</b>.')
-      +`<div class="fc-spot">${SPOT.map(m=>`<button type="button" data-k="${m.k}" onclick="fcSpot('${m.k}')">${m.p.map(([n,v])=>`<span>${n}<b>${v.toFixed(2)}</b></span>`).join('')}</button>`).join('')}</div><div class="fc-spot-out" role="status"></div>`
+    spot(){return head('Which match would you pick?','A quick practice. You want two teams, <b>no draw</b>, and '+(C.books.even?'both prices close to <b>1.90</b>.':'prices around <b>1.50</b> and <b>2.50</b>.'))
+      +`<div class="fc-spot">${spots().map(m=>`<button type="button" data-k="${m.k}" onclick="fcSpot('${m.k}')">${m.p.map(([n,v])=>`<span>${n}<b>${v.toFixed(2)}</b></span>`).join('')}</button>`).join('')}</div><div class="fc-spot-out" role="status"></div>`
       +acts(btn('Find a real one','fcNext()'))+WORDBTN;},
     find(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null;
       const fav=b?x.cashAt:A(),dog=b?x.at:B();
       const o=['deposits',...bonusOrder()],was=o[o.indexOf(s.pair)-1],before=was&&(was==='deposits'?A():bonusOf(was).cashAt);
       return head(b?'Find another match':'Find a match',b?'Same as last time: basketball, Head to Head, the same match in both apps.':C.tips.sport)
       +(before&&before!==fav?`<div class="fc-swap">${ICO.two}<span><b>The apps swap this time.</b> Now the favourite is on ${fav.name}.</span></div>`:'')
-      +`<div class="fc-look"><div class="fc-look-h">What you're looking for</div><div class="fc-look-r ${col(s.pair,'a')}"><span>Favourite, the lower price<small>on ${fav.name}</small></span><b>${b?C.tips.favBonus:A().minPrice.toFixed(2)+' or more'}</b></div>
-        <div class="fc-look-r ${col(s.pair,'b')}"><span>Other team, the higher price<small>on ${dog.name}</small></span><b>${b?C.tips.dogBonus:B().minPrice.toFixed(2)+' or more'}</b></div></div>`
-      +(b?'':`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>Same match</span><span>Head to Head</span></div>`)+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon.',b?'Close to these prices is fine. We check it next.':'Neither price can be lower than these. A bit higher is fine.'],1)
+      +`<div class="fc-look"><div class="fc-look-h">What you're looking for</div><div class="fc-look-r ${col(s.pair,'a')}"><span>${even(s.pair)?'One team':'Favourite, the lower price'}<small>on ${fav.name}</small></span><b>${b?C.tips.favBonus:A().minPrice.toFixed(2)+' or more'}</b></div>
+        <div class="fc-look-r ${col(s.pair,'b')}"><span>${even(s.pair)?'The other team':'Other team, the higher price'}<small>on ${dog.name}</small></span><b>${b?C.tips.dogBonus:B().minPrice.toFixed(2)+' or more'}</b></div></div>`
+      +(b?'':`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>Same match</span><span>Head to Head</span></div>`)+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon.',b?'Close to these prices is fine. We check it next.':even(s.pair)?'You want two teams about as good as each other, so both prices are close to 1.90.':'Neither price can be lower than these. A bit higher is fine.'],1)
       +acts(btn('I found one','fcNext()'),btn("I can't find one","fcHelp('find')",'fc-alt'))+WORDBTN;},
     prices(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null,m=(S.m[s.pair]||{}).d||S.m[s.pair]||{},fav=b?x.cashAt.name:A().name,dog=b?x.at.name:B().name;
       const f=(t,l,bk,n,p,e)=>`<div class="fc-in ${col(s.pair,t)}"><div class="fc-in-h">${l} <span>on ${bk}</span></div><label>Team or player<input id="fc-n${t}" maxlength="24" autocomplete="off" oninput="fcLive('${s.pair}')" placeholder="like ${t==='a'?'Kings':'Hawks'}" value="${esc(n||'')}"></label><label>Price<input id="fc-o${t}" inputmode="decimal" oninput="fcLive('${s.pair}')" autocomplete="off" placeholder="like ${e}" value="${esc(p||'')}"></label></div>`;
-      return head('Type in what you found','Copy the two prices exactly as you see them right now.')+f('a','Favourite, the lower price',fav,m.na,m.oa,b?'1.54':'1.52')+f('b','Other team, the higher price',dog,m.nb,m.ob,b?'2.50':'2.53')
+      return head('Type in what you found','Copy the two prices exactly as you see them right now.')+f('a',even(s.pair)?'One team':'Favourite, the lower price',fav,m.na,m.oa,b?'1.54':even(s.pair)?'1.90':'1.52')+f('b',even(s.pair)?'The other team':'Other team, the higher price',dog,m.nb,m.ob,b?'2.50':even(s.pair)?'1.90':'2.53')
         +meter(s.pair)+'<div class="fc-verdict" role="status"></div>'+acts(btn('Check my match',`fcCheck('${s.pair}')`));},
     same(s){const w=work(s.pair,S.m[s.pair].oa,S.m[s.pair].ob),lo=Math.min(w.ifA,w.ifB);
       return `<div class="fc-pass">${tick}<b>This match works</b></div>`+head('Get both apps ready',(w.bonus?`Whoever wins, you should end up about <b>${about(lo)} ahead</b> on this one.`:`About <b>${about(-lo)}</b> unlocks <b>${money(A().bonus+B().bonus)}</b> in bonus bets. It costs about the same whoever wins.`))
@@ -295,10 +297,10 @@
   };
   window.fcBeat=n=>{beat=Math.max(0,Math.min(EX.length,beat+n));tapped='';render();window.scrollTo(0,0);};
   window.fcSpot=k=>{
-    const m=SPOT.find(x=>x.k===k),el=$('.fc-spot-out');
+    const m=spots().find(x=>x.k===k),el=$('.fc-spot-out');
     document.querySelectorAll('#tab-course .fc-spot button').forEach(x=>{if(x.dataset.k===k)x.classList.add(m.no?'no':'yes');});
     el.className='fc-spot-out '+(m.no?'no':'yes');
-    el.innerHTML=m.no?`<b>${m.no}</b><p>${m.why} Try another.</p>`:`<b>That's the one</b><p>Two teams, no draw. The favourite is over ${A().minPrice.toFixed(2)} and the other is over ${B().minPrice.toFixed(2)}.</p>`;
+    el.innerHTML=m.no?`<b>${m.no}</b><p>${m.why} Try another.</p>`:`<b>That's the one</b><p>Two teams, no draw. ${C.books.even?'Both prices are close to 1.90.':`The favourite is over ${A().minPrice.toFixed(2)} and the other is over ${B().minPrice.toFixed(2)}.`}</p>`;
   };
   window.fcCopy=async(el,v)=>{try{await navigator.clipboard.writeText(v);el.textContent='Copied';}catch(e){el.textContent='Type '+v;}setTimeout(()=>{if(el.isConnected)el.textContent='Copy';},1600);};
   // Moves as they type, so they can try match after match without pressing anything
@@ -307,7 +309,7 @@
     let at=null,t='Type both prices to see if it works';
     if(oa>1&&ob>1){
       const r=check(id,oa,ob);
-      if(r.ok){const w=Math.min(r.ifA,r.ifB),q=r.bonus?(w/r.s-.5)/.12:1-(-w/(r.s+r.hedge))/.065;at=68+Math.max(0,Math.min(1,q))*28;t=r.short?'Good prices. It needs a bit more cash':'This one works';}
+      if(r.ok){const w=Math.min(r.ifA,r.ifB),q=r.bonus?(w/r.s-.5)/.12:1-(-w/(r.s+r.hedge))/maxLoss();at=68+Math.max(0,Math.min(1,q))*28;t=r.short?'Good prices. It needs a bit more cash':'This one works';}
       else{at=r.swap?34:12;t=r.bad;}
     }
     return `<div class="fc-m-bar${at===null?' off':''}">${at===null?'':`<i style="left:${at}%"></i>`}</div><span class="${at===null?'':at>60?'ok':'no'}">${t}</span>`;
