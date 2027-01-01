@@ -1946,7 +1946,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else{if(window.practiceDot)practiceDot();maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=6';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=7';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }
@@ -2013,7 +2013,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=15';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=16';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;

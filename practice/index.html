@@ -43,5 +43,9 @@
 </div></footer>
 <script src="/site.js?v=3"></script>
 <script src="/practice/practice.js?v=2"></script>
+<script>
+// Opened from inside the free course: they already have an account, so send them back to their step
+if(/[?&]from=course\b/.test(location.search)){const g=document.getElementById('go-join'),s=g&&g.closest('section');if(g){g.href='/';g.textContent='Back to my course';s.querySelector('h2').textContent='Your spot in the course is saved';s.querySelector('p').textContent="Practise as much as you like. It's all pretend money.";}}
+</script>
 </body>
 </html>

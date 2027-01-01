@@ -74,9 +74,23 @@ const admin = createClient(
 type Any = any;
 const kept = new Map<string, { at: number; body: Promise<Any> }>();
 
-let creditsLeft: number | null = null;
+let creditsLeft: number | null = null, creditsAt = 0;
 
-async function call(path: string, key: string, body?: unknown): Promise<Any> {
+// The feed starts the account's one-off free 24 hours by itself once the free credits run out. Only a coach may start that, so
+// on the free plan nothing that costs credits is asked for once they are nearly gone. Asking how many are left is free.
+const SPARE = 40, QUOTE_COST = 25;
+async function spare(key: string, cost: number): Promise<void> {
+  if (isStarter(plan) && Date.now() - planAt < 60000) return;
+  if (creditsLeft !== null && creditsLeft >= 150 && Date.now() - creditsAt < 10 * 60000) return; // plenty a moment ago
+  const p = await getPlan(key, true), left = p.credits_remaining == null ? NaN : Number(p.credits_remaining);
+  if (isStarter(p) || left >= SPARE + cost) return;
+  throw new Error(Number.isFinite(left)
+    ? `Only ${left} free credits left this month. Using them up would start your one-off free 24 hours, so nothing more is read until they reset.`
+    : "Could not check how many credits are left, so nothing was read. Try again soon.");
+}
+
+async function call(path: string, key: string, body?: unknown, meant = false): Promise<Any> {
+  if (path !== "usage" && !meant) await spare(key, body ? QUOTE_COST : 0);
   const ask = () => fetch(FEED + path, {
     method: body ? "POST" : "GET",
     headers: { "X-Api-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -90,7 +104,7 @@ async function call(path: string, key: string, body?: unknown): Promise<Any> {
     if (!/credits_exhausted|daily_limit/.test(why)) { await new Promise((ok) => setTimeout(ok, 1500)); r = await ask(); }
   }
   const left = r.headers.get("x-credits-remaining");
-  if (left !== null && left !== "") creditsLeft = Number(left);
+  if (left !== null && left !== "") { creditsLeft = Number(left); creditsAt = Date.now(); }
   if (!r.ok) {
     const text = await r.text();
     console.error("odds feed", path.split("?")[0], r.status, text.slice(0, 300));
@@ -268,7 +282,7 @@ Deno.serve(async (req) => {
     if (body.usage === true) return key ? json(planOut(await getPlan(key, true))) : noKey();
     if (body.start === true) {
       if (!key) return noKey();
-      if (!isStarter(await getPlan(key, true))) await call("promos?sport=nba", key).catch((e) => { if (!/boosts/.test(e.message)) throw e; });
+      if (!isStarter(await getPlan(key, true))) await call("promos?sport=nba", key, undefined, true).catch((e) => { if (!/boosts/.test(e.message)) throw e; });
       return json(planOut(await getPlan(key, true)));
     }
     if (body.watch) {

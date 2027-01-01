@@ -731,7 +731,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   async function getQuote(){
     const legs=comboLegs().filter(Boolean),key=legs.map(l=>l.id).sort().join('&'),d=detail;if(legs.length<2||(quotes[key]&&quotes[key].busy))return;
     const q=quotes[key]={busy:true};draw();again('quote');
-    try{const r=await host.quote(legs[0].g.id,legs.map(l=>l.side.ref));if(r.credits_left!=null)left=r.credits_left;q.t=Date.now();q.res={quoted:(r.quoted||[]).filter(x=>x.price>1),refused:r.refused||[]}}
+    try{if(!await enough(25))throw new Error(lowMsg());const r=await host.quote(legs[0].g.id,legs.map(l=>l.side.ref));if(r.credits_left!=null)left=r.credits_left;q.t=Date.now();q.res={quoted:(r.quoted||[]).filter(x=>x.price>1),refused:r.refused||[]}}
     catch(e){q.err=(e&&e.message)||'Could not get multi prices. Try again.'}
     q.busy=false;
     // show the best real offer, unless the multi was built for one bookie the feed can't ask
@@ -949,7 +949,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
   // Up to three games a call, one call after the other
   async function getPlayers(ids,sport=S.sport){
-    if(scan||!ids.length)return;const q=pulled[sport],mineP=q?q.props:props,mineH=q?q.halves:halves;scan={done:0,of:ids.length};err='';draw();
+    if(scan||!ids.length)return;if(!await enough())return say(lowMsg());if(scan)return;const q=pulled[sport],mineP=q?q.props:props,mineH=q?q.halves:halves;scan={done:0,of:ids.length};err='';draw();
     for(let i=0;i<ids.length;i+=3){const some=ids.slice(i,i+3);
       try{const full=pro(),d=await(full?host.feed({sport,events:some,full:true}).then(api.oddsFromArbifold):host.players(sport,some));if(d.left!=null)left=d.left;for(const id of some){const e=d.events.find(x=>x.id===id);mineP[id]={d:e?e.players:{},at:d.at,t:Date.now(),full}}
         if(full){const h=api.oddsFromArbifold(await host.feed({sport,events:some,more:true}));if(h.left!=null)left=h.left;for(const id of some){const e=h.events.find(x=>x.id===id);mineH[id]={d:e?e.more:{},at:h.at,t:Date.now()}}}}
@@ -971,6 +971,16 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // The plan is read from the feed each time, never guessed, so it turns itself on and off.
   let plan=null,arm=false,boosts=null,picks=null,watch=null,placed=null,doing='';
   const pro=()=>!!plan&&Array.isArray(plan.categories)&&plan.categories.includes('alternate')&&!(plan.unlock&&Date.parse(plan.unlock.until)<=Date.now());
+  // The feed starts the one-off free 24 hours by itself once the free credits run out, and only a coach may choose that.
+  // So on the free plan nothing more is read once they are nearly gone. Asking how many are left is free.
+  const LOW=40;
+  async function enough(cost=0){
+    if(host.demo||host.fixed||!host.feed)return true;
+    if(pro()&&left>=LOW)return true;
+    if(!(left>=150))try{const u=await host.feed({usage:true});if(u&&u.plan){plan=u;if(u.credits_remaining!=null)left=u.credits_remaining}}catch(e){}
+    return pro()||left==null||left>=LOW+cost;
+  }
+  const lowMsg=()=>`Only ${left} free credits left this month. Using them up would start your one-off free 24 hours, so nothing more is read until they reset.`;
   const page=()=>pro()?(S.page==='bets'?'find':S.page):['find','promos','plan'].includes(S.page)?'multis':S.page;
   const pages=()=>pro()?[['find','Find'],['promos','Promos'],PAGES[0],['games','Compare'],['plan','Plan']]:PAGES;
   const kinds=()=>Object.entries(KINDS).filter(([k])=>k==='players'?canPlayers():k!=='more'||pro()&&canPlayers());
@@ -1393,6 +1403,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(!pulled[sport]&&!host.fixed){const s=await db.get(sport);if(n!==req)return;if(s&&s.d&&Date.now()-s.t<KEEP_MIN*60000)pulled[sport]={d:s.d,t:s.t,props:s.props||{},halves:s.halves||{}}}
     const had=pulled[sport];if(had){use(sport);if(!force&&Date.now()-had.t<(pro()?2:REUSE_MIN)*60000){busy=false;draw();return fillUp()}}
     busy=true;tried=Date.now();soft();
+    if(!await enough()){if(n===req){busy=false;err=lowMsg();soft()}return}
     try{const d=await(asking[sport]=asking[sport]||host.load(sport).finally(()=>{delete asking[sport]}));d.events.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));d.events.forEach(g=>{g.sport=sport});if(d.left!=null)left=d.left;pulled[sport]={d,t:Date.now(),props:had?had.props:{},halves:had?had.halves:{}};ver++;keep(sport);if(n!==req)return;use(sport)}
     catch(e){if(n!==req)return;err=(e&&e.message)||'Could not get odds. Try again.'}
     busy=false;
