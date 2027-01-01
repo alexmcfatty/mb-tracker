@@ -376,9 +376,27 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <script src="/learn-practice.js?v=2"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=5" defer></script>
+<script>
+// If part of the app can't load, say so. It used to be drawn with every button and tab dead. It tries again by itself when the signal is back.
+function loadHelp(t){
+  if(document.getElementById('load-help'))return;
+  const d=document.createElement('div');d.id='load-help';d.innerHTML='<div style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0c0e;color:#fff;font-family:Manrope,-apple-system,sans-serif;text-align:center" role="alert"><div style="max-width:320px"><b style="display:block;font-size:20px;margin-bottom:8px">'+t+'</b><p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#b9bec7">The signal looks weak. Everything you have saved is safe.</p><button type="button" onclick="location.reload()" style="min-height:48px;padding:0 26px;border:0;border-radius:14px;background:#fff;color:#0b0c0e;font:700 15px Manrope,-apple-system,sans-serif">Try again</button></div></div>';
+  document.body.appendChild(d);addEventListener('online',()=>document.getElementById('load-help')&&location.reload());
+}
+const _loadSlow=FRONT?0:setTimeout(()=>loadHelp('Still loading'),10000);
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script>
+// Our own copies, for when those sites don't answer
+[['Chart','chart-4.4.1'],['supabase','supabase-2.121.0'],['flatpickr','flatpickr-4.6.13']].forEach(([n,f])=>{if(!window[n])document.write('<script src="/lib/'+f+'.js"><\/script>')});
+</script>
+<script>
+clearTimeout(_loadSlow);
+if(window.Chart&&window.supabase&&window.flatpickr){const h=document.getElementById('load-help');if(h)h.remove()}
+else if(!FRONT)loadHelp('ProfitLab didn\'t finish loading');
+</script>
 
 <div id="cv-bar">
   <button type="button" onclick="cvBack()" aria-label="Back to the coach dashboard">← Back</button>

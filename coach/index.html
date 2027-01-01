@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Coach">
 <link rel="apple-touch-icon" href="/coach-icon-192.png?v=3">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script>if(!window.supabase)document.write('<script src="/lib/supabase-2.121.0.js"><\/script>')</script>
 <style>
 :root{--bg:#0f172a;--surf:#1e293b;--bdr:#334155;--bdr2:#263348;--tx:#e2e8f0;--tx2:#cbd5e1;--tx3:#94a3b8;--tx4:#64748b;--tx5:#475569;--inp:#0f172a;--g:#22c55e;--r:#ef4444;--am:#f59e0b;--bl:#60a5fa;--pu:#a78bfa}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -284,6 +285,15 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
+<script>
+// If part of the app can't load, say so. It used to be drawn with every button and tab dead. It tries again by itself when the signal is back.
+function loadHelp(t){
+  if(document.getElementById('load-help'))return;
+  const d=document.createElement('div');d.id='load-help';d.innerHTML='<div style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0c0e;color:#fff;font-family:Manrope,-apple-system,sans-serif;text-align:center" role="alert"><div style="max-width:320px"><b style="display:block;font-size:20px;margin-bottom:8px">'+t+'</b><p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#b9bec7">The signal looks weak. Everything you have saved is safe.</p><button type="button" onclick="location.reload()" style="min-height:48px;padding:0 26px;border:0;border-radius:14px;background:#fff;color:#0b0c0e;font:700 15px Manrope,-apple-system,sans-serif">Try again</button></div></div>';
+  document.body.appendChild(d);addEventListener('online',()=>document.getElementById('load-help')&&location.reload());
+}
+if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
+</script>
 
 <div id="auth-wrap">
   <h1>Coach Dashboard</h1>
