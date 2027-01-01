@@ -139,15 +139,33 @@ function hat(){X.beginPath();X.ellipse(0,0,112,16,0,0,PI*2);X.fillStyle=INK;X.fi
 
 // ---------- scenery: sunburst, a street with the bookie's shop sign, and a little stadium for the matches ----------
 function rays(x,y,c,sp){X.save();X.translate(x,y);X.rotate(T*(sp||.12));X.fillStyle=c||'rgba(216,53,42,.07)';for(let i=0;i<12;i++){X.rotate(PI/6);X.beginPath();X.moveTo(0,0);X.lineTo(-90,-900);X.lineTo(90,-900);X.closePath();X.fill()}X.restore()}
-function street(sign){
-  const f='#e6dfd1',e='#d3cbba',L=-ox,R=W+ox;
+function cloud(x,y,k){X.fillStyle='#fffefa';X.globalAlpha=.85;for(const[dx,dy,r]of[[0,0,26],[30,-10,32],[64,0,24],[32,8,26]])oval(x+dx*k,y+dy*k,r*k,r*k*.72,'#fffefa');X.globalAlpha=1}
+function star(x,y,r,rot,c){at(x,y,1,rot,()=>{const p=[];for(let i=0;i<10;i++){const a=i/10*PI*2-PI/2,q=i%2?r*.45:r;p.push([cos(a)*q,sin(a)*q])}poly(p,c||YEL,r>9?4:0)})}
+// sign: the bookie's shop front behind him. rival (0 to 1): the other bookie's sign popping up behind you.
+function street(sign,rival){
+  const f='#e6dfd1',e='#d3cbba',L=-ox,R=W+ox,span=R-L+200;
+  for(let i=0;i<3;i++)cloud(L-100+((T*(7+i*3)+i*span/3)%span),Y0+70+i*58+(Hl>700?-60:0),.8+i*.15);
   for(const[x,w,h]of[[L-10,120,300],[L+96,90,380],[250,110,250],[370,90,330],[R-150,90,360],[R-70,90,280]]){X.fillStyle=f;X.fillRect(x,G-h,w,h);X.fillStyle=e;for(let r=0;r<floor(h/60)-1;r++)for(let c=0;c<floor(w/40);c++)X.fillRect(x+14+c*38,G-h+22+r*58,18,26)}
-  if(sign){const x=BK-6,y=G-436;ln([[x+78,y+20],[x+78,G]],10,'#cfc7b6');at(x+14,y+sin(T*1.5)*2,.8,sin(T*1.5)*.012,()=>{rr(-92,-34,184,68,12,RED,8);txt('Bookie',0,3,46,'#fff');for(let i=0;i<9;i++){const on=floor(T*3+i)%3===0;oval(-80+i*20,-34,5.5,5.5,on?YEL:WHITE,3)}})}
+  if(sign){
+    // shop wall, window with an odds board, striped awning, and the sign with its bulbs
+    const x0=548,y0=G-318;X.fillStyle='#efe8da';X.fillRect(x0,y0,R-x0+4,318);ln([[x0,y0],[x0,G]],6,'#cfc7b6');
+    rr(x0+18,G-230,R-x0-30,120,8,'#dfe7ea',5,'#cfc7b6');for(let i=0;i<3;i++)ln([[x0+32,G-206+i*30],[x0+70+((i*37)%40),G-206+i*30]],8,'#c3ccd1');
+    const n=6,w=(R-x0+4)/n;for(let i=0;i<n;i++){X.beginPath();X.moveTo(x0+i*w,y0-4);X.lineTo(x0+(i+1)*w,y0-4);X.lineTo(x0+(i+1)*w,y0+34);X.quadraticCurveTo(x0+(i+.5)*w,y0+56,x0+i*w,y0+34);X.closePath();X.fillStyle=i%2?'#fffefa':'#eba79f';X.fill();X.lineWidth=4;X.strokeStyle='#cfc7b6';X.stroke()}
+    const x=BK-6,y=G-436;ln([[x+78,y+20],[x+78,y0]],10,'#cfc7b6');at(x+14,y+sin(T*1.5)*2,.8,sin(T*1.5)*.012,()=>{rr(-92,-34,184,68,12,RED,8);txt('Bookie',0,3,46,'#fff');for(let i=0;i<9;i++){const on=floor(T*3+i)%3===0;oval(-80+i*20,-34,5.5,5.5,on?YEL:WHITE,3)}})}
+  if(rival>0){const q=back(rival);ln([[56,G-430],[56,G-300]],9,'#cfc7b6');at(56,G-458,q*.88,sin(T*1.7)*.02,()=>{rr(-62,-27,124,54,10,BLUE,7);txt('Bookie 2',0,3,32,'#fff');star(-62,-27,10,T*2);star(62,-27,10,-T*2)})}
 }
+function goal(x,dir,bulge){const w=30,h=62,y=G-44;X.lineCap='round';
+  for(let i=0;i<4;i++)ln([[x+dir*i*w/3,y-h],[x+dir*(i*w/3+bulge*(i/3)*16),y]],2.5,'rgba(255,254,250,.9)');
+  for(let i=1;i<4;i++)ln([[x,y-h*i/4],[x+dir*(w+bulge*16*(i<3?1:.4)),y-h*i/4]],2.5,'rgba(255,254,250,.9)');
+  ln([[x,y],[x,y-h],[x+dir*w,y-h]],7,'#fffefa')}
 function stadium(cheer){
   const L=-ox,R=W+ox,c=cheer||0;
-  // the crowd: three rows of heads that bob, and jump when someone scores
-  for(let r=0;r<3;r++){const y=G-206+r*30;for(let i=0;i<34;i++){const x=L+((i*47+r*19)%(R-L+40))-20,col=['#e2dacb','#d9d0bf','#ead9d3','#d5dbe6'][(i+r)%4],j=abs(sin(T*(2+((i*7)%5)*.3)+i))*(4+c*16);oval(x,y-j,15,15,col)}}
+  // floodlights
+  for(const sg of[-1,1]){const x=sg<0?L+26:R-26,y=G-330;ln([[x,G-200],[x,y]],8,'#d3cbba');rr(x-30,y-26,60,30,6,'#d3cbba');for(let i=0;i<3;i++)oval(x-18+i*18,y-11,6,6,'#fff7cf');X.globalAlpha=.16;poly([[x-26,y],[x+26,y],[x-sg*190,G-118],[x-sg*20,G-118]],'#fff3b0');X.globalAlpha=1}
+  // the crowd: three rows of heads that bob, do a slow wave, and jump when someone scores
+  for(let r=0;r<3;r++){const y=G-206+r*30;for(let i=0;i<34;i++){const x=L+((i*47+r*19)%(R-L+40))-20,col=['#e2dacb','#d9d0bf','#ead9d3','#d5dbe6'][(i+r)%4],wave=max(0,sin(x*.012-T*2.2))**6*14,j=abs(sin(T*(2+((i*7)%5)*.3)+i))*(4+c*16)+wave;oval(x,y-j,15,15,col);if(c>.2&&i%5===0){ln([[x-9,y-j-6],[x-14,y-j-30]],5,col);ln([[x+9,y-j-6],[x+14,y-j-30]],5,col)}}}
+  // streamers thrown when it matters
+  if(c>.05&&!calm)for(let i=0;i<9;i++){const x=L+40+i*(R-L-80)/8,h=c*(60+(i*37)%50),col=[RED,YEL,BLUE,GRN][i%4];X.globalAlpha=min(1,c*1.6);X.beginPath();X.moveTo(x,G-150);X.bezierCurveTo(x+18,G-150-h*.4,x-18,G-150-h*.7,x+sin(T*6+i)*10,G-150-h);X.lineWidth=5;X.strokeStyle=col;X.stroke();X.globalAlpha=1}
   X.fillStyle='#cfe3c4';X.fillRect(L-2,G-118,R-L+4,124);
   X.fillStyle='#c3dbb8';for(let i=0;i<9;i++)if(i%2)X.fillRect(L+i*(R-L)/9,G-118,(R-L)/9,124);
   ln([[L,G-118],[R,G-118]],6,'#fffefa');ln([[C,G-118],[C,G+4]],5,'#fffefa');X.beginPath();X.ellipse(C,G-56,70,36,0,0,PI*2);X.lineWidth=5;X.strokeStyle='#fffefa';X.stroke();
@@ -189,7 +207,7 @@ function slip(x,y,o){
   });
 }
 function ball(x,y,r){oval(x,y,r,r,WHITE,6);oval(x,y,r*.34,r*.34,INK);for(let i=0;i<5;i++){const a=i/5*PI*2+T*4;ln([[x+cos(a)*r*.34,y+sin(a)*r*.34],[x+cos(a)*r*.8,y+sin(a)*r*.8]],3.5)}}
-function confetti(u){const cs=[RED,YEL,GRN,BLUE,INK];for(let i=0;i<46;i++){const x=(i*211)%W,sp=220+(i*53)%200,y=((u*sp+i*97)%(Hl+80))-40;at(x+sin(u*3+i)*24,y,1,u*4+i,()=>{X.fillStyle=cs[i%5];X.fillRect(-9,-5,18,10)})}}
+function confetti(u){const cs=[RED,YEL,GRN,BLUE,INK];for(let i=0;i<(calm?14:46);i++){const x=(i*211)%W,sp=220+(i*53)%200,y=((u*sp+i*97)%(Hl+80))-40;at(x+sin(u*3+i)*24,y,1,i%7===3?sin(u*3+i)*.6:u*4+i,()=>{if(i%7===3){rr(-24,-13,48,26,4,MINT,4);txt('$',0,1,18,GRN)}else{X.fillStyle=cs[i%5];X.fillRect(-9,-5,18,10)}})}}
 
 // ---------- who is talking (mouths move for a moment after a line appears) ----------
 let talkB=[0,0],talkY=[0,0];
@@ -201,7 +219,10 @@ function matchScene(u,a,b,win,slips){
   const p=cl(u/MATCH),L=win===a,g=[.3,.55,.85];
   const sa=L?(p>g[1])+(p>g[2]):+(p>g[0]),sb=L?+(p>g[0]):(p>g[1])+(p>g[2]);
   const since=min(...g.map(t=>p>t?(p-t)*MATCH:9));stadium(since<.8?1-since/.8:0);board(a,b,sa,sb);slips();
-  const bx=C+sin(p*PI*5)*150,by=G-26-abs(sin(p*PI*10))*70*(1-p*.25);
+  let bx=C+sin(p*PI*5)*150,by=G-26-abs(sin(p*PI*10))*70*(1-p*.25),netL=0,netR=0;
+  // each goal: the ball is pulled into the net of the side that let it in, the net bulges, then play restarts
+  g.forEach((t,i)=>{const left=L?i>0:i===0,d=(p-t)*MATCH,k=d<0?ease((d+.4)/.34):1-ease((d-.12)/.3);if(k>0){bx=mix(bx,left?552:168,k);by=mix(by,G-62,k);const n=d>0?max(0,1-d/.35)*(1+sin(d*40)*.3):0;if(left)netR=n;else netL=n}});
+  goal(150,-1,netL);goal(570,1,netR);
   const lk=cl((bx-C)/120,-1,1);
   guy({x:YOU,look:1,mood:'ok',tilt:lk*.05,l:[-70,-250],r:[80,-300]});
   guy({who:'bookie',x:BK,look:-1,mood:p>g[2]-.05?'worry':'smug',tilt:lk*.05});
@@ -236,7 +257,7 @@ const SCN={
     if(f<1)note('$100',mix(y.r[0]+40,b.l[0]-50,f),mix(y.r[1]-30,b.l[1]-20,f)-sin(f*PI)*110,.8,f*6.28);
   },
   pick2(u){
-    street(0);ground();
+    street(0,cl((u-1.9)/.35));ground();
     board('Red','Black',null,null,'pays $1.90','pays $1.90','Even match. No draws.');
     at(0,(1-back(u/.3))*-40,1,0,slips1('first'));
     guy({x:YOU,look:u>1.6?0:1,mood:'ok',talk:mouth('y'),tilt:u>1.6?-.07:0,r:u>1.6?[40,-470]:null});
@@ -261,7 +282,10 @@ const SCN={
     const f=ease((u-.3)/.9);street(1);ground();
     const b=guy({who:'bookie',x:BK,look:-1,mood:'angry',talk:mouth('b'),steam:u>1.2,l:f<1?[-150,-330]:[-60,-250],r:[66,-236]});
     const y=guy({x:YOU,look:1,mood:f<1?'ok':'happy',talk:mouth('y'),r:[150,-380],jump:f>=1?hop(u-1.2,20,8)*(u<2.6?1:0):0});
-    gift(mix(b.l[0]-90,y.r[0]+100,f),mix(b.l[1]-30,y.r[1]-40,f)-sin(f*PI)*120,mix(.8,1,f),sin(f*PI)*-.3+(f>=1?sin(T*3)*.04:0));
+    const gx=q=>mix(b.l[0]-90,y.r[0]+100,q),gy=q=>mix(b.l[1]-30,y.r[1]-40,q)-sin(q*PI)*120;
+    if(!calm&&f>0&&f<1)for(let i=1;i<7;i++){const q=f-i*.05;if(q>0)star(gx(q)+sin(i*5)*26,gy(q)+cos(i*7)*22,15-i*1.6,T*3+i,i%2?YEL:WHITE)}
+    if(!calm&&f>=1)for(let i=0;i<4;i++){const ph=(T*.9+i*.25)%1;star(gx(1)+cos(i*2.1)*86,gy(1)+sin(i*2.1)*62-ph*18,12*sin(ph*PI),T*2+i,YEL)}
+    gift(gx(f),gy(f),mix(.8,1,f),sin(f*PI)*-.3+(f>=1?sin(T*3)*.04:0));
     at(C-24,Y0+96,back((u-1.3)/.4)*.9,0,()=>{rr(-200,-62,400,124,16,WHITE,8);txt('A bonus bet is',0,-26,30,'#55514a',{m:1});txt('Like a gift card',0,22,48,INK)});
   },
   slide(u){
@@ -304,7 +328,7 @@ const SCN={
     const f=ease(u/.5);
     guy({who:'bookie',x:BK+24,look:-1,mood:'dizzy',rot:-1.42*f,nohat:f>.3,legs:f>.2?[[-40,-30],[60,-40]]:null,l:[-120,-470],r:[130,-450]});
     if(f>.3)at(mix(BK,250,f),G-14-sin(f*PI)*90,.62,mix(0,-2.6,f),hat);
-    guy({x:YOU+16,look:1,mood:'happy',jump:hop(u,52,7),l:[-120,-480],r:[120,-480]});
+    {const d=calm?0:sin(u*7);guy({x:YOU+16+d*10,look:d>0?1:-1,mood:'happy',jump:hop(u,44,7),tilt:d*.1,lean:d*14,l:[-120,-420-d*70],r:[120,-420+d*70]})}
     burst('+$47',C+40,Y0+140+sin(T*3)*8,back((u-.2)/.4)*1.12,-.07,YEL,INK,92);
     at(C+40,Y0+272,back((u-.5)/.3),0,()=>{rr(-150,-26,300,52,26,INK,0);txt('whoever wins',0,3,32,'#fff')});
   }
@@ -328,25 +352,59 @@ const btn=(a,t,c)=>'<button type="button" class="cta '+(c||'')+'" data-a="'+a+'"
 const grow='<div class="grow"></div>';
 const cls=t=>({Red:'',Black:'dark',Underdog:'gold',Favourite:'blue'})[t];
 const plural=t=>t==='Red'||t==='Black'?t+' win.':'The '+t+' wins.';
+const pick=a=>a[floor(random()*a.length)];
 const PANEL={
   title:()=>'<h1>Beat the <em>bookie</em></h1>'+tell("He reckons you can't win. Play him with pretend money and find out. It takes about a minute.")+grow+btn('start','Play')+'<p class="fine">18+. Pretend money, real sums. Gambling Help: 1800 858 858.</p>',
-  deal:()=>bk("G'day champ. Deposit $100 and I'll match it with a <b>$100 bonus bet</b>.")+tell("A bonus bet is like a gift card. You can't cash it out, you can only bet with it.")+grow+btn('deposit','Deposit $100'),
-  deal2:()=>bk("Lovely. Bet your $100 and the bonus is yours. Go on, <b>pick a winner</b>.")+tell('Red play Black. It\'s an even match, so both pay <b>$1.90</b> for every $1 you bet.')+grow+'<div class="two">'+btn('pick:Red','$100 on Red')+btn('pick:Black','$100 on Black','dark')+'</div>',
-  pick2:()=>bk(S.first+", eh? It's fifty-fifty, champ. I like my chances.")+you('Hmm. What if I put $100 on '+other(S.first)+" too, at a different bookie? Then I can't lose the lot.")+grow+btn('cover','$100 on '+other(S.first)+' at another bookie',cls(other(S.first))),
-  ready:()=>bk('Both teams? What are you playing at?')+tell('One of them has to win. Whoever it is pays you <b>$190</b>.')+grow+(S.choose?'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick1:Red','Red win')+btn('kick1:Black','Black win','dark')+'</div>':btn('kick1','Kick off')),
-  match1:()=>'<p class="res">Red v Black</p><p class="tell" id="com">And they\'re away.</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
-  res1:()=>'<p class="res">'+plural(S.w1)+'</p>'+tell('Your '+S.w1+' bet pays $100 x $1.90 = <b>$190</b>. '+other(S.w1)+' pays nothing. You put in $200, so that cost you <b class="neg">$10</b>. That $10 is the price of the bonus. Watch what it turns into.')+bk('Ha! Down ten bucks already.')+grow+btn('bonus','Hand over my bonus bet'),
-  bonus:()=>bk("Fine. One $100 bonus bet. You'll blow it like everyone else does.")+tell('Same trick again. <b>His bonus goes on one team and your own cash goes on the other.</b>')+grow+btn('slide','Bet the bonus'),
+  deal:()=>bk(S.choose?pick([
+      "Oh no. Not you again. Fine. Deposit $100, get a <b>$100 bonus bet</b>.",
+      "You're back? Same deal, sadly. Deposit $100, get a <b>$100 bonus bet</b>.",
+      "Head office says I have to. Deposit $100 for a <b>$100 bonus bet</b>."])
+    :pick([
+      "G'day champ. Deposit $100 and I'll match it with a <b>$100 bonus bet</b>.",
+      "Fresh face! Love it. Deposit $100 and I'll chuck in a <b>$100 bonus bet</b>.",
+      "Welcome, champ. Deposit $100 and a <b>$100 bonus bet</b> is yours. My shout."]))
+    +tell("A bonus bet is like a gift card. You can't cash it out, you can only bet with it.")+grow+btn('deposit','Deposit $100'),
+  deal2:()=>bk(pick([
+      "Lovely. Bet your $100 and the bonus is yours. Go on, <b>pick a winner</b>.",
+      "Beautiful. Bet that $100 and the bonus unlocks. Now <b>pick a winner</b>, champ.",
+      "Ta very much. Bet your $100 first, then the bonus is yours. <b>Pick a winner</b>."]))
+    +tell('Red play Black. It\'s an even match, so both pay <b>$1.90</b> for every $1 you bet.')+grow+'<div class="two">'+btn('pick:Red','$100 on Red')+btn('pick:Black','$100 on Black','dark')+'</div>',
+  pick2:()=>bk(pick([
+      S.first+", eh? It's fifty-fifty, champ. I like my chances.",
+      S.first+"? Bold. It's a coin toss, and I own the coin.",
+      S.first+". Sure. Half my customers said that too."]))
+    +you(pick([
+      'Hmm. What if I put $100 on '+other(S.first)+" too, at a different bookie? Then I can't lose the lot.",
+      'What if '+other(S.first)+' gets $100 too, at a different bookie? Then one of them has to pay me.',
+      "I don't like coin tosses. $100 on "+other(S.first)+' too, at a different bookie.']))
+    +grow+btn('cover','$100 on '+other(S.first)+' at another bookie',cls(other(S.first))),
+  ready:()=>bk(pick([
+      'Both teams? What are you playing at?',
+      "Both teams? That's not how you're meant to do it.",
+      "Hang on. You can't barrack for both. Can you?"]))
+    +tell('One of them has to win. Whoever it is pays you <b>$190</b>.')+grow+(S.choose?'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick1:Red','Red win')+btn('kick1:Black','Black win','dark')+'</div>':btn('kick1','Kick off')),
+  match1:()=>'<p class="res">Red v Black</p><p class="tell" id="com">'+pick(["And they're away.","Kick off. The bookie's sweating already.","Here we go. You don't care who wins."])+'</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
+  res1:()=>'<p class="res">'+plural(S.w1)+'</p>'+tell('Your '+S.w1+' bet pays $100 x $1.90 = <b>$190</b>. '+other(S.w1)+' pays nothing. You put in $200, so that cost you <b class="neg">$10</b>. That $10 is the price of the bonus. Watch what it turns into.')
+    +bk(pick(['Ha! Down ten bucks already.','Ten bucks to me. Easy game, this.','Ha! Ten bucks. Drinks are on you.']))+grow+btn('bonus','Hand over my bonus bet'),
+  bonus:()=>bk(pick([
+      "Fine. One $100 bonus bet. You'll blow it like everyone else does.",
+      "Here. $100 bonus bet. It'll be back in my till by full time.",
+      "One $100 bonus bet. Go on, pick a winner this time, like a normal person."]))
+    +tell('Same trick again. <b>His bonus goes on one team and your own cash goes on the other.</b>')+grow+btn('slide','Bet the bonus'),
   slide:()=>tell('His <b>$100 bonus</b> is on the Underdog. It pays winnings only, so $200 at $3.00. <b>Slide your own cash onto the Favourite until both sides match.</b>')
     +'<div class="amt" id="amt"><span id="amt-t">Your cash on the Favourite</span><b id="amt-v">$50</b></div>'
     +'<input type="range" id="rng" min="0" max="250" step="1" value="50" aria-label="Your cash on the Favourite, in dollars">'
     +'<button type="button" class="cta" id="lock" data-a="lock" disabled>Slide to level it</button>'+'<button type="button" class="link" data-a="auto">Do it for me</button>',
-  ready2:()=>bk("You've done this before, haven't you.")+tell('His $100 bonus is on the Underdog. Your $143 is on the Favourite.')+grow+'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick2:Underdog','Underdog','gold')+btn('kick2:Favourite','Favourite','blue')+'</div>',
-  match2:()=>'<p class="res">Underdog v Favourite</p><p class="tell" id="com">Second match. Here we go.</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
+  ready2:()=>bk(pick([
+      "You've done this before, haven't you.",
+      "I've seen this one. I didn't like how it ended.",
+      "Pick whoever you like. See if I care. (I care.)"]))
+    +tell('His $100 bonus is on the Underdog. Your $143 is on the Favourite.')+grow+'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick2:Underdog','Underdog','gold')+btn('kick2:Favourite','Favourite','blue')+'</div>',
+  match2:()=>'<p class="res">Underdog v Favourite</p><p class="tell" id="com">'+pick(['Second match. Here we go.',"Second match. The bookie can't watch.",'Off again. Still no idea who you want to win.'])+'</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
   res2:()=>'<p class="res">'+plural(S.w2)+'</p>'+tell(S.w2==='Favourite'
       ?'Your $143 x $1.40 = <b>$200</b> back. Take off the $143 you put in and you keep <b class="pos">$57</b>. The bonus lost, and it wasn\'t your money.'
       :'His $100 bonus at $3.00 pays you <b>$200</b> (the winnings, not the $100 itself). Take off the $143 you lost on the Favourite and you keep <b class="pos">$57</b>.')
-    +bk('You were on BOTH teams? AGAIN?!')+grow+btn('end','Add it up')
+    +bk(pick(['You were on BOTH teams? AGAIN?!','BOTH teams?! Who taught you that?!','That was MY bonus! You used my own bonus!']))+grow+btn('end','Add it up')
 };
 const DOT={title:-1,deal:0,deal2:1,pick2:1,ready:1,match1:1,res1:1,bonus:2,slide:3,ready2:3,match2:3,res2:3,end:4};
 function go(step){
@@ -365,9 +423,9 @@ function say(t){const c=$('com');if(c)c.textContent=t}
 function kick(n,a,b,win){
   snd('whistle');go('match'+n);
   const lose=win===a?b:a,the=t=>(n===2?'The ':'')+t,s=n===2?'s':'';
-  after(MATCH*.3,()=>{say(the(lose)+' score'+(n===2?'s':'')+' first!');snd('goal');shake=14});
-  after(MATCH*.55,()=>{say(the(win)+' hit'+s+' back. One all.');snd('goal');shake=14});
-  after(MATCH*.85,()=>{say(the(win)+' win'+s+' it at the death!');snd('goal');shake=14});
+  after(MATCH*.3,()=>{say(pick([the(lose)+' score'+s+' first!',the(lose)+' score'+s+'! The bookie perks up.','Goal to '+the(lose).replace(/^T/,'t')+'. You shrug.']));snd('goal');shake=14});
+  after(MATCH*.55,()=>{say(pick([the(win)+' hit'+s+' back. One all.','One all! '+the(win)+' level'+s+' it.',the(win)+' equalise'+s+'. You still don\'t mind.']));snd('goal');shake=14});
+  after(MATCH*.85,()=>{say(pick([the(win)+' win'+s+' it at the death!',the(win)+' snatch'+(n===2?'es':'')+' it late! Not that it matters.','Late winner to '+the(win).replace(/^T/,'t')+'! The crowd goes off.']));snd('goal');shake=14});
   after(MATCH+.35,()=>full(n));
 }
 function full(n){
