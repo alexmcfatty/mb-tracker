@@ -272,7 +272,8 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
   .st-x{grid-column:1/-1;padding:0!important}.st-x button,.st-all{font:inherit;font-size:13px;font-weight:600;color:var(--bl);background:none;border:0;padding:4px 0;min-height:32px;margin-bottom:-6px;cursor:pointer}.st-all{display:block;width:100%;min-height:46px;margin:0;border-top:1px solid var(--line)}.lwrap.st td.st-x{display:block}
   .flt{display:inline-flex;align-items:center;gap:7px;min-height:44px}.flt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.flt.used{color:var(--bl)}
   .lbar:has(.flt) input[type=text]{flex:1 1 0;min-width:0}.lbar:has(.flt):not(.open)>:is(select,label){display:none}
-  .sc-side .cp-badge{min-width:54px}.spark{width:60px}.sc-side{gap:10px}
+  .sc-side .cp-badge{min-width:54px}.sc-side .spark{display:none}.sc-side{gap:8px}.sc-side .btn{white-space:nowrap}.sc-side .btn~.btn{margin-left:0}
+  .vtabs{flex:1 1 100%;min-width:0;margin:0;overflow-x:auto;scrollbar-width:none}.vtab{flex:1 0 auto;justify-content:center;padding:8px 6px;font-size:12.5px}
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
@@ -330,7 +331,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div class="vh"><h2>Students<span id="scount"></span></h2><button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button></div>
     <div class="lbar">
       <input type="text" id="ssearch" placeholder="Search name, email or code" oninput="renderGrid()">
-      <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
+      <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="audit">Longest since self-audit</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
       <select id="sfowner" onchange="renderGrid()"></select>
       <select id="sfstatus" onchange="renderGrid()"></select>
       <label><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
@@ -382,7 +383,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="pay-main"></div>
     </div>
     <div id="view-stats" style="display:none">
-      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookie results</button><button onclick="showView('routine')">Bookie list</button></div>
       <div class="lbar">
         <select id="stscope" aria-label="Who counts" onchange="document.getElementById('bkscope').value=this.value;renderStats()">
           <option value="all">All student accounts</option>
@@ -395,7 +396,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="stbody"></div>
     </div>
     <div id="view-bookies" style="display:none">
-      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookie results</button><button onclick="showView('routine')">Bookie list</button></div>
       <div class="lbar">
         <select id="bkscope" aria-label="Who counts" onchange="document.getElementById('stscope').value=this.value;renderBookieStats()">
           <option value="all">All student accounts</option>
@@ -407,7 +408,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="bkbody"></div>
     </div>
     <div id="view-routine" style="display:none">
-      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button class="on" onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookie results</button><button class="on" onclick="showView('routine')">Bookie list</button></div>
       <div id="pr-coach"></div>
     </div>
   </div>
@@ -608,7 +609,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div class="who" style="margin-bottom:16px"><span id="d-av"></span><div><div class="mtitle" id="d-name"></div><div class="msub" id="d-email" style="margin:0"></div></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">
       <button class="btn btn-p" style="padding:10px 14px" onclick="openStudentApp(_detail.userId)">Open their app</button>
-      <button class="btn btn-s" style="padding:10px 14px;flex:1" onclick="copyStudentMsg(_detail&&_detail.userId)">Copy message</button>
+      <button class="btn btn-s" style="padding:10px 14px;flex:1" onclick="openHi(_detail&&_detail.userId)">Check in</button>
       <button id="d-contacted-btn" class="btn btn-s" style="padding:10px 14px;flex:1" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
     </div>
     <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
@@ -619,6 +620,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border:1px solid var(--bdr);color:var(--tx4)">✓ Done</button>
     </div>
     <div id="d-weekly" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
+    <div id="d-audits" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin:18px 0 7px">
       <div class="stitle" style="margin:0">Red flags and coaching notes</div>
@@ -647,6 +649,26 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div class="mtitle">Find anyone</div>
     <input type="text" id="find-q" placeholder="Name, email, phone or invoice" aria-label="Name, email, phone or invoice" autocomplete="off" autocorrect="off" spellcheck="false" style="width:100%;margin-top:14px" oninput="renderFind()" onkeydown="if(event.key==='Enter')goFind(0)">
     <div id="find-list" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- Check in with a student: a win and a rough opener. Nothing is sent from here. See openHi() -->
+<div class="modal" id="himodal" style="z-index:240" onclick="if(event.target===this)closeHi()">
+  <div class="mbox" role="dialog" aria-labelledby="hi-name" style="max-width:460px">
+    <button class="mclose" onclick="closeHi()" aria-label="Close">✕</button>
+    <div class="mtitle" id="hi-name"></div>
+    <div class="msub" id="hi-wait" style="margin-top:14px;font-size:13px" role="status"></div>
+    <div id="hi-body" style="font-size:13px;line-height:1.6;margin-top:14px">
+      <div><b>Win:</b> <span id="hi-win"></span></div>
+      <div id="hi-note-row" style="margin-top:6px"><b>Worth knowing:</b> <span id="hi-note"></span></div>
+      <div class="lform" style="margin-top:14px"><label for="hi-text">Rough opener, make it your own</label><textarea id="hi-text" style="min-height:110px"></textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn btn-p" style="padding:10px 16px" onclick="copyHi()">Copy</button>
+        <button class="btn btn-s" style="padding:10px 16px" onclick="openHi(_hi.id,true)">Another one</button>
+        <button class="btn btn-s" style="padding:10px 16px" onclick="doneHi()">I've messaged them</button>
+        <button class="btn btn-s" style="padding:10px 16px" id="hi-away" onclick="awayHi()"></button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -685,7 +707,7 @@ let _user=null,_students=[],_detail=null,_notifs=[],_ch=null,_rtActive=false;
 // before they turn red, and how long "Contacted" hides them from the Needs attention list.
 const ATTN_WARN_DAYS=5,ATTN_RED_DAYS=10,ATTN_NOBET_DAYS=3,ATTN_SNOOZE_DAYS=3,ATTN_STALE_DAYS=30;
 const ODDS_MIN=1.7,ODDS_MAX=4.5,ODDS_WAY_OUT=10,BONUS_ODDS_MIN=7;
-let _contacts={};
+let _contacts={},_checkins={}; // _checkins: fortnightly say-hi reminders and who is away (coach_checkins)
 // A student marked Done has finished the checkpoints, so show "Done" wherever their CP would show.
 // (Their stored checkpoint number is left alone, so un-marking Done puts them back where they were.)
 const cpLabel=s=>s&&s.settings&&s.settings.cpDone?'Done':'CP '+(s?escL(s.checkpoint):'');
@@ -861,7 +883,7 @@ let _empRows=null; // what loadEmpire needs, when loadStudents has only just fet
 async function loadStudents(opening){
   document.getElementById('sloading').style.display='block';document.getElementById('sgrid').innerHTML='';
   // All asked for at once, so the wait is the slowest one and not the total
-  const[em,co,ldAll,ppAll,ud,rs,ct,lb,cs,fr,wr,rn]=await Promise.all([
+  const[em,co,ldAll,ppAll,ud,rs,ct,lb,cs,fr,wr,rn,,ck]=await Promise.all([
     supa.rpc('get_student_emails'),
     supa.from('coach_users').select('email'),
     supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false}),
@@ -872,7 +894,8 @@ async function loadStudents(opening){
     supa.from('student_labels').select('*'),
     supa.from('coach_settings').select('key,value'),
     supa.from('free_users').select('user_id'),
-    askReports(),askNowReviews(),loadChats()]);
+    askReports(),askNowReviews(),loadChats(),
+    supa.from('coach_checkins').select('user_id,suggested_at,reminded,win,note,opener,away_until'),loadAudits()]);
   const emailMap={};
   if(em.error)console.warn('Email RPC:',em.error.message);
   (em.data||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
@@ -889,6 +912,8 @@ async function loadStudents(opening){
   // When each student was last contacted (shared between coaches). Fine if the table isn't created yet.
   if(ct.error)console.warn('Contacts:',ct.error.message);
   _contacts={};(ct.data||[]).forEach(r=>{_contacts[r.user_id]=r;});
+  if(ck.error)console.warn('Check-ins:',ck.error.message);
+  _checkins={};(ck.data||[]).forEach(r=>{_checkins[r.user_id]=r;});
   // Coach-only labels (test account, owner, status). Fine if the table isn't created yet.
   if(lb.error)console.warn('Labels:',lb.error.message);
   _labels={};(lb.data||[]).forEach(r=>{_labels[r.user_id]=r;});
@@ -1432,8 +1457,11 @@ function todayItems(){
     const v=currentReview(s),todo=reviewAsk(s),open=b('Open',`openDetail(${i})`),r=red.get(s.userId);
     if(todo==='ready')
       add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1},b('Copy message',`copyStudentMsg('${s.userId}')`)],lb.coach_email);
-    const ask=todo==='check_in';
-    if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
+    const ask=todo==='check_in'&&!awayUntil(s.userId),k=freshCheckin(s.userId);
+    // One row per student: a fresh say-hi reminder takes the place of the other nudges
+    if(k&&k.reminded)add(3,'hi:'+s.userId+':'+k.suggested_at,s.displayName,'Say hi. '+[k.win&&'Win: '+k.win,k.note].filter(Boolean).join(' '),
+      [b('Check in',`openHi('${s.userId}')`,1),b('Contacted',`markContacted('${s.userId}')`),open],lb.coach_email);
+    else if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
       [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Copy message',`copyStudentMsg('${s.userId}')`,1),b('Contacted',`markContacted('${s.userId}')`),open],lb.coach_email);
   });
   // Leads: people on the free course, then everyone else still open
@@ -1489,6 +1517,49 @@ function studentMsg(s){
   return hi+'how are you going with it all this week? Anything you want a hand with?';
 }
 function copyStudentMsg(id){const s=_students.find(x=>x.userId===id);if(s)copyMsg(studentMsg(s),'Press Contacted once you have sent it.');}
+// This week's say-hi reminder, until someone has been in touch
+function freshCheckin(id){
+  const k=_checkins[id],c=_contacts[id];
+  return k&&k.opener&&k.suggested_at&&Date.now()-new Date(k.suggested_at)<7*86400000&&!awayUntil(id)&&!(c&&new Date(c.contacted_at)>=new Date(k.suggested_at))?k:null;
+}
+function awayUntil(id){const k=_checkins[id];return k&&k.away_until&&k.away_until>=todayISO()?k.away_until:null;}
+const _dm=d=>new Date(d+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+// The Check in button: one true win and a rough opener for this student, to change and copy. Pressing it restarts
+// their fortnight, so the reminder doesn't name someone you have just dealt with.
+let _hi=null;
+async function openHi(id,another){
+  const $=x=>document.getElementById(x),s=_students.find(x=>x.userId===id);if(!s)return;
+  const pick=another&&_hi&&_hi.id===id?_hi.pick+1:0,me=_hi={id,pick};
+  $('hi-name').textContent='Check in with '+s.displayName;
+  $('hi-body').style.display='none';$('hi-wait').style.display='';$('hi-wait').textContent='Having a look at their tracker…';
+  $('himodal').classList.add('open');
+  let k=another?null:freshCheckin(id);
+  if(!k){
+    const{data,error}=await callAlerts({action:'suggest',user_id:id,pick});
+    if(_hi!==me)return; // closed, or another student opened, while waiting
+    if(error){$('hi-wait').textContent='Could not get a suggestion: '+error;return;}
+    k=_checkins[id]={..._checkins[id],...data.checkin};renderToday();
+  }
+  $('hi-win').textContent=k.win||'Nothing that stands out lately, so this just asks how they are.';
+  $('hi-note').textContent=k.note||'';$('hi-note-row').style.display=k.note?'':'none';
+  $('hi-text').value=k.opener;$('hi-away').textContent=awayUntil(id)?'They\'re back':'Away 2 weeks';
+  $('hi-wait').style.display='none';$('hi-body').style.display='';
+}
+function closeHi(){_hi=null;document.getElementById('himodal').classList.remove('open');}
+function copyHi(){copyMsg(document.getElementById('hi-text').value,'Press “I\'ve messaged them” once you have sent it.');}
+async function doneHi(){const id=_hi&&_hi.id;closeHi();await markContacted(id);}
+async function awayHi(){const id=_hi&&_hi.id;closeHi();await setAway(id);}
+// Away for two weeks, or back if they were already marked away. Only changes reminders, nothing of the student's.
+async function setAway(id){
+  if(!id)return;
+  const d=new Date();d.setDate(d.getDate()+14);
+  const until=awayUntil(id)?null:[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const{error}=await supa.from('coach_checkins').upsert({user_id:id,away_until:until},{onConflict:'user_id'});
+  if(error){toast('Could not save: '+error.message,'err');return;}
+  _checkins[id]={..._checkins[id],user_id:id,away_until:until};
+  toast(until?'Away until '+_dm(until)+'. No reminders before then.':'Marked as back','ok');
+  renderGrid();
+}
 function copyLeadMsg(id){
   const l=_leads.find(x=>x.id===id);if(!l)return;
   copyMsg(hey(l.name)+({'Call booked':'just confirming our call. Does the time still work for you?','Call done':'good chatting with you. Did any questions come up since? No rush, I\'m happy to go over anything again.'}[l.status]
@@ -1549,7 +1620,7 @@ function attentionRows(){
     const resolved=resolvedFor(s);
     const c=_contacts[s.userId];
     // Contacted since their last bet: the inactivity has been dealt with until they bet again
-    const reds=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key)&&!(f.idle&&c&&(!f.since||new Date(c.contacted_at)>=new Date(f.since))));
+    const reds=s.flags.filter(f=>f.sev==='red'&&!resolved.has(f.key)&&!(f.idle&&(awayUntil(s.userId)||c&&(!f.since||new Date(c.contacted_at)>=new Date(f.since)))));
     if(!reds.length)return;
     // Snoozed: contacted recently, so leave them off the list for a few days
     if(c&&(Date.now()-new Date(c.contacted_at))<ATTN_SNOOZE_DAYS*86400000)return;
@@ -1623,7 +1694,7 @@ async function saveLabel(userId,patch){
   renderGrid();
   return true;
 }
-const SORTS={recent:()=>0,quiet:(a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0),profit:(a,b)=>b.stats.totalPnl-a.stats.totalPnl,loss:(a,b)=>a.stats.totalPnl-b.stats.totalPnl,
+const SORTS={audit:(a,b)=>new Date(lastAudit(a)?.done_at||0)-new Date(lastAudit(b)?.done_at||0),recent:()=>0,quiet:(a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0),profit:(a,b)=>b.stats.totalPnl-a.stats.totalPnl,loss:(a,b)=>a.stats.totalPnl-b.stats.totalPnl,
   cp:(a,b)=>_cpRank(b)-_cpRank(a),cplow:(a,b)=>_cpRank(a)-_cpRank(b),flags:(a,b)=>_redN(b)-_redN(a),name:(a,b)=>a.displayName.localeCompare(b.displayName)};
 const _cpRank=s=>s.settings.cpDone?999:Number(s.checkpoint)||1;
 const _redN=s=>{const r=resolvedFor(s);return s.flags.filter(f=>f.sev==='red'&&!r.has(f.key)).length;};
@@ -1676,6 +1747,28 @@ function useReports({data,error},{data:nRows,error:nErr}){
   _nowReviews={};(nRows||[]).forEach(r=>{_nowReviews[r.user_id]=r;});
   if(error)return;
   (data||[]).forEach(r=>{(_reports[r.user_id]=_reports[r.user_id]||[]).push(r);});
+}
+// ── SELF-AUDITS: what each student said about their own week in the app (audit.js). Read only. ──
+let _audits=null;   // userId -> newest first, or null while the table isn't there
+async function loadAudits(){
+  const{data,error}=await supa.from('self_audits').select('user_id,week_start,done_at,answers').gte('week_start',new Date(Date.now()-120*86400000).toISOString().slice(0,10)).order('week_start',{ascending:false});
+  if(error){console.warn('Self-audits:',error.message);return;}
+  _audits={};(data||[]).forEach(r=>{(_audits[r.user_id]=_audits[r.user_id]||[]).push(r);});
+}
+const lastAudit=s=>_audits&&(_audits[s.userId]||[])[0];
+const auditText=s=>{if(!_audits)return'';const a=lastAudit(s);return a?'self-audit '+daysAgoText(a.done_at):'no self-audit yet';};
+function _auditBlock(r){
+  const a=r.answers||{},n=v=>Number(v)||0,d=new Date(r.week_start+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+  const row=(l,t)=>`<div><b>${l}:</b> ${escL(t)}</div>`;
+  return`<div style="margin-top:8px"><div><b>Week of ${d}</b> · done ${new Date(r.done_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</div>
+    ${a.last_goal?row('Last goal',a.last_goal+': '+String(a.last_how||'').toLowerCase()):''}
+    ${(Array.isArray(a.slips)?a.slips:[]).map(s=>`<div>• ${escL(s.t)}${s.why?'. They said: '+escL(s.why):''}</div>`).join('')||'<div>• Nothing slipped that the app could see</div>'}
+    ${n(a.missed)?row('Promos they missed',n(a.missed)):''}${n(a.expired)?row('Bonus bets that ran out',n(a.expired)):''}
+    ${Array.isArray(a.fine)&&a.fine.length?row('Marked as fine',a.fine.join(', ')):''}${row('Goal',a.goal||'None')}</div>`;
+}
+function renderAudits(s){
+  const el=document.getElementById('d-audits'),l=_audits&&_audits[s.userId]||[];
+  el.innerHTML=!_audits?'':`<div style="font-size:13px;font-weight:700;color:var(--tx2)">Self-audits</div>`+(l.length?_auditBlock(l[0])+(l.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--tx4)">Earlier weeks (${l.length-1})</summary>${l.slice(1).map(_auditBlock).join('')}</details>`:''):'<div style="color:var(--tx5)">They haven\'t done one yet.</div>');
 }
 function _reportBlock(r,full){
   const box=document.createElement('div');box.style.cssText='margin-top:6px';
@@ -1833,11 +1926,11 @@ function renderGrid(){
     return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
       ${av(s.displayName)}<div class="sc-main">
         <div class="sc-name">${lbChips}${escL(s.displayName)} ${codeTag('S',s.userId)}</div>
-        <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
+        <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${awayUntil(s.userId)?' · away until '+_dm(awayUntil(s.userId)):''}${_audits&&!_free.has(s.userId)?' · '+auditText(s):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
         ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
       </div>
       <div class="sc-side"><span class="cp-badge">${cpLabel(s)}</span><span class="sc-pnl" style="color:${fmtC(pnl)}">${fmt$0(pnl)}<small>profit</small></span>${profitEvents(s).length?sparkline(s):'<span class="spark"></span>'}
-        <button class="btn btn-s btn-sm" onclick="event.stopPropagation();openStudentApp('${s.userId}')">Open app</button></div>
+        <button class="btn btn-s btn-sm" onclick="event.stopPropagation();openHi('${s.userId}')">Check in</button><button class="btn btn-s btn-sm" onclick="event.stopPropagation();openStudentApp('${s.userId}')">Open app</button></div>
     </div>`;
   }).join('');
 }
@@ -1891,7 +1984,7 @@ async function refreshStudent(id){
 function openDetail(idx){
   _detail=_students[idx];
   const s=_detail;
-  renderWeekly(s);
+  renderWeekly(s);renderAudits(s);
   document.getElementById('d-av').innerHTML=av(s.displayName);
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email||'ID: '+s.userId)+(s.updatedAt?' · last active '+daysAgoText(s.updatedAt):'');
@@ -1998,7 +2091,7 @@ function toggleNotifs(){
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
 // ── BACKUP ────────────────────────────────────────────────────────────────
 // A copy of everything the dashboard can read, saved to a file on this computer. Run it weekly and keep the file somewhere safe.
-const BACKUP_TABLES=['user_data','leads','pipeline','payments','payment_events','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb','coach_chats'];
+const BACKUP_TABLES=['user_data','leads','pipeline','payments','payment_events','coach_settings','coach_contacts','coach_checkins','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb','coach_chats'];
 function setBackupAge(at){
   const el=document.getElementById('bk-btn');if(!el)return;
   const d=at?Math.floor((Date.now()-new Date(at))/86400000):null;
@@ -2445,7 +2538,7 @@ function showView(v){
   if(v==='empire'&&_view!==v){if(document.getElementById('empire').innerHTML){startCount();if(_countAt)countStep();}else _countNext=true;}
   _view=v;
   VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
-  // Bookies and promos, and Weekly promos, sit under Stats
+  // Bookie results and the Bookie list sit under Stats
   document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'||v==='routine'?'stats':v)));
   const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats,routine:()=>loadRoutine()}[v];
   if(load)load();
@@ -3197,6 +3290,6 @@ document.getElementById('pipemodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 <script src="/coach/payments.js"></script>
-<script src="/promos.js?v=1"></script>
+<script src="/promos.js?v=2"></script>
 </body>
 </html>

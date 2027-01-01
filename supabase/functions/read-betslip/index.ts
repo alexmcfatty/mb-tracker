@@ -44,17 +44,25 @@ Reply with ONE JSON object and nothing else:
   "bets": [ up to 20 of:
     {
       "bookie": string or null,      // only if this bet's bookie differs from the top-level one
-      "selection": string or null,   // runner / selection name
-      "event": string or null,       // track and race, e.g. "Sandown Race 1"
+      "selection": string or null,   // runner / selection name, without its number or the barrier in brackets
+      "runner_no": number or null,   // the runner's saddlecloth or box number, if printed (never the barrier in brackets)
+      "event": string or null,       // track and race, or the match, exactly as printed, e.g. "Sandown Race 1", "Lakers v Celtics"
+      "track": string or null,       // racing only: the track name exactly as printed, without the race number
+      "race_no": number or null,     // racing only
+      "code": "horses" or "dogs" or "trots" or "sport" or null,
+          // only from what is shown: a horse, greyhound or harness (sulky) icon, the words Greyhounds, Harness, Trots, or a team sport. null if the slip doesn't show it
+      "country": string or null,     // two letters, only if a flag, code or country name is printed, e.g. "HK"
+      "market": "win" or "place" or "each-way" or "other" or null,
+      "legs": number or null,        // 1 for a single, the number of legs for a multi
       "odds": number or null,        // decimal fixed odds the bet was placed at (the @ price)
       "stake": number or null,       // total stake in dollars, plain number (not the return)
-      "date": "YYYY-MM-DD" or null,  // the race/bet date if printed (assume the current year if none shown)
+      "date": "YYYY-MM-DD" or null,  // the race or event date if printed; work out words like Today or Sat from today's date given below. null if no day is shown
       "bet_type": "promo" or "non-promo" or "bonus" or null,
           // "promo": a promotion is attached to this bet (e.g. Bonus Back / money back if 2nd or 3rd, boost, refund)
-          // "non-promo": a plain bet with no promotion attached
+          // "non-promo": a plain bet with no promotion attached, at a bookie that labels its promotions
           // "bonus": the stake was a bonus bet / free bet / bonus cash
           // null if you cannot tell
-      "promo": string or null,       // the promotion text on the bet, short, if any
+      "promo": string or null,       // the promotion text on the bet, word for word, if any
       "result": "win" or "loss" or "bonus" or "pending" or "void" or null,
           // win = paid cash returns; loss = no returns; bonus = the promo paid back as bonus cash/bonus bet; pending = not yet run; void = refunded/cancelled
       "uncertain": [string],         // names of keys above you are unsure about
@@ -116,6 +124,10 @@ function sydneyToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
 }
 
+function sydneyDay(): string {
+  return new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -161,13 +173,13 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 3000,
+        max_tokens: 6000,
         system: kb ? SYSTEM + "\n\nBookie notes from the coaching team (follow these; they override the above where they differ):\n" + kb : SYSTEM,
         messages: [{
           role: "user",
           content: [
             { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } },
-            { type: "text", text: "Read the bets in this image. JSON only." },
+            { type: "text", text: `Today is ${sydneyDay()} in Sydney. Read the bets in this image. JSON only.` },
           ],
         }],
       }),
@@ -188,7 +200,7 @@ Deno.serve(async (req) => {
       if (date && !(/^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date)))) date = null;
       if (date) {
         const days = (Date.parse(today) - Date.parse(date)) / 86400000;
-        if (days < -1 || days > 60) date = null; // future or very old: leave it for the student
+        if (days < -14 || days > 60) date = null; // far ahead or very old: leave it for the student
       }
       const bookieRaw = str(r.bookie, 40) || topBookie;
       const mb = matchBookie(bookieRaw, bookies);
@@ -196,13 +208,20 @@ Deno.serve(async (req) => {
         bookie: mb.bookie,                         // the one matching account in the student's list, else null
         bookie_options: mb.options,                // several accounts fit: the app asks which
         bookie_read: bookieRaw,                    // what the slip said (shown if it did not match)
-        selection: str(r.selection, 80),
+        selection: str(r.selection, 160),
+        runner_no: num(r.runner_no, 1, 40),
         event: str(r.event, 80),
+        track: str(r.track, 60),
+        race_no: num(r.race_no, 1, 20),
+        code: ["horses", "dogs", "trots", "sport"].includes(r.code as string) ? r.code : null,
+        country: /^[A-Z]{2}$/.test(String(r.country)) ? r.country : null,
+        market: ["win", "place", "each-way", "other"].includes(r.market as string) ? r.market : null,
+        legs: num(r.legs, 1, 40),
         odds: num(r.odds, 1.01, 1000),
         stake: num(r.stake, 0.01, 100000),
         date,
         bet_type: r.bet_type === "promo" || r.bet_type === "non-promo" || r.bet_type === "bonus" ? r.bet_type : null,
-        promo: str(r.promo, 80),
+        promo: str(r.promo, 140),
         result: RESULTS.includes(r.result as string) ? r.result : null,
         uncertain: Array.isArray(r.uncertain) ? r.uncertain.map((x) => str(x, 20)).filter(Boolean).slice(0, 8) : [],
         note: str(r.note, 200),

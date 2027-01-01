@@ -1,11 +1,14 @@
-// The promos each bookie normally runs, day by day. One list in Supabase (promo_routine.sql), used by both apps:
-// students read it from the Promos button, coaches write it in the dashboard under Stats > Weekly promos.
+// The bookie list and the promos each bookie normally runs, used by both apps. Supabase: bookies.sql and promo_routine.sql.
+// Students: today's promos at the top of the Dashboard, and the Bookies button. Coaches: dashboard > Stats > Bookie list.
 // Nothing here reads or changes a student's bets, balances or settings.
 (function(){
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const COLS='id,bookie,promo,days,sport,app_only,max_stake,ev,from_month,to_month,note,live';
+const BCOLS='id,name,general,stars,status,website,app_only,has,why,signup,care,expiry,min_runners,owner,checked_at,live,top_line';
 const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Shown above the whole list unless a coach has written their own
+const TOP='Our most recent info. Bookies change things, so it\'s all subject to change.';
 const $=id=>document.getElementById(id);
 const todayNo=()=>new Date().getDay()||7;
 const inSeason=(p,m)=>!p.from_month||(p.from_month<=p.to_month?m>=p.from_month&&m<=p.to_month:m>=p.from_month||m<=p.to_month);
@@ -37,6 +40,22 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:389px){.nav:has(#promos-btn:not([hidden])) .nav-brand{font-size:0!important}.nav:has(#promos-btn:not([hidden])) .nav-brand b{display:none}}
 .pr-off{display:inline-block;margin-top:9px;font-size:12px;color:var(--tx4)}.pr-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .pr-card{margin-top:12px;padding:4px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}.pr-card>.pr-h{margin-top:12px}
+.pd-row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}.pd-row.all .pr-main{opacity:.55}
+.pd-acts{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:14px;font-weight:700;color:var(--tx)}.pd-acts button:not(.btn){min-width:44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:14px;background:var(--soft);color:var(--tx);font-family:inherit;font-size:19px;cursor:pointer}.pd-acts button:disabled{opacity:.35;cursor:default}
+.pd-acts button[aria-pressed=true]{background:var(--main)!important;color:var(--on-main)!important;border-color:transparent!important}.pd-acts button[aria-pressed=false]{color:transparent!important}.pd-n{min-width:44px;text-align:center}
+#today-promos{margin-bottom:14px}#today-promos[hidden]{display:none}.pd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.pd-top h3{margin:0;font-size:17px}.pd-top span{font-size:13px;color:var(--tx3)}
+.pd-quiet{display:flex;align-items:center;gap:12px}.pd-quiet>div{flex:1;min-width:0}.pd-quiet p{margin:3px 0 0;font-size:14px;line-height:1.45;color:var(--tx2)}.pd-quiet h3{margin:0;font-size:15px}
+button.pr-bk{border:0;background:none;padding:0;font-family:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bk-stars{color:#e0a100;letter-spacing:1px;white-space:nowrap}.bk-stars i{font-style:normal;color:var(--tx4);opacity:.45}.id-grid{border-collapse:collapse;width:100%;font-size:13px}.id-grid th,.id-grid td{padding:7px 4px;text-align:center;border-top:1px solid var(--line)}.id-grid thead th{border:0}.id-grid tbody th{text-align:left;font-weight:600;white-space:nowrap}.id-grid td span{color:var(--tx4)}
+.bk-row{border-bottom:1px solid var(--line)}.bk-row>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 0;cursor:pointer;list-style:none;font-size:15px}.bk-row>summary::-webkit-details-marker{display:none}.bk-row>summary>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.bk-in{padding:0 0 14px}.bk-in h4{margin:14px 0 4px;font-size:13px;font-weight:800;color:var(--tx)}.bk-in p{margin:0;font-size:14px;line-height:1.55;color:var(--tx2);white-space:pre-line;overflow-wrap:anywhere}.bk-tag{display:inline-block;margin:3px 6px 0 0;padding:2px 8px;border-radius:99px;background:var(--soft2);color:var(--tx2);font-size:11.5px;font-weight:600}.bk-tag.todo{background:#e0a10026;color:var(--tx)}
+#pr-find{font-size:16px;margin-top:2px}
+.bk-item{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.bk-open{flex:1 1 150px;min-width:0;min-height:44px;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer;overflow-wrap:anywhere}.bk-open>span{display:block}
+.bk-rate{display:flex;flex-shrink:0}.bk-rate button{width:36px;height:44px;padding:0;border:0;background:none;color:var(--tx4);opacity:.45;font-size:23px;line-height:1;cursor:pointer}.bk-rate button.on{color:#e0a100;opacity:1}
+.bk-filt{display:flex;gap:7px;overflow-x:auto;padding:12px 0 6px;scrollbar-width:none}.bk-filt button{flex-shrink:0;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--tx3);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}.bk-filt button[aria-pressed=true]{background:var(--main);color:var(--on-main);border-color:transparent}
+#bk-words,#bf-words,#bk-find,#bk-form .lform textarea,#bk-form textarea,#bk-form input[type=text],#bk-form select{width:100%;font-family:inherit;font-size:16px}#bk-words,#bf-words{min-height:92px;resize:vertical}#bk-form textarea{min-height:84px;resize:vertical}#bk-form .new{box-shadow:0 0 0 2px #22b866}
+#bk-form .mbox{max-width:620px}#bk-form .bk-rate button{width:48px;font-size:32px}.bk-found{margin:14px 0;padding:12px 14px;border-radius:14px;background:var(--soft);font-size:14px;line-height:1.5;color:var(--tx2)}.bk-found summary{cursor:pointer;font-weight:700;color:var(--tx);min-height:28px}.bk-found p{margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere}.bk-found a{color:inherit}
+.bk-foot{position:sticky;bottom:-16px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin:16px -4px 0;padding:12px 4px 28px;background:var(--surf);border-top:1px solid var(--line)}@media(max-width:680px){.bk-foot{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}}.bk-foot .btn{flex:1;padding:12px 10px}.bk-foot label{flex:1 0 100%;display:flex!important;align-items:center;gap:10px;margin:0!important;font-size:14px!important;color:var(--tx)!important}.bk-foot input{width:22px;height:22px}
 #pr-words{width:100%;min-height:92px;font-family:inherit;font-size:16px;resize:vertical}#pr-form .pr-days{margin-bottom:12px}
 </style>`);
 
@@ -73,28 +92,92 @@ function parse(line){
   take(/\b(\d+) ?[x×]/i,m=>n=m[1]+' x');
   for(const[re,name,ev]of KINDS)if(take(re)){p.promo=[n,legs,name].filter(Boolean).join(' ');p.ev=ev;break}
   // Words it couldn't place are kept as a note, without the joining words left at either end
-  const J='(?:normally|usually|generally|often|typically|always|have|has|had|do|does|runs?|offers?|gives?|there\'?s|an?|the|on|for|in|of|and|or|with|get|you|they|weekly|nights?|promos?|is|are)';
+  const J='(?:normally|usually|generally|often|typically|always|have|has|had|do|does|runs?|offers?|gives?|there\'?s|an?|the|on|for|in|of|and|or|with|get|you|they|weekly|most|nights?|promos?|is|are)';
   const rest=t.replace(/\s+/g,' ').replace(new RegExp('^(?:[\\s,;:.–-]|\\b'+J+'\\b)+','i'),'').replace(new RegExp('(?:[\\s,;:.–-]|\\b'+J+'\\b)+$','i'),'').replace(/ ([,.])/g,'$1');
   if(!p.promo)p.promo=[n,legs,rest.replace(/\b(normally|usually|an?|the|on|and|in|for)\b/gi,' ').replace(/\s+/g,' ').trim()].filter(Boolean).join(' ').slice(0,80);
   else if(rest)p.note=(rest[0].toUpperCase()+rest.slice(1)).slice(0,400);
   p.promo=p.promo&&p.promo[0].toUpperCase()+p.promo.slice(1);
   return p;
 }
-window.PromoRoutine={parse,dayText,inSeason};
+
+// ── Plain words into a bookie ────────────────────────────────────────────────
+const canon=n=>(BOOKIES.find(([,re])=>re.test(n))||[String(n||'').trim()])[0].toLowerCase().replace(/\.com(\.au)?$/,'').replace(/[^a-z0-9]/g,'');
+const NUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,fourteen:14,thirty:30},N='(\\d+|'+Object.keys(NUM).join('|')+')',num=x=>NUM[x.toLowerCase()]||+x;
+// A name as it might be typed or heard: BetRight, bet right
+const nameRe=n=>n.trim().split(/\s+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z]{2})(?=[a-z])|(?<=\D)(?=\d)/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s?');
+// Which bookie the words are about: the first one named, and the longest name where two start together (TABtouch, not TAB)
+function named(text,names){
+  let best=null;
+  const see=(i,len,name)=>{if(i>-1&&(!best||i<best.i||i===best.i&&len>best.len))best={i,len,name}};
+  names.forEach(n=>{const re=new RegExp('(^|[^a-z0-9])('+nameRe(n)+')(?![a-z0-9])','i'),m=re.exec(text);if(m)see(m.index+m[1].length,m[2].length,n)});
+  BOOKIES.forEach(([n,re])=>{const m=re.exec(text);if(m)see(m.index,m[0].length,names.find(x=>canon(x)===canon(n))||n)});
+  return best;
+}
+// Sorts what a coach typed or said into the parts of a bookie. Every word is kept: a sentence it can't place stays with the one before it.
+function sortWords(text,name){
+  const out={text:{},promos:[]},F=out.text;let t=' '+text.replace(/[ \t]+/g,' ').trim()+' ',m;
+  const GAP='\u0001',take=(re,f)=>{if(m=t.match(re)){t=t.replace(m[0],' '+GAP+' ');f(m)}};   // GAP marks where something was lifted out
+  take(new RegExp('\\b(?:i\'?d )?(?:give (?:it|them) |rate (?:it|them) |it\'?s |they\'?re |is )?(?:an? )?'+N+'(?: and a half|\\.5)?(?: ?(?:out of|/) ?(?:5|five))?[ -]?stars?\\b(?: (?:out of|/) ?(?:5|five))?[.,]?','i'),m=>out.stars=num(m[1]));
+  if(!out.stars)take(new RegExp('\\b(?:it\'?s |is )?(?:an? )?'+N+' ?(?:out of|/) ?(?:5|five)\\b[.,]?','i'),m=>out.stars=num(m[1]));
+  if(out.stars)out.stars=Math.max(1,Math.min(5,out.stars));
+  take(/\b(?:(?:the |their )?(?:web)?site(?: is|:)? )?(?:https?:\/\/)?((?:www\.)?[a-z0-9-]+\.(?:com\.au|com|au|bet))(?:\/\S*)?(?=[\s,]|\.\s)/i,m=>{if(!/^(www\.)?booki\.com$/i.test(m[1])||/http|www/i.test(m[0]))out.website='https://'+m[1].toLowerCase();else t=m[0]+t});
+  if(/\b(is|are|has|have|they'?ve|it'?s|now) (now |been )?(closed|shut)( down)?\b(?! (my|your|the|an?|accounts?))|\bno longer (open|running|operating)\b/i.test(t))out.status='closed';
+  if(/\b(app[- ]only|only (in|on|has|have) (the |an )?app)\b/i.test(t))out.app_only=true;
+  take(/\b(?:bookie is |they(?:'re| are) |it(?:'s| is) |is )?(?:owned by|same (?:company|owner)s? as|part of)(?: the)? ([^.;\n]{2,60}?)(?=[.;\n]| and (?:they|it|the|you)\b|\s*$)[.;]?/i,m=>out.owner=m[1].trim());
+  take(new RegExp('\\b(?:their |the )?(?:bonus(?:es)?(?: ?bets?| cash)?)(?: only)?(?: last| expires?| are (?:valid|good) for| run out)s?(?: for| in| after)?(?: about| around)? '+N+' (days?|hours?|weeks?)[.,]?','i'),m=>out.expiry=num(m[1])+' '+m[2].toLowerCase());
+  take(new RegExp('\\b(?:(?:they |you |it )?(?:needs?|has|have) )?(?:(?:a )?min(?:imum)?(?: of)?|at least) '+N+'\\+? (?:runners|horses)[.,]?','i'),m=>out.min_runners=num(m[1])+' runners');
+  const CUE="(?:why (?:you should |to |people should |should )?(?:sign ?up|join)|(?:when|how|before|after) (?:to |you(?:'re)? |they(?:'re)? |should )*(?:sign|join)|(?:you should |people should )?sign ?up (?:because|with|using|by)|to (?:look after|protect|keep)|look after|protect (?:it|the|your)|best (?:for|thing))";
+  t=t.replace(new RegExp('([^.!?;:,\\n ]) (?=(?:and |then |but )?'+CUE+'\\b)','gi'),(x,c,i,all)=>/\b(to|should|you|and|then|but|can|must)$/i.test(all.slice(0,i+1))?x:c+'\n');
+  // The bookie's own name at the front is already known
+  const lead=name?new RegExp('^(?:'+nameRe(name)+")(?:\\s*[:,.–\u0001-]+\\s*|[\\s.!]*$|\\s+(?=(?:because|why|sign|look|protect|how)\\b))",'i'):null;
+  const bare=c=>name?c.replace(new RegExp('^'+nameRe(name)+'(?![a-z0-9])','i'),''):c;
+  const KEY=[['why',/^(why(?: (?:you should |to |people should )?(?:sign up|join))?|reasons?)\s*[:–-]\s*/i],['signup',/^((?:how to )?(?:sign(?:ing)? ?up|join(?:ing)?)|approach)\s*[:–-]\s*/i],['care',/^((?:how to )?(?:look(?:ing)? after(?: it| the account)?|protect(?:ing)?(?: it| the account)?)|account care)\s*[:–-]\s*/i],['has',/^(what (?:it has|they have)|promos?|has|offers?)\s*[:–-]\s*/i]];
+  const RULE=[['signup',/^(?:and |then |but |so )*(?:when|how|before|after|once|if|to) (?:\w+(?:'re)? ){0,3}(?:sign|join)/i],['care',/^(?:and |then |but |so )*(?:to |you should |make sure (?:you|to) |always )?(?:look after|protect|keep (?:it|the account|your account|them))\b/i],
+    ['why',/\bwhy\b|\breasons?\b|\b(sign ?up|join|join them|join it|worth it|good) because\b|^(?:and )?because\b|\bworth (it|joining|having|signing|getting|keeping)\b|\b(best|good|great|handy) (for|because)\b|\bone of the best\b/i],
+    ['care',/\bprotect|\blook(ing)? after\b|\blimit(s|ed|ing)?\b|\bban(s|ned)?\b|\bgub|\bmug\b|\bclosed (my|your|the|an?) account|\bnon[- ]?promos?\b|\brestrict|\blast(s)? (longer|ages|a long)|\bkeep the account\b|\bcareful\b|\bwithdraw/i],
+    ['signup',/\bsign(ing)? ?up\b|\bjoin(ing)?\b|\bverif|\bID\b|\bfirst deposit\b|\bbefore you deposit\b|\bwelcome\b|\blive chat\b|\bopen(ing)? (an|the) account\b/],
+    ['has',/\bdeposit match|\bpromos?\b|\bfree hits?\b|\b(money|cash|bet|stake) ?backs?\b|\bboosts?|\bbonus|\boffers?\b|\btokens?\b|\bmultis?\b|\bspecials?\b|\b(has|have|gives?|runs?|do|does)\b/i]];
+  let last='';
+  t.split(/(?<=[.!?;])\s+(?=\S)|\n+/).forEach(c=>{
+    c=c.trim();if(lead)c=c.replace(lead,'');
+    let to='';for(const[k,re]of KEY)if(re.test(c)){to=k;c=c.replace(re,'');break}
+    c=c.replace(/^(?:[\s,;:.–\u0001-]|(?:and|then|so|um+|uh+|yeah|also)\b)+/i,'').replace(/\s*\u0001\s*(?=[.,;!?])/g,'').replace(/\u0001/g,' ').replace(/\s+/g,' ').replace(/[\s,;:–-]+$/,'');
+    if(!bare(c).replace(/\b(is|are|it|it'?s|they'?re|they|has|have|a|an|and|the|with|their|gets?|i|give|rate|app|only)\b/gi,'').replace(/[^a-z0-9]/gi,'')){if(to)last=to;return}
+    if(!to)for(const[k,re]of RULE)if(re.test(c)){to=k;break}
+    to=to||last||'why';last=to;
+    // A promo with a day in it belongs in the weekly list, where students see it on the day
+    if(to==='has'){const p=parse((name||'X')+' '+bare(c));if(p.days.length&&p.promo&&KINDS.some(([re])=>re.test(c))){p.bookie=name||'';out.promos.push(p);return}}
+    c=c[0].toUpperCase()+c.slice(1);if(!/[.!?]$/.test(c))c+='.';
+    F[to]=F[to]?F[to]+' '+c:c;
+  });
+  return out;
+}
+window.PromoRoutine={parse,dayText,inSeason,sortWords,named};
 
 // ── Student app ──────────────────────────────────────────────────────────────
+const starText=n=>n?`<span class="bk-stars" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`:'';
 function student(){
-  let list=[],view='day',day=todayNo(),user='';
+  let list=[],books=[],view='list',day=todayNo(),user='';
   const nav=$('next-btn');
-  nav.insertAdjacentHTML('beforebegin','<button type="button" class="btn btn-s btn-xs" id="promos-btn" hidden>Promos</button>');
-  document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="promos-modal"><div class="modal-box" role="dialog" aria-labelledby="pr-title"><h3 id="pr-title">What each bookie normally runs</h3>
-    <div class="pr-seg"><button type="button" data-v="day">By day</button><button type="button" data-v="bookie">By bookie</button></div><div class="pr-days" id="pr-days"></div><div id="pr-body"></div>
-    <div class="pr-note">Bookies change these and some accounts miss out, so check the promo and its terms in your own account before you bet.</div><button type="button" class="btn btn-s" id="pr-close" style="margin-top:12px">Close</button></div></div>`);
-  const btn=$('promos-btn'),modal=$('promos-modal');
+  nav.insertAdjacentHTML('beforebegin','<button type="button" class="btn btn-s btn-xs" id="promos-btn" hidden>Bookies</button>');
+  document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="promos-modal"><div class="modal-box" role="dialog" aria-labelledby="pr-title"><h3 id="pr-title">Bookies and their promos</h3><div class="pr-note" id="pr-top"></div>
+    <div class="pr-seg"><button type="button" data-v="list">Bookie list</button><button type="button" data-v="day">Promos by day</button></div><input type="search" id="pr-find" placeholder="Find a bookie" aria-label="Find a bookie" autocomplete="off"><div class="pr-days" id="pr-days"></div><div id="pr-body"></div><button type="button" class="btn btn-s" id="pr-close" style="margin-top:12px">Close</button></div></div>`);
+  const btn=$('promos-btn'),modal=$('promos-modal'),find=$('pr-find');
+  // The student's own bookies, only ever read
+  const mine=()=>new Set(ls(K.bookies,[]).filter(b=>b.active&&!b.deleted).map(b=>canon(b.name||b.alias)));
+  const topLine=()=>(books.find(b=>b.general)||{}).top_line||TOP;
+  const para=(t,x)=>x?`<h4>${t}</h4><p>${e(x)}</p>`:'';
+  function bookieRow(b,have,m){
+    const ps=list.filter(p=>canon(p.bookie)===canon(b.name)&&inSeason(p,m)).sort(byEv);
+    const tags=[have.has(canon(b.name))&&'In your bookies',b.app_only&&'App only'].filter(Boolean);
+    const facts=[b.expiry&&'Bonus bets last: '+b.expiry,b.min_runners&&'Minimum runners: '+b.min_runners,b.owner&&'Same company as: '+b.owner].filter(Boolean).join('\n');
+    return`<details class="bk-row" data-bk="${e(canon(b.name))}"><summary><div><b>${b.general?'Start here: every bookie':e(b.name)}</b>${tags.length?`<br>${tags.map(t=>`<span class="bk-tag">${t}</span>`).join('')}`:''}</div>${b.general?'':starText(b.stars)}</summary><div class="bk-in">${b.general?`<p>${e(b.why)}</p>`:para('Why join',b.why)}${para('What it has',b.has)}${ps.length?'<h4>Its usual promos</h4>'+ps.map(p=>row(p,{days:1})).join(''):''}${para('How to sign up',b.signup)}${para('How to look after the account',b.care)}${para('Good to know',facts)}${/^https:\/\//.test(b.website||'')?`<h4>Website</h4><p><a href="${e(b.website)}" target="_blank" rel="noopener">${e(b.website.replace(/^https:\/\/(www\.)?|\/$/g,''))}</a></p>`:''}</div></details>`;
+  }
   function draw(){
     modal.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
     const now=todayNo(),m=new Date().getMonth()+1,box=$('pr-days');
-    box.style.display=view==='day'?'':'none';
+    box.style.display=view==='day'?'':'none';find.style.display=view==='list'?'':'none';
+    $('pr-top').textContent=topLine();
     box.innerHTML=DAYS.map((d,i)=>`<button type="button" data-d="${i+1}" class="${i+1===now?'now':''}" aria-label="${FULL[i]}${i+1===now?', today':''}" aria-pressed="${i+1===day}">${d}</button>`).join('');
     let h='';
     if(view==='day'){
@@ -103,16 +186,69 @@ function student(){
       const here=list.filter(p=>p.days.includes(day)&&inSeason(p,mm)).sort(byEv),any=list.filter(p=>!p.days.length&&inSeason(p,mm)).sort(byEv);
       h=`<div class="pr-h">${day===now?'Today, '+FULL[day-1]:FULL[day-1]}</div>`+(here.map(p=>row(p,{bookie:1})).join('')||'<div class="pr-empty">Nothing regular on this day.</div>');
       if(any.length)h+='<div class="pr-h">Most weeks, but the day changes</div>'+any.map(p=>row(p,{bookie:1})).join('');
-    }else h=groups(list).map(([k,ps])=>`<div class="pr-h">${e(k)}</div>`+ps.map(p=>row(p,{days:1})).join('')).join('');
+    }else{
+      // A bookie with promos but no entry of its own yet still gets a line
+      const have=mine(),known=new Set(books.map(b=>canon(b.name))),extra=groups(list.filter(p=>inSeason(p,m))).filter(([k])=>!known.has(canon(k))).map(([k])=>({name:k,status:'open'}));
+      // Only bookies taking bets now: one marked closed drops off by itself
+      const all=[...books.filter(b=>b.status!=='closed'),...extra].sort((a,b)=>(b.general||0)-(a.general||0)||(b.stars||0)-(a.stars||0)||a.name.localeCompare(b.name));
+      const q=canon(find.value),hit=q?all.filter(b=>!b.general&&(canon(b.name).includes(q)||b.name.toLowerCase().includes(find.value.trim().toLowerCase()))):all;
+      h=hit.map(b=>bookieRow(b,have,m)).join('')||`<div class="pr-empty">${q?'No bookie by that name in the list.':'Nothing here yet.'}</div>`;
+    }
     $('pr-body').innerHTML=h;
   }
   async function load(){
-    const{data,error}=await supa.from('promo_routine').select(COLS).eq('live',true).order('bookie');
-    if(error)return; // no signal or no table: keep what is showing
-    list=data||[];btn.hidden=!list.length;if(modal.classList.contains('open'))draw();
+    const u=user,[p,b]=await Promise.all([supa.from('promo_routine').select(COLS).eq('live',true).order('bookie'),supa.from('bookies').select(BCOLS).eq('live',true).order('name')]);
+    if(u!==user)return;
+    if(!p.error)list=p.data||[];if(!b.error)books=b.data||[];
+    const shut=new Set(books.filter(x=>x.status==='closed').map(x=>canon(x.name)));list=list.filter(x=>!shut.has(canon(x.bookie)));   // no signal: keep what is showing
+    btn.hidden=!list.length&&!books.length;drawToday();
+    // Left alone while someone is reading, so an open bookie doesn't snap shut
+    if(modal.classList.contains('open')&&!modal.querySelector('details[open]'))draw();
   }
-  const close=()=>{modal.classList.remove('open');btn.focus()};
-  btn.onclick=()=>{view='day';day=todayNo();draw();modal.classList.add('open');$('pr-body').scrollTop=0;$('pr-close').focus();load()};
+  // ── Today, at the top of the Dashboard ──
+  // Wednesday and Saturday, when the course teaches promos: every promo for the day, to tick off. Other days: a line or two with
+  // the main ones, or nothing. What they tick stays on this device for the day, apart from their saved bets and settings.
+  const TEACH=[3,6];
+  $('tab-dashboard').insertAdjacentHTML('afterbegin','<div class="card" id="today-promos" hidden></div>');
+  const tp=$('today-promos'),dateKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+  const times=p=>{const m=p.promo.match(/^(\d+) ?x /i);return m?Math.max(1,Math.min(99,+m[1])):1};
+  const ticks=()=>{try{const t=JSON.parse(localStorage.getItem('mb_today_'+user));if(t&&t.d===dateKey())return t.n}catch(er){}return{}};
+  const logBtn=p=>typeof window.logPromo==='function'?`<button type="button" class="btn btn-s btn-sm" style="margin-top:9px" data-log="${e(p.id)}" aria-label="Log ${e(p.bookie+' '+p.promo)}">Log</button>`:'';
+  function drawToday(){
+    const now=todayNo(),m=new Date().getMonth()+1,full=TEACH.includes(now);
+    // An everyday promo isn't news on a quiet day, so only ones that run on particular days count as a main one
+    const here=user?list.filter(p=>p.days.includes(now)&&inSeason(p,m)&&(full||p.days.length<6)).sort(byEv):[];
+    tp.hidden=!here.length;if(!here.length){tp.innerHTML='';return}
+    if(!full){
+      tp.innerHTML=`<div class="pd-quiet"><div><h3>${FULL[now-1]}'s main promo${here.length>1?'s':''}</h3>${here.slice(0,2).map(p=>`<p><b>${e(p.bookie)}</b> ${e(p.promo)}${p.sport?', '+e(p.sport):''}${p.app_only?' (app only)':''}</p>`).join('')}</div>${here.length===1?logBtn(here[0]):''}<button type="button" class="btn btn-s btn-sm" data-all="1">See all</button></div>`;return}
+    const n=ticks(),have=mine(),got=p=>Math.min(times(p),n[p.id]||0),known=new Set(books.map(b=>canon(b.name)));
+    const line=p=>{const t=times(p),g=got(p),name=e(p.bookie+' '+p.promo),tags=[p.sport,p.app_only&&'App only',p.max_stake&&'Max $'+p.max_stake].filter(Boolean);
+      return`<div class="pd-row${g>=t?' all':''}"><div class="pr-main">${known.has(canon(p.bookie))?`<button type="button" class="pr-bk" data-bk="${e(canon(p.bookie))}">${e(p.bookie)}</button>`:`<span class="pr-bk">${e(p.bookie)}</span>`}<b>${e(t>1?p.promo.replace(/^\d+ ?x /i,'').replace(/^./,c=>c.toUpperCase()):p.promo)}</b>${tags.length?`<div class="pr-tags">${tags.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${p.note?`<div class="pr-note">${e(p.note)}</div>`:''}${logBtn(p)}</div><div class="pd-acts">${t>1
+        ?`<button type="button" data-t="${e(p.id)}" data-by="-1" aria-label="One less: ${name}"${g?'':' disabled'}>−</button><span class="pd-n" aria-live="polite">${g} of ${t}</span><button type="button" data-t="${e(p.id)}" data-by="1" aria-label="Used one: ${name}"${g<t?'':' disabled'}>+</button>`
+        :`<button type="button" data-t="${e(p.id)}" data-by="${g?-1:1}" aria-pressed="${!!g}" aria-label="Done: ${name}">✓</button>`}</div></div>`};
+    const yours=here.filter(p=>have.has(canon(p.bookie))),rest=here.filter(p=>!have.has(canon(p.bookie)));
+    // The count is out of what they can use today: their own bookies, or the lot if they haven't added any of these
+    const main=yours.length?yours:rest,other=yours.length?rest:[],done=main.filter(p=>got(p)>=times(p)).length,wasOpen=!!tp.querySelector('details[open]');
+    tp.innerHTML=`<div class="pd-top"><h3>${FULL[now-1]}'s promos</h3><span>${done===main.length?'All done':done+' of '+main.length+' done'}</span></div>`+main.map(line).join('')+(other.length?`<details class="bk-row"${wasOpen?' open':''} style="border-top:1px solid var(--line)"><summary><div>${other.length} more at bookies you haven't added</div></summary>${other.map(line).join('')}</details>`:'')
+      +'<div class="pr-note" style="margin:4px 0 12px">'+e(topLine())+'</div><button type="button" class="btn btn-s btn-sm" data-all="1">All bookies and days</button>';
+  }
+  tp.onclick=ev=>{
+    const b=ev.target.closest('button');if(!b)return;
+    if(b.dataset.all)return open(TEACH.includes(todayNo())?'list':'day');
+    if(b.dataset.bk){open('list');const d=modal.querySelector(`details[data-bk="${b.dataset.bk}"]`);if(d){d.open=true;d.scrollIntoView({block:'start'})}return}
+    const p=list.find(x=>x.id===(b.dataset.t||b.dataset.log));if(!p)return;
+    if(b.dataset.log)return window.logPromo({bookie:p.bookie,promo:p.promo});
+    const n=ticks(),by=+b.dataset.by;n[p.id]=Math.max(0,Math.min(times(p),(n[p.id]||0)+by));
+    try{localStorage.setItem('mb_today_'+user,JSON.stringify({d:dateKey(),n}))}catch(er){return toast('No room on this device to keep your ticks','warn')}
+    drawToday();
+    const same=[...tp.querySelectorAll(`[data-t="${p.id}"]`)];(same.find(x=>!x.disabled&&(same.length<2||+x.dataset.by===by))||same.find(x=>!x.disabled)).focus({preventScroll:true});
+  };
+  window.drawTodayPromos=drawToday;   // the Dashboard calls this when it redraws, so a bookie just added counts
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawToday()});   // left open overnight
+  const open=v=>{view=v;day=todayNo();find.value='';draw();modal.classList.add('open');$('pr-body').scrollTop=0;$('pr-close').focus({preventScroll:true});load()};
+  const close=()=>{modal.classList.remove('open');btn.focus({preventScroll:true})};
+  btn.onclick=()=>open('list');
+  find.oninput=()=>{draw();$('pr-body').scrollTop=0};
   modal.onclick=ev=>{const b=ev.target.closest('button');
     if(ev.target===modal||b&&b.id==='pr-close')return close();
     if(b&&b.dataset.v)view=b.dataset.v;else if(b&&b.dataset.d)day=+b.dataset.d;else return;
@@ -120,37 +256,97 @@ function student(){
   modal.onkeydown=ev=>{if(ev.key==='Escape')close()};
   supa.auth.onAuthStateChange((_,session)=>setTimeout(()=>{
     const u=session&&session.user,ok=u&&!READONLY&&!COACHVIEW&&!(u.app_metadata&&u.app_metadata.plan==='free');
-    if(!ok){user='';list=[];btn.hidden=true;modal.classList.remove('open');return}
+    if(!ok){user='';list=[];books=[];btn.hidden=true;drawToday();modal.classList.remove('open');return}
     if(u.id!==user){user=u.id;load()}
   },0));
 }
 
 // ── Coach dashboard ──────────────────────────────────────────────────────────
 function coach(){
-  let list=[],form=null,was='';
+  let list=[],form=null,was='',books=[],found={},tab='bookies',filt='todo',bf=null;
   const body=()=>$('pr-coach');
   const fail=er=>toast('Not saved: '+er.message,'err');
   async function who(){const{data}=await supa.auth.getSession();return data.session&&data.session.user.email||null}
   async function load(){
-    if(!body().firstChild)body().innerHTML=`<label for="pr-words" style="display:block;font-weight:700;margin-bottom:8px">Type or say what a bookie normally runs, one promo per line</label>
+    if(!body().firstChild){body().innerHTML=`<div class="pr-seg" style="max-width:480px;margin-top:0"><button data-tab="bookies">Bookie list</button><button data-tab="ideas">To decide</button><button data-tab="promos">Weekly promos</button></div>
+      <div id="id-pane"></div>
+      <div id="bk-pane"><label for="bk-words" style="display:block;font-weight:700;margin-bottom:8px">Type or say anything about a bookie</label>
+      <textarea id="bk-words" placeholder="Bet365 is 5 stars. Sign up because they have free hits every week. When you join, verify your ID first. Look after it with a few normal bets each week."></textarea>
+      <button class="btn btn-p" id="bk-sort" style="margin-top:10px">Sort it for me</button><div class="msub" style="margin-top:10px">Start with the bookie's name. You see where everything went before it saves.</div>
+      <div class="bk-filt" id="bk-filt"></div><input type="text" id="bk-find" placeholder="Find a bookie" aria-label="Find a bookie" autocomplete="off"><div id="bk-list"></div></div>
+      <div id="pr-pane"><label for="pr-words" style="display:block;font-weight:700;margin-bottom:8px">Type or say what a bookie normally runs, one promo per line</label>
       <textarea id="pr-words" placeholder="Bet365 app normally has a 2 leg free hit on a Monday on NFL"></textarea>
       <button class="btn btn-p" id="pr-add" style="margin-top:10px">Add to the list</button>
-      <div class="msub" style="margin-top:10px">New ones stay hidden until you show them to students.</div><div id="pr-list"></div>`;
-    const{data,error}=await supa.from('promo_routine').select(COLS+',source').order('bookie');
+      <div class="msub" style="margin-top:10px">New ones stay hidden until you show them to students.</div><div id="pr-list"></div></div>`;$('bk-find').oninput=drawBooks;showTab()}
+    const[{data,error},b,r]=await Promise.all([supa.from('promo_routine').select(COLS+',source').order('bookie'),supa.from('bookies').select(BCOLS+',sort').order('sort').order('name'),supa.from('bookie_research').select('bookie_id,found,sources')]);
+    loadIdeas();
+    if(b.error)$('bk-list').innerHTML=`<div class="pr-empty">Could not load the list: ${e(b.error.message)}</div>`;
+    else{books=b.data||[];found={};(r.data||[]).forEach(x=>found[x.bookie_id]=x)}
     if(error){$('pr-list').innerHTML=`<div class="pr-empty">Could not load the list: ${e(error.message)}</div>`;return}
-    list=data||[];draw();
+    list=data||[];draw();drawIdeas();if(!b.error)drawBooks();
   }
+  const showTab=()=>{body().querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));$('bk-pane').style.display=tab==='bookies'?'':'none';$('pr-pane').style.display=tab==='promos'?'':'none';$('id-pane').style.display=tab==='ideas'?'':'none'};
   function draw(){
-    const off=list.filter(p=>!p.live).length;
-    $('pr-list').innerHTML=(list.length?`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px"><b style="flex:1">${list.length-off} shown to students, ${off} hidden</b>${off?`<button class="btn btn-s btn-sm" data-all="1">Show all ${off} to students</button>`:''}</div>`:'<div class="pr-empty">Nothing here yet.</div>')+
+    const off=list.filter(p=>!p.live).length,all=list.filter(p=>!p.live&&!nos.has('p:'+p.id)).length;
+    $('pr-list').innerHTML=(list.length?`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px"><b style="flex:1">${list.length-off} shown to students, ${off} hidden</b>${all?`<button class="btn btn-s btn-sm" data-all="1">Show all ${all} to students</button>`:''}</div>`:'<div class="pr-empty">Nothing here yet.</div>')+
       groups(list).map(([k,ps])=>`<div class="pr-card"><div class="pr-h">${e(k)}</div>${ps.map(p=>row(p,{days:1,extra:p=>(p.source?`<div class="pr-off">${e(p.source)}</div>`:'')+`<div class="pr-acts"><button class="btn ${p.live?'btn-s':'btn-p'} btn-sm" style="flex-grow:0" data-live="${p.id}">${p.live?'Hide from students':'Show to students'}</button><button class="btn btn-s btn-sm" data-edit="${p.id}">Edit</button></div>`})).join('')}</div>`).join('');
+  }
+  // ── To decide: promos waiting for a yes or no ──
+  // Two sources: promos already written down but still hidden, and ones worked out from what students have logged. Anything a coach
+  // has put in for that bookie and day wins, so it's never suggested over, changed or questioned.
+  let ideas=null,nos=new Set(),ideaErr='';
+  const kindOf=t=>/free hit/i.test(t)?'Free hit':/mega ?boost/i.test(t)?'Megaboost':/fail|rebound/i.test(t)?'Multi, 1 leg fails':/cash ?back/i.test(t)?'Cash back 2nd or 3rd':/2nd.*4th/i.test(t)?'Money back 2nd, 3rd or 4th':/2nd.*3rd/i.test(t)?'Money back 2nd or 3rd':/back.*2nd|2nd.*back/i.test(t)?'Money back 2nd':/bonus boost/i.test(t)?'25% bonus boost':/double/i.test(t)?'Double winnings':/boost/i.test(t)?'Boosted odds':'';
+  const EV={'Free hit':60,'Megaboost':35,'Multi, 1 leg fails':30,'Cash back 2nd or 3rd':22,'Money back 2nd or 3rd':15,'25% bonus boost':5};
+  const keyOf=(r,d)=>[canon(r.bookie),r.kind,r.sport||'',d].join('|');
+  async function loadIdeas(){
+    const[a,b]=await Promise.all([supa.rpc('promo_suggestions'),supa.from('promo_no').select('key')]);
+    ideaErr=a.error||b.error?(a.error||b.error).message:'';
+    ideas=a.data||[];nos=new Set((b.data||[]).map(x=>x.key));draw();drawIdeas();
+  }
+  function cards(){
+    const out=list.filter(p=>!p.live).map(p=>({keys:['p:'+p.id],p,why:p.source})),g={};
+    (ideas||[]).filter(r=>r.enough&&!list.some(p=>canon(p.bookie)===canon(r.bookie)&&kindOf(p.promo)===r.kind&&(!p.sport||!r.sport||p.sport===r.sport)&&p.days.includes(r.day))).forEach(r=>{const k=canon(r.bookie)+'|'+r.kind+'|'+(r.sport||'');(g[k]=g[k]||[]).push(r)});
+    // The ones most accounts logged come first
+    Object.values(g).sort((a,b)=>Math.max(...b.map(r=>r.accounts))-Math.max(...a.map(r=>r.accounts))).forEach(all=>{
+      // A big day gets its own card. What's left is simply always there if it's on most days, otherwise it's one card for each number
+      const rs=all.filter(r=>r.usual<5),by=x=>Object.values(x.reduce((m,r)=>((m[r.usual]=m[r.usual]||[]).push(r),m),{})),sets=[...by(all.filter(r=>r.usual>4)),...(rs.length>4?[rs]:by(rs))];
+      sets.forEach(x=>{const most=x===rs,n=most?1:x[0].usual,r=x[0],low=r.kind.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase()),s=f=>x.reduce((t,y)=>t+y[f],0);
+        out.push({keys:x.map(y=>keyOf(y,y.day)),p:{bookie:r.bookie,promo:n>1?n+' x '+low:r.kind,days:x.map(y=>y.day).sort(),sport:r.sport,app_only:false,max_stake:null,ev:EV[r.kind]||null,from_month:null,to_month:null,note:null},
+          why:`Logged on ${s('dates')} different days in 12 weeks, by ${Math.max(...x.map(y=>y.accounts))} account${Math.max(...x.map(y=>y.accounts))>1?'s':''}.`+(most?' Usual number: '+x.map(y=>DAYS[y.day-1]+' '+y.usual).join(', ')+'.':x.every(y=>y.steady)?(n>1?` ${n} came up again and again.`:''):` The number moves around: the best days were ${x[0].top.join(', ')}.`)})})});
+    return out;
+  }
+  let shown=[];
+  function drawIdeas(){
+    const box=$('id-pane');if(!box)return;
+    const all=cards(),no=all.filter(c=>c.keys.every(k=>nos.has(k)));shown=all.filter(c=>!no.includes(c));
+    const was=[...box.querySelectorAll('details')].map(d=>d.open);
+    const tabBtn=body().querySelector('[data-tab=ideas]');tabBtn.textContent='To decide'+(shown.length?' '+shown.length:'');
+    const card=(c,i)=>`<div class="pr-card"><div class="pr-h">${e(c.p.bookie)}</div>${row(c.p,{days:1,extra:()=>`<div class="pr-off">${e(c.why)}</div><div class="pr-acts"><button class="btn btn-p btn-sm" data-yes="${i}">Yes, show it</button><button class="btn btn-s btn-sm" data-no="${i}">No</button><button class="btn btn-s btn-sm" data-chg="${i}">Change</button></div>`})}</div>`;
+    const by={};(ideas||[]).forEach(r=>{const b=by[r.bookie]=by[r.bookie]||{};(b[r.day]=b[r.day]||[]).push(r)});
+    const logged=Object.keys(by).sort((a,b)=>a.localeCompare(b)),none=books.filter(b=>!b.general&&b.status!=='closed'&&!by[b.name]).map(b=>b.name).sort((a,b)=>a.localeCompare(b));
+    const cell=rs=>{const ok=(rs||[]).filter(r=>r.enough);return ok.length?ok.reduce((t,r)=>t+r.usual,0):rs?'<span title="Not enough logged yet">?</span>':''};
+    box.innerHTML=(ideaErr?`<div class="pr-empty">Could not work out the suggestions: ${e(ideaErr)}</div>`:'')+`<div class="msub" style="margin:16px 0 0">Yes puts it in the list for students. Out of season ones wait for their season. Only you and Lenny see this page.</div>`+
+      (shown.map(card).join('')||`<div class="pr-empty">${ideas?'Nothing to decide.':'Working it out...'}</div>`)+
+      (no.length?`<details class="bk-found" style="margin-top:16px"><summary>Ones you said no to (${no.length})</summary>${no.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0"><span style="flex:1">${e(c.p.bookie+' '+c.p.promo+', '+dayText(c.p.days))}</span><button class="btn btn-s btn-sm" data-back="${e(JSON.stringify(c.keys))}">Bring back</button></div>`).join('')}</details>`:'')+
+      (ideas&&logged.length?`<details class="bk-found" style="margin-top:12px"><summary>Every bookie, every day</summary><p>How many promos one account usually uses in a day. ? means not enough logged yet, and blank means none logged in 12 weeks. Students don't always use them all, so treat it as a minimum.</p><div style="overflow-x:auto"><table class="id-grid"><thead><tr><th></th>${DAYS.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${logged.map(k=>`<tr><th>${e(k)}</th>${DAYS.map((_,i)=>`<td>${cell(by[k][i+1])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${none.length?`<p><b>Not enough logged yet on any day:</b> ${e(none.join(', '))}</p>`:''}</details>`:'');
+    box.querySelectorAll('details').forEach((d,i)=>d.open=!!was[i]);
+  }
+  async function answer(b){
+    if(b.dataset.back){const ks=JSON.parse(b.dataset.back);b.disabled=true;const{error}=await supa.from('promo_no').delete().in('key',ks);b.disabled=false;if(error)return fail(error);ks.forEach(k=>nos.delete(k));draw();return drawIdeas()}
+    const c=shown[b.dataset.yes||b.dataset.no||b.dataset.chg],src='From what students logged. Said yes '+new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+    if(b.dataset.chg)return edit(c.p.id?{...c.p,idea:1,source:c.p.source}:{...c.p,idea:1,source:src});
+    const acts=b.parentElement.querySelectorAll('button');acts.forEach(x=>x.disabled=true);
+    if(b.dataset.yes){if(await save(c.p.id?{live:true}:{...c.p,live:true,source:src},c.p.id))toast('Added. Students can see it');else acts.forEach(x=>x.disabled=false);return}
+    const by=await who(),{error}=await supa.from('promo_no').insert(c.keys.filter(k=>!nos.has(k)).map(key=>({key,by})));
+    if(error){acts.forEach(x=>x.disabled=false);return fail(error)}
+    c.keys.forEach(k=>nos.add(k));draw();drawIdeas();toast('Left out');
   }
   async function save(row,id){
     row.updated_at=new Date().toISOString();row.updated_by=await who();
     const q=id?supa.from('promo_routine').update(row).eq('id',id):supa.from('promo_routine').insert(row);
     const{data,error}=await q.select('id');
     if(error||!data||!data.length){fail(error||{message:'it may have been deleted'});return false}
-    await load();return true;
+    await load();if(bf)drawFormPromos();return true;
   }
   async function add(b){
     const lines=$('pr-words').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!lines.length)return $('pr-words').focus();
@@ -162,47 +358,162 @@ function coach(){
     if(error||!data)return fail(error||{message:'try again'});
     $('pr-words').value='';await load();toast(data.length===1?'Added. Check it, then show it to students':data.length+' added. Check them, then show them to students');
   }
-  const val=()=>{const v=id=>$(id).value.trim()||null,num=id=>v(id)===null?null:+v(id);
+  const pval=()=>{const v=id=>$(id).value.trim()||null,num=id=>v(id)===null?null:+v(id);
     return{bookie:v('pf-bookie')||'',promo:v('pf-promo')||'',days:[...document.querySelectorAll('#pr-form [data-d][aria-pressed=true]')].map(x=>+x.dataset.d),sport:v('pf-sport'),max_stake:num('pf-max'),ev:num('pf-ev'),from_month:num('pf-from'),to_month:num('pf-to'),app_only:$('pf-app').checked,note:v('pf-note')}};
   function edit(p){
     form=p;
     if(!$('pr-form'))document.body.insertAdjacentHTML('beforeend','<div class="modal" id="pr-form"></div>');
-    const m=$('pr-form'),f=(id,l,x,t='text')=>`<div><label for="${id}">${l}</label><input type="${t}" id="${id}" autocomplete="off" value="${e(x)}"${t==='number'?' inputmode="decimal" min="0" step="any"':''}></div>`;
+    const m=$('pr-form');document.body.append(m);   // on top of an open bookie
+    const f=(id,l,x,t='text')=>`<div><label for="${id}">${l}</label><input type="${t}" id="${id}" autocomplete="off" value="${e(x)}"${t==='number'?' inputmode="decimal" min="0" step="any"':''}></div>`;
     const mon=(id,l,x)=>`<div><label for="${id}">${l}</label><select id="${id}"><option value="">All year</option>${MON.map((n,i)=>`<option value="${i+1}"${x===i+1?' selected':''}>${n}</option>`).join('')}</select></div>`;
-    m.innerHTML=`<div class="mbox lform" style="max-width:520px" role="dialog" aria-labelledby="pf-t"><button class="mclose" data-close="1" aria-label="Close">✕</button><div class="mtitle" id="pf-t" style="margin-bottom:14px">Edit promo</div>
+    m.innerHTML=`<div class="mbox lform" style="max-width:520px" role="dialog" aria-labelledby="pf-t"><button class="mclose" data-close="1" aria-label="Close">✕</button><div class="mtitle" id="pf-t" style="margin-bottom:14px">${p.id?'Edit promo':'Change it, then save'}</div>
       <div class="lgrid2">${f('pf-bookie','Bookie',p.bookie)}${f('pf-promo','Promo',p.promo)}</div>
       <label>Days (none picked means the day changes)</label><div class="pr-days">${DAYS.map((d,i)=>`<button type="button" data-d="${i+1}" aria-pressed="${p.days.includes(i+1)}">${d}</button>`).join('')}</div>
       <div class="lgrid2">${f('pf-sport','Sport',p.sport)}${f('pf-max','Max stake ($)',p.max_stake,'number')}${mon('pf-from','Runs from',p.from_month)}${mon('pf-to','Runs to',p.to_month)}${f('pf-ev','Usual EV (%)',p.ev,'number')}</div>
       <label style="display:flex;align-items:center;gap:10px;margin:4px 0 14px;font-size:14px"><input type="checkbox" id="pf-app"${p.app_only?' checked':''}>Only in the app</label>
       <label for="pf-note">Note for students</label><textarea id="pf-note" maxlength="400">${e(p.note)}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" data-save="1" style="flex:1 1 100%;padding:10px">Save</button><button class="btn btn-s" data-del="1" style="padding:10px;color:var(--r)">Delete</button></div></div>`;
-    m.classList.add('open');was=JSON.stringify(val());
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" data-save="1" style="flex:1 1 100%;padding:10px">Save</button>${p.id?'<button class="btn btn-s" data-del="1" style="padding:10px;color:var(--r)">Delete</button>':''}</div></div>`;
+    m.classList.add('open');was=JSON.stringify(pval());
     m.onclick=async ev=>{
       const b=ev.target.closest('button');
-      if(ev.target===m||b&&b.dataset.close){if(JSON.stringify(val())===was||confirm('Close without saving your changes?'))m.classList.remove('open');return}
+      if(ev.target===m||b&&b.dataset.close){if(JSON.stringify(pval())===was||await ask('Close without saving your changes?','Close without saving'))m.classList.remove('open');return}
       if(!b)return;
       if(b.dataset.d)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
       if(b.dataset.save){
-        const r=val();
+        const r=pval();if(form.idea)Object.assign(r,{live:true,source:form.source});
         if(!r.bookie||!r.promo)return toast('It needs a bookie and a promo','err');
         if(!r.from_month!==!r.to_month)return toast('Pick both months, or All year for both','err');
-        b.disabled=true;if(await save(r,form.id)){m.classList.remove('open');toast('Saved')}b.disabled=false;
+        b.disabled=true;if(await save(r,form.id)){m.classList.remove('open');toast(form.idea?'Added. Students can see it':'Saved')}b.disabled=false;
       }
-      if(b.dataset.del&&confirm('Delete '+form.bookie+' '+form.promo+'? This can\'t be undone.')){
+      if(b.dataset.del&&await ask('Delete '+form.bookie+' '+form.promo+'? This can\'t be undone.','Delete')){
         const{error}=await supa.from('promo_routine').delete().eq('id',form.id);if(error)return toast('Not deleted: '+error.message,'err');
-        m.classList.remove('open');await load();toast('Deleted');
+        m.classList.remove('open');await load();if(bf)drawFormPromos();toast('Deleted');
       }
     };
   }
+  // ── The bookie list ──
+  const TXT=['why','has','signup','care'],LBL={why:'Why join',has:'What it has: deposit matches, bonus offers',signup:'How to sign up',care:'How to look after the account'};
+  const rate=(b,big)=>`<div class="bk-rate" role="group" aria-label="Stars for ${e(b.name)}">${[1,2,3,4,5].map(n=>`<button type="button" ${big?'data-star':`data-rate="${b.id}" data-n`}="${n}" class="${n<=(b.stars||0)?'on':''}" aria-label="${n} star${n>1?'s':''}" aria-pressed="${n===b.stars}">★</button>`).join('')}</div>`;
+  const FILT=[['todo','To fill in',b=>!b.checked_at&&b.status!=='closed'],['done','Filled in',b=>!!b.checked_at],['live','Students see',b=>b.live],['closed','Closed',b=>b.status==='closed'],['all','All',()=>true]];
+  const inFilt=()=>books.filter(FILT.find(f=>f[0]===filt)[2]);
+  function drawBooks(){
+    const at=$('bk-filt').scrollLeft;
+    $('bk-filt').innerHTML=FILT.map(([k,l,f])=>`<button data-filt="${k}" aria-pressed="${k===filt}">${l} ${books.filter(f).length}</button>`).join('');$('bk-filt').scrollLeft=at;
+    const typed=$('bk-find').value.trim(),q=canon(typed),hit=typed?books.filter(b=>b.name.toLowerCase().includes(typed.toLowerCase())||q&&canon(b.name).includes(q)):inFilt();
+    $('bk-list').innerHTML=hit.map(b=>{
+      const tags=[b.live&&'Students see it',b.status==='closed'&&'Closed',b.status==='unsure'&&'Not sure it\'s open'].filter(Boolean).map(t=>`<span class="bk-tag">${t}</span>`).join('')+(b.checked_at?'':'<span class="bk-tag todo">Not checked</span>');
+      return`<div class="bk-item"><button class="bk-open" data-bk="${b.id}">${e(b.name)}<span>${tags}</span></button>${b.general?'':rate(b)}</div>`}).join('')||`<div class="pr-empty">${typed?'No bookie by that name.':filt==='todo'&&books.length?'All filled in.':'None here.'}</div>`;
+    if(typed&&!books.some(b=>canon(b.name)===q))$('bk-list').insertAdjacentHTML('beforeend',`<button class="btn btn-s" data-new="1" style="margin-top:12px">Add ${e(typed.slice(0,40))}</button>`);
+  }
+  const bval=()=>{const v=id=>$(id).value.trim()||null;
+    return{name:v('bf-name')||'',stars:bf.stars||null,why:v('bf-why'),has:v('bf-has'),signup:v('bf-signup'),care:v('bf-care'),expiry:v('bf-expiry'),min_runners:v('bf-min'),owner:v('bf-owner'),website:v('bf-web'),...(bf.general?{top_line:v('bf-top')}:{}),status:$('bf-status').value,app_only:$('bf-app').checked,live:$('bf-live').checked}};
+  const state=()=>JSON.stringify([bval(),bf.add,$('bf-words').value]);
+  function drawFormPromos(){
+    const box=$('bf-promos');if(!box)return;
+    const name=canon($('bf-name').value),ps=list.filter(p=>canon(p.bookie)===name).sort(byEv);
+    box.innerHTML=(bf.add.length?bf.add.map((p,i)=>`<div class="new" style="border-radius:12px;padding:0 12px;margin:8px 0">${row(p,{days:1,extra:()=>`<div class="pr-acts"><button class="btn btn-s btn-sm" style="flex-grow:0" data-drop="${i}">Leave this out</button></div>`})}</div>`).join(''):'')+
+      (ps.map(p=>row(p,{days:1,extra:p=>`<div class="pr-acts"><button class="btn ${p.live?'btn-s':'btn-p'} btn-sm" style="flex-grow:0" data-live="${p.id}">${p.live?'Hide from students':'Show to students'}</button><button class="btn btn-s btn-sm" data-edit="${p.id}">Edit</button></div>`})).join('')||(bf.add.length?'':'<div class="msub" style="margin:0">None yet. Say one above with its day, such as "money back 2nd or 3rd on Saturdays".</div>'));
+  }
+  function openBookie(b){
+    bf={id:b.id||null,name:b.name,stars:b.stars||null,stale:!b.checked_at,add:[],was:null,general:b.general};
+    if(!$('bk-form'))document.body.insertAdjacentHTML('beforeend','<div class="modal" id="bk-form"></div>');
+    const m=$('bk-form'),r=found[b.id],f=(id,l,x,ph='')=>`<div><label for="${id}">${l}</label><input type="text" id="${id}" autocomplete="off" placeholder="${ph}" value="${e(x)}"></div>`,hide=b.general?' style="display:none"':'';
+    m.innerHTML=`<div class="mbox lform" role="dialog" aria-labelledby="bf-t"><button class="mclose" data-close="1" aria-label="Close">✕</button><div class="mtitle" id="bf-t">${e(b.name||'New bookie')}</div>
+      <div class="msub">${b.general?'Shown at the top of the list. Say it once here and you don\'t need to repeat it for each bookie.':b.checked_at?'Last saved '+new Date(b.checked_at).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}):b.id?'Not checked yet. What\'s here is a starting point, so change anything.':'New'}</div>
+      <div${hide}><div id="bf-stars">${rate(b,1)}</div></div>
+      <label for="bf-words" style="margin-top:12px">Type or say anything, then press Sort it</label><textarea id="bf-words" placeholder="Four stars. Sign up because... When you join... Look after it by... Bonus bets last 7 days."></textarea>
+      <button class="btn btn-p" data-sort="1" style="margin:0 0 14px">Sort it</button>
+      ${r?`<details class="bk-found"><summary>What the research found (not checked)</summary><p>${e(r.found)}</p>${r.sources.length?`<p>${r.sources.filter(x=>/^https?:\/\//.test(x)).map(x=>`<a href="${e(x)}" target="_blank" rel="noopener">${e(x.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])}</a>`).join(', ')}</p>`:''}</details>`:''}
+      ${b.general?`<label for="bf-top">The line above the whole list</label><textarea id="bf-top" maxlength="300" placeholder="${e(TOP)}" style="min-height:64px">${e(b.top_line)}</textarea>`:''}
+      ${TXT.map(k=>`<div${b.general&&k==='has'?hide:''}><label for="bf-${k}">${b.general&&k==='why'?'Anything to say first':LBL[k]}</label><textarea id="bf-${k}" maxlength="2000">${e(b[k])}</textarea></div>`).join('')}
+      <div${hide}><label>Its usual promos</label><div id="bf-promos" style="margin-bottom:14px"></div>
+      <div class="lgrid2">${f('bf-expiry','Bonus bets last',b.expiry,'7 days')}${f('bf-min','Minimum runners',b.min_runners,'8 runners')}${f('bf-owner','Same company as',b.owner)}${f('bf-web','Website',b.website)}${f('bf-name','Name',b.name)}<div><label for="bf-status">Is it open?</label><select id="bf-status">${[['open','Open'],['unsure','Not sure'],['closed','Closed']].map(([v,l])=>`<option value="${v}"${(b.status||'open')===v?' selected':''}>${l}</option>`).join('')}</select></div></div>
+      <label style="display:flex;align-items:center;gap:10px;margin:4px 0 0;font-size:14px"><input type="checkbox" id="bf-app"${b.app_only?' checked':''}>Only in the app</label></div>
+      <div class="bk-foot"><label><input type="checkbox" id="bf-live"${b.live?' checked':''}>Students can see it</label><button class="btn btn-s" data-save="1">Save</button><button class="btn btn-p" data-save="next">Save, next bookie</button></div>
+      ${b.id&&!b.general?'<button class="btn btn-s btn-sm" data-del="1" style="color:var(--r);margin-top:6px">Delete this bookie</button>':''}</div>`;
+    drawFormPromos();m.classList.add('open');m.scrollTop=0;bf.was=state();
+  }
+  const stars=n=>{bf.stars=n;$('bf-stars').innerHTML=rate({name:bf.name,stars:n},1)};
+  function sortIn(text){
+    const r=sortWords(text,bf.general?'':bf.name||$('bf-name').value),put=(id,v)=>{$(id).value=v;$(id).classList.add('new')};
+    TXT.forEach(k=>{if(!r.text[k])return;let to=bf.general&&k==='has'?'care':k,x=$('bf-'+to);
+      // Your words replace a draft nobody has checked, and go on the end of anything you've already written
+      const keep=bf.stale&&!x.classList.contains('new')?'':x.value.trim();put('bf-'+to,(keep?keep+' ':'')+r.text[k])});
+    if(!bf.general){
+      if(r.stars)stars(r.stars);
+      if(r.expiry)put('bf-expiry',r.expiry);if(r.min_runners)put('bf-min',r.min_runners);if(r.owner)put('bf-owner',r.owner);if(r.website)put('bf-web',r.website);
+      if(r.status){$('bf-status').value=r.status;$('bf-status').classList.add('new')}if(r.app_only)$('bf-app').checked=true;
+      const same=(a,b)=>canon(a.bookie)===canon(b.bookie)&&a.promo.toLowerCase()===b.promo.toLowerCase()&&a.days+''===b.days+''&&(a.sport||'')===(b.sport||'');
+      r.promos.forEach(p=>{p.bookie=bf.name;if(!list.some(x=>same(x,p))&&!bf.add.some(x=>same(x,p)))bf.add.push(p)});drawFormPromos();
+    }
+    $('bf-words').value='';
+    // offsetTop, because the sheet may still be sliding up
+    const x=document.querySelector('#bk-form .new')||$('bf-stars');$('bk-form').scrollTo({top:x.offsetTop+$('bk-form').firstChild.offsetTop-190,behavior:'smooth'});
+  }
+  function fromWords(){
+    const t=$('bk-words').value.trim();if(!t)return $('bk-words').focus();
+    const all=/\b(every|all|any) bookies?\b/i.exec(t),hit=named(t,books.filter(b=>!b.general).map(b=>b.name));
+    let b;
+    if(all&&(!hit||all.index<hit.i))b=books.find(x=>x.general);
+    if(!b&&hit)b=books.find(x=>canon(x.name)===canon(hit.name))||{name:hit.name};
+    if(!b){const m=/^\W*([a-z0-9][\w.']*(?: (?!is\b|has\b|have\b|are\b|gets?\b|you\b|sign\b|because\b|\d|one\b|two\b|three\b|four\b|five\b)[\w.']+)?)(?=\s*[:,.-]|\s+(?:is|has|have|are|gets?)\b)/i.exec(t);
+      if(!m)return toast('Start with the bookie\'s name','err');b={name:m[1].replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,40)}}
+    openBookie(b);sortIn(t);
+  }
+  async function patch(row,id){
+    row.updated_at=new Date().toISOString();
+    const{data,error}=await(id?supa.from('bookies').update(row).eq('id',id):supa.from('bookies').insert(row)).select('id');
+    if(error||!data||!data.length){fail(error&&/bookies_name/.test(error.message)?{message:'there is already a bookie with that name'}:error&&/website/.test(error.message)?{message:'check the website'}:error||{message:'it may have been deleted'});return null}
+    return data[0].id;
+  }
+  async function saveBookie(b){
+    if($('bf-words').value.trim())sortIn($('bf-words').value);   // words still in the box count
+    const v=bval(),old=books.find(x=>x.id===bf.id)||{};
+    if(!v.name)return toast('It needs a name','err');
+    if(v.website&&!/^https:\/\//.test(v.website))v.website='https://'+v.website.replace(/^http:\/\//,'');
+    const row={checked_at:new Date().toISOString()};
+    for(const k in v)if((v[k]==null?null:v[k])!==(old[k]==null?null:old[k]))row[k]=v[k];   // only what changed, so two coaches don't undo each other
+    document.querySelectorAll('#bk-form [data-save]').forEach(x=>x.disabled=true);
+    const id=await patch(row,bf.id);let ok=!!id;
+    if(ok){
+      bf.id=id;bf.stale=false;const by=await who();
+      if(bf.add.length){const{error}=await supa.from('promo_routine').insert(bf.add.map(p=>({...p,bookie:v.name,live:v.live,updated_by:by}))).select('id');if(error){ok=false;fail({message:'the bookie saved, but not its promos. '+error.message})}else bf.add=[]}
+      const todo=b.dataset.save==='next'?books.filter(FILT[0][2]):[],at=todo.findIndex(x=>x.id===id),next=ok&&todo.filter(x=>x.id!==id)[Math.max(0,at)%Math.max(1,todo.length-(at>-1))];
+      await load();
+      if(ok){bf=null;$('bk-words').value='';if(next){openBookie(books.find(x=>x.id===next.id)||next);toast('Saved. Next: '+next.name)}else{$('bk-form').classList.remove('open');toast(v.live?'Saved. Students can see it':'Saved. Students can\'t see it yet')}return}
+    }
+    document.querySelectorAll('#bk-form [data-save]').forEach(x=>x.disabled=false);
+  }
   document.addEventListener('click',async ev=>{
-    const b=ev.target.closest('#pr-coach button');if(!b)return;
+    const m=$('bk-form');if(!m||!bf||!m.contains(ev.target))return;
+    const b=ev.target.closest('button');
+    if(ev.target===m||b&&b.dataset.close){if(state()===bf.was||await ask('Close without saving your changes?','Close without saving')){bf=null;m.classList.remove('open')}return}
+    if(!b)return;
+    if(b.dataset.star)return stars(+b.dataset.star===bf.stars?null:+b.dataset.star);
+    if(b.dataset.sort)return $('bf-words').value.trim()?sortIn($('bf-words').value):$('bf-words').focus();
+    if(b.dataset.drop){bf.add.splice(+b.dataset.drop,1);return drawFormPromos()}
+    if(b.dataset.save)return saveBookie(b);
+    if(b.dataset.del&&await ask('Delete '+bf.name+' from the list? This can\'t be undone.','Delete')){
+      const{error}=await supa.from('bookies').delete().eq('id',bf.id);if(error)return toast('Not deleted: '+error.message,'err');
+      bf=null;m.classList.remove('open');await load();toast('Deleted');
+    }
+  });
+  document.addEventListener('click',async ev=>{
+    const b=ev.target.closest('#pr-coach button,#bf-promos button');if(!b||b.dataset.drop)return;
+    if(b.dataset.tab){tab=b.dataset.tab;return showTab()}
+    if(b.dataset.yes||b.dataset.no||b.dataset.chg||b.dataset.back)return answer(b);
+    if(b.dataset.filt){filt=b.dataset.filt;$('bk-find').value='';return drawBooks()}
+    if(b.id==='bk-sort')return fromWords();
+    if(b.dataset.new)return openBookie({name:$('bk-find').value.trim().slice(0,40)});
+    if(b.dataset.bk)return openBookie(books.find(x=>x.id===b.dataset.bk));
+    if(b.dataset.rate){const x=books.find(y=>y.id===b.dataset.rate),n=+b.dataset.n===x.stars?null:+b.dataset.n;if(await patch({stars:n},x.id)){x.stars=n;const g=b.parentElement;if(g.isConnected)g.outerHTML=rate(x)}return}
     if(b.id==='pr-add')return add(b);
     const p=list.find(x=>x.id===(b.dataset.live||b.dataset.edit));
     if(b.dataset.edit&&p)return edit(p);
     if(b.dataset.live&&p){b.disabled=true;if(await save({live:!p.live},p.id))toast(p.live?'Hidden from students':'Students can see it now');else b.disabled=false}
     if(b.dataset.all){
       // Only the ones on this screen, never one the other coach has just added
-      const ids=list.filter(x=>!x.live).map(x=>x.id);if(!confirm('Show all '+ids.length+' hidden promos to students?'))return;
+      const ids=list.filter(x=>!x.live&&!nos.has('p:'+x.id)).map(x=>x.id);if(!await ask('Show all '+ids.length+' hidden promos to students?','Show them'))return;
       const{error}=await supa.from('promo_routine').update({live:true,updated_at:new Date().toISOString(),updated_by:await who()}).in('id',ids);
       if(error)return fail(error);await load();toast('Students can see them now');
     }
