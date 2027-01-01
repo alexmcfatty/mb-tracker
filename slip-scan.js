@@ -122,13 +122,7 @@ function needs(b){
   if(!(b.stake>0))n.push('stake');
   if(!(b.odds>1))n.push('odds');
   if(!b.date||b.noDate)n.push('date');
-  if(b.cat==='bonus'&&b.photo.acct&&!waiting(b))n.push('bonus');
   return n.concat(b.unsure.map(x=>'check '+x.replace('bet_type','promo or not')));
-}
-// The unused bonus this bonus bet is spending: same account, same amount, no odds on it yet
-function waiting(b){
-  const used=bets.filter(x=>x!==b&&x.id<b.id&&x.cat==='bonus'&&x.on&&!skipped(x)&&x.photo.acct===b.photo.acct&&x.stake===b.stake).length;
-  return ls(K.bonuses,[]).filter(x=>!x.deleted&&x.result==='Pending'&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&!x.backOdds&&!x.fixedOdds)[used]||null;
 }
 const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
 const alike=(a,b)=>+a.stake===+b.stake&&+a.odds===+b.odds;
@@ -139,7 +133,8 @@ function twin(b){
   const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&(!x.notes||!b.sel||squash(x.notes).includes(squash(b.sel))));
   return was?'Looks already logged':'';
 }
-function wanted(b){return!skipped(b)&&(b.touched?b.on:!twin(b))}
+// A bonus bet is used from Bonuses, so it is shown here but never saved from here
+function wanted(b){return!skipped(b)&&b.cat!=='bonus'&&(b.touched?b.on:!twin(b))}
 const ready=b=>wanted(b)&&!needs(b).length;
 // A non-promo result can't be settled without its BSP, so it waits in Pending Bets
 const final=b=>b.cat==='non-promo'&&!(b.bsp>1)?'Pending':b.result;
@@ -161,12 +156,12 @@ function typesFor(b){
 function card(b){
   const need=needs(b),dup=twin(b),on=wanted(b),isOpen=open===b.id,tag=(t,c)=>`<span class="${c||''}">${esc(t)}</span>`;
   const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code]!==b.type?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
-  const say=dup?dup:!on?'Left out':need.length?'Needs '+and(need):'';
+  const say=b.cat==='bonus'?'Log this one in Bonuses':dup?dup:!on?'Left out':need.length?'Needs '+and(need):'';
   const f=(label,html,bad)=>`<label class="sl-f${bad?' bad':''}"><span>${label}</span>${html}</label>`,bad=x=>need.some(n=>n===x||n==='check '+x);
   const seg=(k,list)=>`<div class="sl-seg" role="group">${list.map(([v,t])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${b[k]===v}">${t}</button>`).join('')}</div>`;
-  const bonus=b.cat==='bonus'&&b.photo.acct?`<p class="sl-p">${waiting(b)?'Saving puts these odds on the $'+b.stake+' bonus waiting in Bonuses. Settle it there.':'There is no unused $'+(b.stake||'')+' bonus at this account. Add it in Bonuses first, or change this if it was your own money.'}</p>`:'';
+  const bonus=b.cat==='bonus'?'<p class="sl-p">Bonus bets are logged in Bonuses, on the bonus you used. If this was your own money, change it here.</p>':'';
   return`<div class="sl-bet${on?'':' off'}${on&&need.length?' need':''}" data-id="${b.id}"><div class="sl-top">
-    <button type="button" class="sl-tick" role="checkbox" aria-checked="${on}" aria-label="Save ${esc(b.sel||'this bet')}" data-act="tick">${on?'✓':''}</button>
+    ${b.cat==='bonus'?'<span class="sl-gap"></span>':`<button type="button" class="sl-tick" role="checkbox" aria-checked="${on}" aria-label="Save ${esc(b.sel||'this bet')}" data-act="tick">${on?'✓':''}</button>`}
     <button type="button" class="sl-main" data-act="open" aria-expanded="${isOpen}"><b>${esc(b.sel||b.event||'Bet')}</b><em>${esc([b.track,b.race&&'R'+b.race].filter(Boolean).join(' ')||b.event)}</em><div class="sl-tags">${tags}</div>${say?`<i>${esc(say)}</i>`:''}</button>
     <div class="sl-num"><b>$${esc(b.stake==null?'?':b.stake)}</b>@ ${esc(b.odds==null?'?':b.odds)}</div></div>
     ${isOpen?`<div class="sl-edit">${b.promo?`<p class="sl-p">Slip says: ${esc(b.promo)}</p>`:''}${b.note?`<p class="sl-p">${esc(b.note)}</p>`:''}
@@ -216,30 +211,27 @@ function save(){
   const go=bets.filter(ready);if(!go.length)return;
   for(const b of go){const bad=badNumbers(b.stake,b.odds,b.bsp>0?b.bsp:null,true);if(bad){open=b.id;draw();toast((b.sel||'A bet')+': '+bad,'warn');return}}
   const at=now(),promos=ls(K.promos,[]),picks=ls(PICKS,{}),made=[];
-  const spend=go.filter(b=>b.cat==='bonus').map(b=>[b,waiting(b)]);
   // Everything from here to the last ss() runs in one go, so a bet arriving from another device can't be written over
   const list=ls(K.bets,[]);
-  go.filter(b=>b.cat!=='bonus').forEach(b=>{
+  go.forEach(b=>{
     const promo=b.cat==='promo';
     const bet={id:uid(),date:b.date,bookieId:b.photo.acct,promoId:promo?promos.find(p=>p.name===b.type).id:null,nonPromoType:promo?null:b.type,betCategory:b.cat,stake:+b.stake,fixedOdds:+b.odds,bsp:b.bsp>1?+b.bsp:null,result:final(b),notes:notes(b),createdAt:at,updatedAt:at};
     list.push(bet);made.push(bet);
     if(b.type!==b.guess&&(!promo||b.promo))picks[pickKey(b)]=b.type;
   });
-  if(made.length)ss(K.bets,list);
+  ss(K.bets,list);
   made.forEach(bet=>applyBetPnlToBalance(bet,1));
   const back=made.filter(bet=>bet.result==='Bonus');
-  if(back.length||spend.length){
+  if(back.length){
     const bonuses=ls(K.bonuses,[]);
     back.forEach(bet=>bonuses.push({id:uid(),parentBetId:bet.id,bookieId:bet.bookieId,bonusAmount:bet.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:at,updatedAt:at}));
-    const lay=getBonusTurnoverMethod()==='lay';
-    spend.forEach(([b,w])=>{const x=bonuses.find(o=>o.id===w.id);x[lay?'backOdds':'fixedOdds']=+b.odds;if(!x.notes)x.notes=notes(b);x.updatedAt=at});
     ss(K.bonuses,bonuses);
   }
   const keys=Object.keys(picks);if(keys.length>80)keys.slice(0,keys.length-80).forEach(k=>delete picks[k]);
   localStorage.setItem(PICKS,JSON.stringify(picks));
   bets=bets.filter(b=>!go.includes(b));open=null;
   photos=photos.filter(p=>p.state!=='done'||bets.some(b=>b.photo===p)||(URL.revokeObjectURL(p.url),false));
-  renderTodayBets();renderPendingBets();renderDashboard();if(back.length||spend.length)renderBonuses();
+  renderTodayBets();renderPendingBets();renderDashboard();if(back.length)renderBonuses();
   const left=bets.filter(b=>wanted(b)).length,busy=photos.some(p=>p.state!=='done');
   toast(go.length+' bet'+(go.length===1?'':'s')+' saved'+(left?'. '+left+' still to check':''));
   if(!left&&!busy)close();else draw();
@@ -257,7 +249,7 @@ function build(){
 .sl-busy:before{content:'';display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:2px solid var(--line);border-top-color:var(--tx2);border-radius:50%;animation:sl-spin .8s linear infinite}@keyframes sl-spin{to{transform:rotate(1turn)}}
 .sl-bet{margin-top:8px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}.sl-bet.need{border-color:#f5a623aa}.sl-bet.off{opacity:.62}
 .sl-top{display:flex;align-items:flex-start;gap:4px;padding:6px 14px 6px 4px}.sl-tick{flex:0 0 44px;height:44px;border:0;background:none;color:var(--on-main);font-weight:800;font-size:13px;cursor:pointer;display:grid;place-items:center;position:relative;z-index:0}.sl-tick:before{content:'';position:absolute;z-index:-1;width:22px;height:22px;border-radius:8px;border:1.5px solid var(--tx4)}.sl-tick[aria-checked=true]:before{background:var(--main);border-color:transparent}
-.sl-main{flex:1;min-width:0;text-align:left;border:0;background:none;padding:9px 0;font-family:inherit;color:var(--tx);cursor:pointer}.sl-main b{display:block;font-size:15px;overflow-wrap:anywhere}.sl-main em{display:block;font-style:normal;font-size:13px;color:var(--tx3);margin-top:2px}.sl-main i{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:7px;color:#f5a623}body.light .sl-main i{color:#8a5300}
+.sl-gap{flex:0 0 12px}.sl-main{flex:1;min-width:0;text-align:left;border:0;background:none;padding:9px 0;font-family:inherit;color:var(--tx);cursor:pointer}.sl-main b{display:block;font-size:15px;overflow-wrap:anywhere}.sl-main em{display:block;font-style:normal;font-size:13px;color:var(--tx3);margin-top:2px}.sl-main i{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:7px;color:#f5a623}body.light .sl-main i{color:#8a5300}
 .sl-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.sl-tags span{padding:3px 8px;border-radius:99px;background:var(--soft2);color:var(--tx2);font-size:12px;font-weight:600}.sl-tags .far{background:#2f86ff2e;color:var(--tx)}
 .sl-num{padding-top:9px;text-align:right;font-size:13px;color:var(--tx3);white-space:nowrap}.sl-num b{display:block;font-size:16px;color:var(--tx)}
 .sl-edit{padding:4px 14px 14px;display:grid;gap:12px}.sl-p{margin:0;font-size:13px;line-height:1.5;color:var(--tx3)}.sl-bet>.sl-p{padding:12px 14px}.sl-row{display:flex;gap:10px}.sl-f{flex:1;min-width:0;display:block}.sl-f span{display:block;font-size:12px;font-weight:600;color:var(--tx3);margin-bottom:5px}.sl-f :is(input,select){width:100%;min-width:0;font-size:16px;min-height:44px}.sl-f.bad :is(input,select),.sl-head select.bad{border-color:#f5a623}
