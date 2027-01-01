@@ -2662,7 +2662,8 @@ function addDepositMatch(){
   const notes=document.getElementById('dm-notes').value.trim();
   const dateVal=document.getElementById('dm-date').value||today();
   if(!bookieId||!(amount>0)){toast(bookieName&&!bookieId?'Bookie not found — check spelling':'Enter bookie and amount','warn');return}
-  const createdAt=dateVal+'T'+new Date().toISOString().slice(11);
+  // The chosen day at the time it is now, both on this device's clock. Totals go by createdAt, so mixing in UTC time could land it a day out
+  const _at=new Date(),[_y,_m,_d]=dateVal.split('-').map(Number);_at.setFullYear(_y,_m-1,_d);const createdAt=_at.toISOString();
   const dmType=document.getElementById('dm-type')?.value||'deposit_match';const bonus={id:uid(),parentBetId:null,bookieId,bonusAmount:amount,fixedOdds:null,bsp:null,result:'Pending',sourceType:dmType,bonusType:'Horses',notes,date:dateVal,createdAt,updatedAt:now()};
   const bonuses=ls(K.bonuses,[]);bonuses.push(bonus);ss(K.bonuses,bonuses);
   document.getElementById('dm-amount').value='';document.getElementById('dm-notes').value='';document.getElementById('dm-date').value='';
@@ -3164,7 +3165,7 @@ function renderData(){
 function renderMonthlyData(bets,bonuses,cfg){
   const dmR=depositRate();
   // Find all months with data
-  const allDates=bets.map(b=>b.date).concat(bonuses.map(b=>b.createdAt.split('T')[0]));
+  const allDates=bets.map(b=>b.date).concat(bonuses.map(b=>_localDay(b.createdAt)));
   if(!allDates.length){document.getElementById('data-monthly').innerHTML='<div class="empty">No data yet</div>';return}
   const minD=new Date(Math.min(...allDates.map(d=>new Date(d))));
   const now=new Date();
@@ -3380,7 +3381,7 @@ function renderWeeklyAvg(bets,bonuses,cfg){
   }
   const weeks={};
   nonVoid.forEach(b=>{const w=isoWeek(b.date);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bets.push(b);});
-  bonuses.filter(b=>b.result!=='Pending'||b.sourceType==='deposit_match').forEach(b=>{const w=isoWeek(b.createdAt.split('T')[0]);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bonuses.push(b);});
+  bonuses.filter(b=>b.result!=='Pending'||b.sourceType==='deposit_match').forEach(b=>{const w=isoWeek(_localDay(b.createdAt));if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bonuses.push(b);});
   const wKeys=Object.keys(weeks).sort(),dmR=depositRate();
   const promos=ls(K.promos,[]);
   const wRows=wKeys.map(w=>{
@@ -3489,7 +3490,7 @@ function renderBookieData(bets,bonuses,cfg){
   const rows=[...allBkIds].map(bkId=>{
     const bb=bets.filter(b=>b.bookieId===bkId&&b.result!=='Void');
     const bn=bonuses.filter(b=>b.bookieId===bkId&&b.result!=='Pending');
-    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>(b.createdAt||'').split('T')[0])].filter(Boolean);
+    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>b.createdAt?_localDay(b.createdAt):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,b)=>b>a?b:a):'';
     const cashP=bb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=bn.reduce((s,b)=>s+bonusPnl(b),0);
@@ -4125,7 +4126,7 @@ function renderBalances(){
     const turnover=bb.reduce((s,x)=>s+x.stake,0);
     const wins=bb.filter(x=>x.result==='Win').length;
     const losses=bb.filter(x=>x.result==='Loss').length;
-    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>(x.createdAt||'').split('T')[0])].filter(Boolean);
+    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>x.createdAt?_localDay(x.createdAt):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,c)=>c>a?c:a):'';
     const dmFace=allBonuses.filter(x=>x.bookieId===b.id&&x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
     return{...b,bal,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
