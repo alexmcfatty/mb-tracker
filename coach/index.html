@@ -216,7 +216,10 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .btn.tick{width:38px;height:38px;min-height:0!important;padding:0!important;border-radius:50%!important;display:grid;place-items:center;font-size:15px!important;color:var(--tx4)}.tick:hover{color:var(--g)}
 .step{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.step span{display:none}
 .td-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.5;color:var(--tx3)}.td-txt b{display:block;font-size:13.5px;color:var(--tx);overflow-wrap:anywhere}.td-txt b i{font-style:normal;font-weight:500;font-size:11px;color:var(--tx5)}
-.td-btns{display:flex;gap:6px;flex-shrink:0}
+.td-btns{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+/* On a phone it drops from the top, so the keyboard never covers the results */
+@media(max-width:680px){#findmodal.open{align-items:flex-start;padding:0 0 44px}#findmodal.open>.mbox{margin:0;border-radius:0 0 26px 26px!important;padding-top:calc(env(safe-area-inset-top) + 22px)}#findmodal.open>.mbox:after{display:none}}
+.find-row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--tx3);font-family:inherit;font-size:12.5px;text-align:left;cursor:pointer}.find-row:last-child{border-bottom:0}.find-row>span:last-child{min-width:0;overflow-wrap:anywhere}.find-row b{display:block;font-size:14.5px;color:var(--tx)}
 .emp-chg{margin-top:14px;font-size:13px;color:var(--tx3)}.emp-chg b{font-weight:700}
 .emp-plot{position:relative;margin:12px -18px 0;touch-action:pan-y;cursor:crosshair}.emp-plot svg{display:block;width:100%;height:170px}.ln,.spark path{fill:none;stroke:var(--g);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .emp-cur,.emp-dot,.emp-tip{position:absolute;opacity:0;pointer-events:none;transition:opacity .15s}.emp-cur{top:0;bottom:0;width:1px;background:var(--tx5)}
@@ -303,6 +306,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     </div>
     <div class="hright">
       <div style="font-size:11px;color:var(--tx5)" id="lrefresh"></div>
+      <button class="btn btn-s btn-sm" onclick="openFind()" aria-label="Find anyone" title="Find anyone (press /)" id="find-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><circle cx="11" cy="11" r="7"/><path d="M16.500 16.500L21 21"/></svg></button>
       <button class="btn btn-s btn-sm" onclick="loadStudents()" aria-label="Refresh" id="rf-btn">↻<span class="hide-s"> Refresh</span></button>
       <details class="hmenu" id="hmenu"><summary class="btn btn-s btn-sm">Menu<span class="ndot" id="ndot" style="display:none"></span></summary>
         <div onclick="document.getElementById('hmenu').open=false">
@@ -604,7 +608,8 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div class="who" style="margin-bottom:16px"><span id="d-av"></span><div><div class="mtitle" id="d-name"></div><div class="msub" id="d-email" style="margin:0"></div></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">
       <button class="btn btn-p" style="padding:10px 14px" onclick="openStudentApp(_detail.userId)">Open their app</button>
-      <button id="d-contacted-btn" class="btn btn-s" style="padding:10px 14px" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
+      <button class="btn btn-s" style="padding:10px 14px;flex:1" onclick="copyStudentMsg(_detail&&_detail.userId)">Copy message</button>
+      <button id="d-contacted-btn" class="btn btn-s" style="padding:10px 14px;flex:1" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
     </div>
     <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
     <div class="cpbox"><b>Checkpoint</b>
@@ -632,6 +637,16 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       </div>
       <div id="d-account" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">Checking account…</div>
     </details>
+  </div>
+</div>
+
+<!-- One search over students, leads, pipeline and invoices. See findAll() -->
+<div class="modal" id="findmodal" onclick="if(event.target===this)closeFind()">
+  <div class="mbox lform" role="dialog" aria-label="Find anyone" style="max-width:460px">
+    <button class="mclose" aria-label="Close" onclick="closeFind()">✕</button>
+    <div class="mtitle">Find anyone</div>
+    <input type="text" id="find-q" placeholder="Name, email, phone or invoice" aria-label="Name, email, phone or invoice" autocomplete="off" autocorrect="off" spellcheck="false" style="width:100%;margin-top:14px" oninput="renderFind()" onkeydown="if(event.key==='Enter')goFind(0)">
+    <div id="find-list" style="margin-top:8px"></div>
   </div>
 </div>
 
@@ -1416,10 +1431,10 @@ function todayItems(){
     if(isRemoved(s.userId)||lb.status!=='Active')return;
     const v=currentReview(s),todo=reviewAsk(s),open=b('Open',`openDetail(${i})`),r=red.get(s.userId);
     if(todo==='ready')
-      add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1}],lb.coach_email);
+      add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1},b('Copy message',`copyStudentMsg('${s.userId}')`)],lb.coach_email);
     const ask=todo==='check_in';
     if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
-      [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Contacted',`markContacted('${s.userId}')`,1),open],lb.coach_email);
+      [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Copy message',`copyStudentMsg('${s.userId}')`,1),b('Contacted',`markContacted('${s.userId}')`),open],lb.coach_email);
   });
   // Leads: people on the free course, then everyone else still open
   _leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').forEach(l=>{
@@ -1434,7 +1449,7 @@ function todayItems(){
       else if(st.n<4&&seen>=2&&seen<=30)add(4,'free:'+l.id+':'+st.n,l.name,'Free course: '+st.label.toLowerCase()+(st.p.lastActive?', last active ':', signed up ')+_quiet(seen)+'.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
       return;
     }
-    if(edited>=3&&edited<=60)add(5,'lead:'+l.id+':'+l.status,l.name,(l.status==='New'?'New lead, not followed up':l.status)+'. Last updated '+_quiet(edited)+'.',[{...open,main:1}]);
+    if(edited>=3&&edited<=60)add(5,'lead:'+l.id+':'+l.status,l.name,(l.status==='New'?'New lead, not followed up':l.status)+'. Last updated '+_quiet(edited)+'.',[b('Copy message',`copyLeadMsg('${l.id}')`,1),open]);
   });
   // New students whose payment or set-up isn't finished
   _pipe.forEach(p=>{
@@ -1445,11 +1460,70 @@ function todayItems(){
     if(!s)left.push(p.email?'not in the app yet':'no email saved');
     PIPE_STEPS.forEach(([k,n])=>{if(!p[k])left.push(({form_filled:'form',welcome_sent:'welcome email',telegram_added:'Telegram',call_done:'call'})[k]+' not ticked');});
     if(s&&!s.bets.length&&age>=3)left.push('no bets logged');
-    if(left.length)add(p.paid&&s?6:3.5,'pipe:'+p.id+':'+left.join(),p.name,'Joined '+_quiet(age)+'. Left to do: '+left.join(', ')+'.',[b('Open',`openPipe('${p.id}')`,1)]);
+    if(left.length)add(p.paid&&s?6:3.5,'pipe:'+p.id+':'+left.join(),p.name,'Joined '+_quiet(age)+'. Left to do: '+left.join(', ')+'.',[b('Copy message',`copyPipeMsg('${p.id}')`,1),b('Open',`openPipe('${p.id}')`)]);
   });
   referToday(add,b,red);payToday(add,b);
   return out.sort((x,y)=>x.rank-y.rank);
 }
+// ── MESSAGES READY TO PASTE ──────────────────────────────────────────────────
+// Nothing is ever sent from here. Someone who has gone quiet is asked how they are, never pushed to bet.
+const hey=n=>{const f=String(n||'').trim().split(/\s+/)[0];return f&&!f.includes('@')?'Hey '+f+', ':'Hey, ';};
+async function copyMsg(text,then){
+  try{await navigator.clipboard.writeText(text);toast('Message copied. '+then,'ok');}
+  catch(e){await ask('Copy this message','Copy','copy',text);}
+}
+// The review's own message while it is fresh and nobody has been in touch since, otherwise one about whatever needs sorting most
+function studentMsg(s){
+  const v=currentReview(s),c=_contacts[s.userId],m=v&&(v.student_message||(v.details&&v.details.student_message));
+  if(m&&!(c&&new Date(c.contacted_at)>new Date(v.created_at)))return String(m).trim();
+  const res=resolvedFor(s),f=s.flags.filter(x=>!res.has(x.key)),has=re=>f.some(x=>re.test(x.key)||re.test(x.title)),idle=f.find(x=>x.idle),hi=hey(s.displayName);
+  const call=' Happy to jump on a quick call if that\'s easier.';
+  if(idle&&idle.key==='idle_nobets')return hi+'how are you going getting set up? Tell me where you\'re up to and I\'ll help with the next step.'+call;
+  if(idle)return hi+'just checking in, how are you going with it all? No rush at all. If anything has you stuck, tell me and we\'ll sort it.'+call;
+  if(has(/^odds_way_|^odds_out_/))return hi+`I noticed a few bets outside our price range lately. Promos and non-promos should be $${ODDS_MIN.toFixed(2)} to $${ODDS_MAX.toFixed(2)}. Want to go through how you\'re picking them?`+call;
+  if(has(/^Extraction rate/))return hi+'your bonus bets could be turning into a bit more cash. Want to do the next one together and check the odds and lay stake?'+call;
+  if(has(/^odds_bonus_/))return hi+`quick one on your bonus bets: aim for odds of $${BONUS_ODDS_MIN} or more, as you keep more of the bonus that way. Want a hand finding the next one?`;
+  if(has(/^P&L declining|^Negative P&L/))return hi+'I had a look at your last few months and they\'ve been a bit rough. Want to go through it together and see what\'s luck and what we can fix?'+call;
+  if(has(/unresolved pending bets$/))return hi+'you\'ve got a few bets still waiting on a result in the app. When you get a minute, can you mark them so your numbers are right? Sing out if any are confusing.';
+  if(has(/missing BSP$/))return hi+'some of your non-promos are missing the BSP. Can you add it after each race so your EV shows properly? I can show you where to find it.';
+  return hi+'how are you going with it all this week? Anything you want a hand with?';
+}
+function copyStudentMsg(id){const s=_students.find(x=>x.userId===id);if(s)copyMsg(studentMsg(s),'Press Contacted once you have sent it.');}
+function copyLeadMsg(id){
+  const l=_leads.find(x=>x.id===id);if(!l)return;
+  copyMsg(hey(l.name)+({'Call booked':'just confirming our call. Does the time still work for you?','Call done':'good chatting with you. Did any questions come up since? No rush, I\'m happy to go over anything again.'}[l.status]
+    ||'thanks for getting in touch about the coaching. Want to jump on a quick call so I can show you how it works and answer your questions?'),'Update their status once you have sent it.');
+}
+function copyPipeMsg(id){
+  const p=_pipe.find(x=>x.id===id);if(!p)return;
+  const s=pipeStudent(p),hi=hey(p.name);
+  copyMsg(hi+(!p.paid?'just checking you got the payment details okay. Any questions before you get started?'
+    :!p.form_filled?'welcome aboard! When you get a minute, can you fill in the onboarding form? Then we can get you set up.'
+    :!s?'welcome aboard! Can you tell me the email you want to use for the app, and I\'ll get your login sorted?'
+    :!p.telegram_added?'welcome aboard! What\'s your Telegram username? I\'ll add you so you can message us there.'
+    :!p.call_done?'when suits you for your onboarding call? It\'s where we set up your accounts and go through your first steps.'
+    :'how are you going getting set up? Tell me where you\'re up to and I\'ll help with the next step.'),'Tick it off in their card once it is done.');
+}
+// ── FIND ANYONE ──────────────────────────────────────────────────────────────
+function openFind(){const q=document.getElementById('find-q');q.value='';renderFind();document.getElementById('findmodal').classList.add('open');q.focus();}
+function closeFind(){document.getElementById('findmodal').classList.remove('open');}
+function findAll(q){
+  q=q.toLowerCase().trim();if(!q)return[];
+  const hit=a=>a.some(x=>String(x||'').toLowerCase().includes(q)),out=[];
+  _students.forEach((s,i)=>{if(hit([s.displayName,s.email,botCode('S',s.userId)]))out.push({n:s.displayName,d:isRemoved(s.userId)?'Student, removed':'Student · checkpoint '+s.checkpoint,v:'students',go:()=>openDetail(i)});});
+  _leads.forEach(l=>{if(hit([l.name,l.email,l.phone,botCode('L',l.id)]))out.push({n:l.name,d:'Lead · '+l.status,v:'leads',go:()=>openLead(l.id)});});
+  _pipe.forEach(p=>{if(hit([p.name,p.email,botCode('P',p.id)]))out.push({n:p.name,d:'Pipeline · '+(p.paid?'paid':'not paid'),v:'pipeline',go:()=>openPipe(p.id)});});
+  _pays.forEach(p=>{if(hit([p.name,p.email,payNo(p)]))out.push({n:p.name,d:'Invoice '+payNo(p)+' · '+payM(payC(p.amount)),v:'payments',go:()=>openPay(p.id)});});
+  const first=x=>String(x.n||'').toLowerCase().startsWith(q)?0:1;
+  return out.sort((a,b)=>first(a)-first(b)).slice(0,12);
+}
+let _found=[];
+function renderFind(){
+  const q=document.getElementById('find-q').value;_found=findAll(q);
+  document.getElementById('find-list').innerHTML=_found.length?_found.map((x,i)=>`<button type="button" class="find-row" onclick="goFind(${i})">${av(x.n)}<span><b>${escL(x.n)}</b>${escL(x.d)}</span></button>`).join('')
+    :`<div class="msub" style="padding:16px 0">${q.trim()?'Nobody matches that.':'Students, leads, pipeline and invoices, all in one place.'}</div>`;
+}
+function goFind(i){const x=_found[i];if(!x)return;closeFind();showView(x.v);x.go();}
 function renderToday(){
   const el=document.getElementById('today');if(!el||!_todayReady)return;
   const done=new Set(_todayDone()),all=todayItems(),items=all.filter(x=>!done.has(x.id)),hid=all.length-items.length;
@@ -2589,6 +2663,7 @@ const formNow=id=>JSON.stringify([...document.querySelectorAll('#'+id+' input,#'
 function formOpened(id){_formWas[id]=formNow(id);}
 function formLeaveOk(id){return formNow(id)===_formWas[id]||ask('Close without saving your changes?','Close');}
 document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&_user&&!_appId&&!document.querySelector('.modal.open')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();openFind();return;}
   if(e.key!=='Escape'||_appId)return;
   if(_ask){askDone(null);return;}
   const open=[...document.querySelectorAll('.modal.open')].pop();
