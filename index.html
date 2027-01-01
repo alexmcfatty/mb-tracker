@@ -2279,7 +2279,9 @@ function renderDashboard(ifChanged){
     if(_graphs!==mine)return;   // drawn again since, so that one does it
     _graphs=null;
     if(!document.getElementById('chart-monthly').offsetWidth)return;   // another tab is open: the graphs would have no size, so they are drawn when Home opens
-    drawMonths();renderChart2();_dashKey=from;
+    drawMonths();
+    const first=_graphs={from};   // the second one after a breath, so a tap in between isn't held up
+    setTimeout(()=>{if(_graphs!==first)return;_graphs=null;if(!document.getElementById('chart-trigger').offsetWidth)return;renderChart2();_dashKey=from},30);
   }));
 
   // Recent bets
