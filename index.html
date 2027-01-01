@@ -1440,7 +1440,8 @@ function calcKellyStake(backOdds,bsp){
   const b=backOdds-1;
   const f=(b*p-(1-p))/b;
   if(f<=0)return null;
-  return(f/fraction)*kellyAdjBank();
+  const bank=kellyAdjBank();
+  return bank>0?(f/fraction)*bank:null;   // no bankroll set, or lost more than it: a stake below zero means nothing
 }
 // "Good bet?" on Log Bet: a yes or no on the price before a bet goes on, by the same rules as the AI coach's notes. Only for the
 // checkpoints below, where students are learning it. Optional, never stops a bet being saved, and the lay price is not kept.
