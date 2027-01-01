@@ -91,3 +91,17 @@ body.light.site,body.light .site{--bg:#f4f5f6;--surf:#fff;--bdr:#d3d6da;--tx:#0b
 .site .mid{margin:26px 0;padding:18px 0;border-top:1px solid var(--bdr);border-bottom:1px solid var(--bdr)}
 .site .mid p{margin:0 0 12px}
 .site dt{font-weight:700;color:var(--tx);margin-top:20px}.site dd{margin:2px 0 0;color:var(--tx2)}.site dd a{color:var(--link)}
+/* Shapes shared with the tracker's look (look.css): rounded cards and buttons with a little depth */
+.site .cta,.site .pick button,.site .opts button,.site .nudge button,.site .seg button{border-radius:14px;transition:transform .12s,filter .15s,background .15s}
+.site .cta:active,.site .pick button:active,.site .opts button:active,.site .nudge button:active{transform:scale(.97)}
+.site .cta:not(.alt){background:linear-gradient(180deg,#fff,#d5d9e0);color:#0b0c0e;box-shadow:inset 0 1px 0 #fff,0 8px 24px -10px #ffffff3d}
+body.light .site .cta:not(.alt),body.light.site .cta:not(.alt){background:linear-gradient(180deg,#2b2f37,#0d0f13);color:#fff;box-shadow:inset 0 1px 0 #ffffff33,0 10px 24px -12px #0007}
+.site .cta:hover{opacity:1;filter:brightness(1.07)}
+.site .cta.alt{background:color-mix(in srgb,var(--tx) 6%,transparent)}
+.site .demo,.site .calc{border-radius:22px;background:radial-gradient(420px 200px at 100% 0,#4d7dff1c,transparent),linear-gradient(180deg,color-mix(in srgb,var(--tx) 4%,var(--surf)),var(--surf));box-shadow:0 24px 60px -34px #000c}
+.site .seg{border-radius:18px;padding:4px;gap:4px}
+.site .calc input[type=number],.site .calc select{border-radius:14px}
+.site .risk,.site .key{border-left:0;border-radius:16px;padding:16px 18px;background:color-mix(in srgb,var(--warn) 11%,transparent)}.site .key{background:color-mix(in srgb,var(--up) 11%,transparent)}
+.site .brand{display:inline-flex;align-items:center;gap:9px;border-left:0;padding-left:0}
+.site .brand:before{content:'';width:26px;height:26px;border-radius:8px;flex-shrink:0;box-shadow:inset 0 1px 0 #ffffff59,0 4px 14px -3px #ff4a3d8c;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='%23fff'%3E%3Cpath d='M6 19l1.3-4.5h3L9 19zM11 19l2.2-7.5h3L14 19zM16 19l3.5-12h3L19 19z'/%3E%3C/svg%3E") center/20px no-repeat,linear-gradient(145deg,#ff7a55,#f0282f)}
+body:not(.light) .site .check input,body.site:not(.light) .check input{color-scheme:dark}

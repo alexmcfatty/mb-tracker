@@ -7,8 +7,11 @@
 // student can't mix with the coach's own tracker. Only the sign-in session (sb- keys) is shared. Looking is the default;
 // changes are only allowed, and only saved, after the coach presses Edit (see COACH VIEW further down).
 const COACHVIEW=(function(){try{const v=new URLSearchParams(location.search).get('coachview');return /^[0-9a-f-]{36}$/i.test(v||'')?v:null}catch(e){return null}})();
-if(COACHVIEW){
+// A share link shows someone else's results, so it runs from memory in the same way and never touches this device's own tracker.
+const SHAREVIEW=(function(){try{return !COACHVIEW&&!!new URLSearchParams(location.search).get('share')}catch(e){return false}})();
+if(COACHVIEW||SHAREVIEW){
   const real=window.localStorage,mem=new Map();
+  if(SHAREVIEW&&real.getItem('mb_theme'))mem.set('mb_theme',real.getItem('mb_theme'));
   Object.defineProperty(window,'localStorage',{configurable:true,value:{
     getItem:k=>String(k).startsWith('sb-')?real.getItem(k):(mem.has(String(k))?mem.get(String(k)):null),
     setItem:(k,v)=>{if(String(k).startsWith('sb-'))real.setItem(k,v);else mem.set(String(k),String(v))},
@@ -224,7 +227,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
 /* ── DO THIS NEXT, and phone layouts ── */
-#next-card{margin-bottom:16px;border-left:2px solid var(--red)}
+/* Not during the tour or the free course, which point at every tab */
+body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,body.cv #acc-tabs{display:none}
+.tab-pick{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--bdr2);font-size:14px;color:var(--tx)}.tab-pick:last-child{border-bottom:0}.tab-pick span:first-child{flex:1}
+#next-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:7px}#next-btn[hidden],.nav-tabs:has(.locked)~#next-btn{display:none}#next-btn~#auth-nav{margin-left:8px}#next-btn[hidden]~#auth-nav{margin-left:auto}
+#next-btn b{min-width:18px;padding:2px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:14px;text-align:center}
+#next-close{width:100%;margin-top:14px}#next-modal .modal-box{max-height:85vh;overflow-y:auto}@media(min-width:681px){#next-modal .modal-box{width:440px}}
 .nx-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--bdr2)}
 .nx-row:last-child{border-bottom:none;padding-bottom:0}
 .nx-txt{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--tx3)}.nx-txt b{display:block;color:var(--tx);font-size:14px}
@@ -276,6 +284,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
+<link rel="stylesheet" href="/look.css?v=1">
 </head>
 <body>
 
@@ -362,10 +371,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="nav-tab" data-tab="agent">Learn</div>
     <div class="nav-tab" data-tab="settings">Settings</div>
   </div>
+  <button type="button" class="btn btn-s btn-xs" id="next-btn" onclick="openNext()" hidden></button>
   <div id="auth-nav"></div>
 </nav>
 
-<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600">👁️ Viewing <span id="share-email"></span>'s results — read only</div>
+<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600"><i class="ic ic-eye"></i> Viewing <span id="share-email"></span>'s results — read only</div>
 
 <div class="content">
 
@@ -375,12 +385,12 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   <div id="onboarding" style="display:none">
     <div id="free-invite" class="card" style="max-width:560px;margin:0 auto 16px;text-align:center"><div style="font-weight:700;margin-bottom:4px">New to matched betting?</div><div style="font-size:12px;color:var(--tx3);margin-bottom:12px">A free step-by-step walkthrough inside our tracker.</div><a class="btn btn-p" href="join/" style="text-decoration:none;display:inline-block">Make your first profit</a></div>
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
-      <div style="font-size:32px;margin-bottom:12px">🎯</div>
+      <div style="font-size:32px;margin-bottom:12px" class="ic-tile"><i class="ic ic-target"></i></div>
       <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Matched Betting Tracker</div>
       <div style="font-size:13px;color:var(--tx3);margin-bottom:28px;line-height:1.6">Track your promo bets, bonus bets, and non-promo bets in one place. See your real P&amp;L, extraction rate, and EV over time.</div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:28px;text-align:left">
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">📥</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-in"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Have existing data?</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Import a JSON export from this app or ask whoever shared this with you for a data file.</div>
@@ -388,7 +398,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
           </div>
         </div>
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">⚙️</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-set"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Starting fresh?</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Set up your bookies and promo types in Settings, then start logging bets.</div>
@@ -396,7 +406,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
           </div>
         </div>
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">📝</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-pen"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Log your first bet</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Head to the Log Bet tab to record a promo or non-promo bet.</div>
@@ -409,7 +419,6 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
   <!-- Main dashboard — shown when data exists -->
   <div id="dashboard-main">
-    <div class="card" id="next-card" style="display:none"></div>
     <div class="stats-grid" id="stats-grid"></div>
     <div id="luck-line"></div>
     <div class="charts-grid">
@@ -434,7 +443,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   <div class="card section">
     <h2>Log Bet</h2>
     <div style="margin-bottom:12px">
-      <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()">📷 Scan slip</button>
+      <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()"><i class="ic ic-cam"></i> Scan slip</button>
       <span style="margin-left:8px;font-size:11px;color:var(--tx3,#8a93a0)">Beta: be ready to adjust</span>
       <input type="file" id="scan-file" accept="image/*" style="display:none" onchange="scanSlip(this)">
       <div id="scan-msg" style="display:none;margin-top:8px;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--bg3,#1e2530)"></div>
@@ -705,10 +714,10 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 
     <!-- Video library row -->
     <div style="margin-bottom:12px">
-      <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
+      <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Learning resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')">🎯 Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()">🎯 Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')">🎯 Use the calculator</button></div>
+      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')"><i class="ic ic-check"></i> Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()"><i class="ic ic-target"></i> Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')"><i class="ic ic-calc"></i> Use the calculator</button></div>
       <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
@@ -754,10 +763,18 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="acc-hdr" onclick="toggleAcc('appearance')"><span>Appearance</span><span class="acc-chev">▼</span></div>
     <div class="acc-body" style="display:none">
       <div style="display:flex;align-items:center;gap:12px">
-        <span style="font-size:13px;color:var(--tx)">🌙 Dark</span>
+        <span style="font-size:13px;color:var(--tx)"><i class="ic ic-moon"></i> Dark</span>
         <label class="toggle"><input type="checkbox" id="theme-toggle" onchange="setTheme(this.checked)"><span class="ts"></span></label>
-        <span style="font-size:13px;color:var(--tx)">☀️ Light</span>
+        <span style="font-size:13px;color:var(--tx)"><i class="ic ic-sun"></i> Light</span>
       </div>
+    </div>
+  </div>
+
+  <div class="acc-card" id="acc-tabs">
+    <div class="acc-hdr" onclick="toggleAcc('tabs')"><span>Tabs</span><span class="acc-chev">▼</span></div>
+    <div class="acc-body" style="display:none">
+      <p style="font-size:12px;color:var(--tx5);margin-bottom:6px">Turn off the ones you don't use. The rest get bigger. Nothing is deleted, and this only changes this device.</p>
+      <div id="tab-picks"></div>
     </div>
   </div>
 
@@ -766,8 +783,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="acc-body" style="display:none">
       <p style="font-size:12px;color:var(--tx5);margin-bottom:12px">Controls how pending bonuses look in the Bonuses tab.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <button id="btn-method-lay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('lay')">🎯 Lay (Betfair)</button>
-        <button id="btn-method-nolay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('nolay')">🏇 No Lay</button>
+        <button id="btn-method-lay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('lay')"><i class="ic ic-target"></i> Lay (Betfair)</button>
+        <button id="btn-method-nolay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('nolay')"><i class="ic ic-coin"></i> No Lay</button>
       </div>
       <div id="bonus-method-desc" style="font-size:12px;color:var(--tx5)"></div>
     </div>
@@ -975,6 +992,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 
 <div class="toast" id="toast"></div>
 
+<!-- TO DO: opens from the button at the top of every tab -->
+<div class="modal" id="next-modal" onclick="if(event.target===this||event.target.closest('button'))closeNext()" onkeydown="if(event.key==='Escape')closeNext()">
+  <div class="modal-box" role="dialog" aria-label="To do"><div id="next-card"></div><button type="button" class="btn btn-s" id="next-close">Close</button></div>
+</div>
+
 <!-- AUTH MODAL -->
 <div class="modal" id="auth-modal">
   <div class="modal-box">
@@ -1002,6 +1024,202 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
 </div>
 
+<!-- Saving each bet on its own. Only used by accounts that have been moved over: see supabase/tracker_rows.sql -->
+<script>
+// SAVE EACH BET ON ITS OWN. Only for accounts that have been moved (tracker_accounts.mode). Everyone else saves as before.
+// The device keeps its full copy exactly as before (mb_bets and so on). Beside it, mb_rows_state remembers what the server
+// last had for every item, so a save sends only what changed here and a load fetches only what changed elsewhere.
+// The server side is supabase/tracker_rows.sql.
+(function(){
+const STATE='mb_rows_state',MODE='mb_rows_mode',TOUCHED='mb_rows_touched';   // MODE: the account this device last knew to have moved
+const LISTS=['bets','bonuses','bookies','promos','npt','adj','txns','bankAccounts','bankTxns'],FIELDS=['settings','balances','bankBals'],WHOLE=['btypes','agentProfile'];
+const LOGGED=new Set(['bets','bonuses','txns','bankTxns']);   // things a student typed in, so a copy found only on this device is kept
+const SOFT=new Set(['bets','bonuses']);                        // deleted by marking, so one that is simply missing here is fetched again
+// A short fingerprint that doesn't depend on the order of the fields, because the database stores them in its own order
+function canon(v){return v===null||typeof v!=='object'?JSON.stringify(v===undefined?null:v):Array.isArray(v)?'['+v.map(canon).join()+']':'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join()+'}'}
+function hash(v){const s=canon(v);let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
+const raw=k=>{const v=localStorage.getItem(K[k]);if(v===null)return null;try{return JSON.parse(v)}catch{return null}};
+const fresh=id=>({user:id,since:0,full:false,m:{}});
+function state(id){try{const s=JSON.parse(localStorage.getItem(STATE));if(s&&s.user===id)return s}catch{}return fresh(id)}
+const put=s=>localStorage.setItem(STATE,JSON.stringify(s));
+// Every kind as a Map of id to value, whatever shape the app keeps it in. null means the device has no copy at all
+function open(k){const v=raw(k);if(v===null)return null;if(LISTS.includes(k))return new Map((Array.isArray(v)?v:[]).filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));if(FIELDS.includes(k))return new Map(Object.entries(v||{}));return new Map([['all',v]])}
+function close(k,map){localStorage.setItem(K[k],JSON.stringify(LISTS.includes(k)?[...map.values()]:FIELDS.includes(k)?Object.fromEntries(map):map.get('all')))}
+// Kinds changed through the app and not sent yet, kept on the device so it still knows after the app is closed
+const touched=()=>{try{return new Set(JSON.parse(localStorage.getItem(TOUCHED))||[])}catch{return new Set()}};
+const setTouched=t=>{if(t.size)localStorage.setItem(TOUCHED,JSON.stringify([...t]));else localStorage.removeItem(TOUCHED)};
+function note(k){if(!_syncUser||!on(_syncUser.id))return;const t=touched();if(!t.has(k)){t.add(k);try{setTouched(t)}catch{}}}
+// The app has just filled in starting values for lists that were missing. If this account had those lists, the device lost
+// them, so the account's own are fetched again. What was filled in is remembered, so it can give way to them
+function seeded(storageKeys){
+  let s;try{s=JSON.parse(localStorage.getItem(STATE))}catch{}
+  if(!s||!s.m||localStorage.getItem(OWNER_KEY)!==s.user||!on(s.user))return;
+  let any=false;
+  for(const k of [...LISTS,...FIELDS,...WHOLE])if(storageKeys.includes(K[k])&&(s.m[k]||s.seed&&s.seed[k])){   // noted before means lost again, with new starting values
+    delete s.m[k];s.seed=s.seed||{};s.seed[k]=Object.assign(s.seed[k]||{},Object.fromEntries([...(open(k)||new Map())].map(([i,v])=>[i,hash(v)])));any=true;
+  }
+  if(any){s.since=0;put(s)}
+}
+const at=x=>x&&x.updatedAt?new Date(x.updatedAt).getTime()||0:0;
+
+// Puts rows from the server into this device's copy. Runs start to finish without waiting, so nothing typed can slip in between.
+function apply(id,rows,{answer=false,first=false,done=false}={}){
+  const s=state(id),by={};let changed=false;
+  rows.forEach(r=>(by[r.kind]=by[r.kind]||[]).push(r));
+  for(const k of Object.keys(by)){
+    if(!K[k])continue;
+    const map=open(k)||new Map(),m=s.m[k]=s.m[k]||{};let touched=false;
+    if(LISTS.includes(k))by[k].sort((a,b)=>a.pos-b.pos);
+    for(const r of by[k]){
+      const known=m[r.id],here=map.get(r.id),hh=here===undefined?'':hash(here),hr=r.deleted?'':hash(r.data);
+      if(!answer){
+        if(known&&known[1]>=r.seq)continue;                         // an older answer arriving late
+        if(known&&hh!==known[0]&&hh!==hr&&!(here===undefined&&SOFT.has(k)))continue;   // changed here and not sent yet: the server decides when it is sent
+        // Never compared before (first load on a device that already had bets): the later change wins, as it always has
+        if(!known&&here!==undefined&&hh!==hr&&LOGGED.has(k)&&at(here)>at(r.data)){m[r.id]=['?',r.seq,r.pos];continue}
+        // Changed here and not sent when the account moved, or since the device lost its copy: this one is newer. Checkpoints stay the coach's
+        if(!known&&here!==undefined&&hh!==hr&&!LOGGED.has(k)&&_unsent.has(K[k])&&(s.seed&&s.seed[k]||{})[r.id]!==hh&&!(k==='settings'&&(r.id==='checkpoint'||r.id==='cpDone'))){m[r.id]=['?',r.seq,r.pos];continue}
+      }else if(r.sent!==undefined&&hh!==r.sent){m[r.id]=[hr,r.seq,r.pos];continue}   // edited again while this was being sent
+      if(hh!==hr){if(r.deleted)map.delete(r.id);else map.set(r.id,r.data);touched=true}
+      m[r.id]=[hr,r.seq,r.pos];
+    }
+    if(touched){close(k,map);changed=true}
+  }
+  if(first){
+    // Starting values made by the app on a new device give way to the account's own. Anything the student logged stays, to be sent
+    for(const k of [...LISTS,...FIELDS,...WHOLE])if(!LOGGED.has(k)&&!_unsent.has(K[k])){
+      const map=open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
+      let cut=false;for(const i of [...map.keys()])if(!m[i]||m[i][0]===''){map.delete(i);cut=true}
+      if(cut){close(k,map);changed=true}
+    }
+  }
+  if(done&&s.seed){
+    for(const k in s.seed){const map=open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
+      let cut=false;for(const i of [...map.keys()])if((!m[i]||m[i][0]==='')&&s.seed[k][i]===hash(map.get(i))){map.delete(i);cut=true}
+      if(cut){close(k,map);changed=true}}
+    delete s.seed;
+  }
+  if(!answer)rows.forEach(r=>{if(r.seq>s.since)s.since=r.seq});
+  if(first)s.full=true;
+  put(s);return changed;
+}
+
+// What is different here from what the server last had
+function pending(id){
+  const s=state(id),out=[],mine=touched();let refetch=false;
+  for(const k of [...LISTS,...FIELDS,...WHOLE]){
+    const map=open(k),m=s.m[k]||{};
+    if(!map){if(Object.values(m).some(x=>x[0]!==''))refetch=true;continue}   // this device lost its copy: fetch it, never treat it as deleted
+    let top=0;for(const i in m)if(m[i][2]>top)top=m[i][2];
+    for(const [i,v] of map){const h=hash(v),was=m[i];if(was&&was[0]===h)continue;out.push({kind:k,id:i,data:v,pos:was?was[2]:++top,deleted:false,base:was?was[1]:0,at:at(v)?new Date(at(v)).toISOString():new Date().toISOString(),h})}
+    const gone=Object.keys(m).filter(i=>m[i][0]!==''&&!map.has(i));
+    if(!gone.length)continue;
+    // Removed through the app is a person tidying up. Most of a list vanishing any other way is a fault, so it is fetched again instead
+    if(SOFT.has(k)||(!mine.has(K[k])&&gone.length>5&&gone.length>map.size)){refetch=true;gone.forEach(i=>delete m[i]);continue}
+    gone.forEach(i=>out.push({kind:k,id:i,data:null,pos:m[i][2],deleted:true,base:m[i][1],at:new Date().toISOString(),h:''}));
+  }
+  if(refetch){s.since=0;for(const k in s.m)if(!open(k))delete s.m[k];put(s)}
+  return{out,refetch};
+}
+// No answer at all is the same as no signal: stop waiting and try again later
+const limit=(q,ms=20000)=>{let t;return Promise.race([Promise.resolve(q),new Promise((_,no)=>{t=setTimeout(()=>no(new Error('no answer')),ms)})]).finally(()=>clearTimeout(t))};
+const fail=e=>{const x=new Error(e.message||'failed');x.code=e.code;throw x};
+const still=id=>_syncUser&&_syncUser.id===id&&_deviceIs(id);
+async function pull(id){
+  let changed=false;const s0=state(id);
+  if(!s0.full){
+    // First time on this device: collect everything before touching anything, so a dropped connection leaves it as it was
+    const all=[];let since=0;
+    for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:since}));if(error)fail(error);if(!still(id))return false;all.push(...data);if(data.length<1000)break;since=data[data.length-1].seq}
+    // Nothing at all could also be a sign-in that ran out, or an account that isn't on row saving. Make sure before going on
+    if(!all.length){const{data,error}=await limit(supa.from('tracker_accounts').select('seq').eq('user_id',id).maybeSingle());if(error)fail(error);if(!data)fail({message:'account not on row saving',code:'42501'});if(data.seq>0)fail({message:'nothing came back'});if(!still(id))return false}
+    if(document.hidden&&localStorage.getItem(UNSURE_KEY))fail({message:'not in view'});   // about to ask whose bets these are, so wait to be looked at
+    const saved={};all.forEach(r=>{if(!r.deleted&&LOGGED.has(r.kind))(saved[r.kind]=saved[r.kind]||[]).push(r.data)});
+    if(all.length)returnOther(saved);
+    if(!await settleUnsure(saved)){localStorage.removeItem(OWNER_KEY);localStorage.removeItem(UNSURE_KEY);_tooFull();return false}
+    if(!still(id))return false;
+    localStorage.setItem(MODE,id);   // set aside with the other person's bets if they were kept apart
+    return apply(id,all,{first:true,done:true});
+  }
+  for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:state(id).since}));if(error)fail(error);if(!still(id))return changed;const done=data.length<1000;if((data.length||done&&state(id).seed)&&apply(id,data,{done}))changed=true;if(done)return changed}
+}
+const skip=new Set();   // items the server can't accept. They stay on this device, and stop nothing else from saving
+async function send(id,rows){
+  const{data,error}=await limit(supa.rpc('tracker_save',{p_rows:rows.map(({h,...r})=>r)}));
+  if(!still(id))return false;
+  if(error){
+    if(!/^22|^23514/.test(error.code||''))fail(error);
+    if(rows.length===1){skip.add(rows[0].kind+rows[0].id+rows[0].h);toast('One item could not be saved online. It is still on this device.','warn');return false}
+    const n=rows.length>>1,a=await send(id,rows.slice(0,n));return await send(id,rows.slice(n))||a;
+  }
+  const h=new Map(rows.map(r=>[r.kind+'|'+r.id,r.h]));
+  return apply(id,data.map(r=>({...r,sent:h.get(r.kind+'|'+r.id)})),{answer:true});
+}
+async function round(id){
+  let changed=await pull(id);
+  for(let i=0;i<20;i++){
+    if(!still(id))return changed;
+    const{out,refetch}=pending(id);
+    if(refetch){if(await pull(id))changed=true;continue}
+    const rows=out.filter(r=>!skip.has(r.kind+r.id+r.h)).slice(0,500);
+    if(!rows.length)break;
+    if(await send(id,rows))changed=true;
+  }
+  return changed;
+}
+// One at a time, across every tab open on this device
+let running=null,again=false,turn=0;
+// Someone else has signed in: what was under way was the last person's, and must not hold this one up
+function forget(){running=null;again=false;turn++;skip.clear()}
+function sync(){
+  if(!_syncUser||!on(_syncUser.id))return Promise.resolve();
+  if(running){again=true;return running}
+  const id=_syncUser.id,my=++turn,go=()=>still(id)?round(id):false;
+  running=(async()=>{
+    let ok=true,recheck=false;
+    try{
+      const sent=[..._unsent],changed=await(navigator.locks?navigator.locks.request('mb-rows-'+id,go):go());
+      if(still(id)&&my===turn){const t=touched();if(t.size){const left=new Set(pending(id).out.map(r=>K[r.kind]));t.forEach(k=>{if(!left.has(k))t.delete(k)});setTouched(t)}sent.forEach(k=>_unsent.delete(k));_loadedFor=id;_isNew=false;_syncFails=0;localStorage.setItem(LOADED_KEY,id);if(changed)redraw()}
+    }catch(e){ok=false;RowSync.last=e.message;if(e.code==='42501')recheck=true}
+    if(my!==turn)return;
+    running=null;
+    if(!still(id))return;
+    if(recheck&&!await check(id)){_loadedFor=null;return supaLoad()}   // moved back while this was open
+    if(!ok)_retrySync();else if(again){again=false;scheduleSync()}
+  })();
+  return running;
+}
+function redraw(){
+  const t=document.querySelector('.tab-pane.active')?.id?.replace('tab-','');
+  if(t&&RENDERS[t]&&!document.activeElement?.matches?.('input,textarea,select'))RENDERS[t]();
+}
+function watch(){
+  _realtimeCh=supa.channel('tracker-'+_syncUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'tracker_accounts',filter:'user_id=eq.'+_syncUser.id},p=>{
+    if(_syncUser&&!(p&&p.new&&p.new.seq<=state(_syncUser.id).since))sync();
+  }).subscribe();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('online',()=>sync());
+// Has this account moved? Asked each time the app loads its data. With no answer, what this device last knew stands. Either way
+// is safe: the server refuses row saves for an account that hasn't moved, and folds in a full save for one that has.
+const on=id=>localStorage.getItem(MODE)===id;
+async function check(id){
+  let data=null,error=null;
+  try{({data,error}=await limit(supa.from('tracker_accounts').select('mode').eq('user_id',id).maybeSingle(),10000))}catch(e){error=e}
+  if(!_syncUser||_syncUser.id!==id)return false;
+  // The table not being there at all means nobody has moved. Any other failure tells us nothing
+  if(error&&!/^(PGRST205|42P01)$/.test(error.code||''))return on(id);
+  // Nothing back can also mean the sign-in ran out, so a moved account is only believed to be back when it says so
+  if(!error&&!data&&on(id))return true;
+  const now=!!data&&(data.mode==='new'||data.mode==='test'),was=on(id);
+  if(now&&!was)localStorage.setItem(MODE,id);
+  if(!now&&was){localStorage.removeItem(MODE);localStorage.removeItem(STATE);localStorage.removeItem(TOUCHED)}
+  if(now!==was&&_realtimeCh)setupRealtimeSync();
+  return now;
+}
+window.RowSync={note,seeded,forget,sync,watch,hash,pending,state,on,check,last:''};
+})();
+</script>
 <script>
 // ── CONSTANTS ────────────────────────────────────────────────────────────────
 const K={bets:'mb_bets',bonuses:'mb_bonuses',bookies:'mb_bookies',promos:'mb_promos',npt:'mb_npt',adj:'mb_adj',settings:'mb_settings',btypes:'mb_btypes',balances:'mb_balances',txns:'mb_txns',bankAccounts:'mb_bank_accounts',bankTxns:'mb_bank_txns',bankBals:'mb_bank_bals',agentProfile:'mb_agent_profile'};
@@ -1015,7 +1233,7 @@ const DEF_SETTINGS={extractionRate:83,triggerRate:23,promoEvPct:8,profitOffset:0
 function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)}
 function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
-function ss(k,v){localStorage.setItem(k,JSON.stringify(v));scheduleSync()}
+function ss(k,v){localStorage.setItem(k,JSON.stringify(v));_noteChange(k);scheduleSync()}
 // The student's own date, not UTC: in Australia UTC is still yesterday until mid-morning
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 // One shared date formatter: making a new one for every row is slow with thousands of bets
@@ -1142,11 +1360,143 @@ let _syncUser=null,_syncTimer=null,_isSyncing=false,_isLoading=false,_syncPendin
 
 function _allData(){const d={};Object.entries(K).forEach(([k,v])=>{const val=localStorage.getItem(v);if(val)try{d[k]=JSON.parse(val)}catch{}});return d}
 
+// SAVING SAFELY. A save sends everything on this device and replaces the saved copy, so three things must hold first:
+// the account's saved copy has been loaded and merged in (_loadedFor), the data on this device belongs to that account
+// (mb_owner), and no other save is running. Anything that can't be sent yet is tried again instead of dropped.
+let _isNew=false,_loadedFor=null,_syncAgain=false,_syncFails=0,_seeding=false;
+const _unsent=new Set();   // storage keys changed here since the last save that worked
+const OWNER_KEY='mb_owner',LOADED_KEY='mb_loaded';   // whose data is on this device, and who it has been fully loaded for
+// Only counts once this account's saved copy has reached this device. Before that, what is here is just starting values.
+function _noteChange(k){if(!_seeding&&_syncUser&&localStorage.getItem(LOADED_KEY)===_syncUser.id){_unsent.add(k);RowSync.note(k);}}
+const _deviceIs=id=>{const o=localStorage.getItem(OWNER_KEY);return !o||o===id};
+function _retrySync(){
+  clearTimeout(_syncTimer);
+  _syncTimer=setTimeout(supaSync,Math.min(60000,4000*2**Math.min(_syncFails++,4)));
+}
 async function supaSync(){
-  if(!_syncUser||READONLY||COACHVIEW||_isSyncing||_isLoading)return;
+  if(!_syncUser||READONLY||COACHVIEW)return;
+  const id=_syncUser.id;
+  if(!_deviceIs(id))return;
+  if(RowSync.on(id))return RowSync.sync();
+  if(_isLoading){_syncPending=true;return;}
+  if(_isSyncing){_syncAgain=true;return;}
+  if(_loadedFor!==id){
+    await supaLoad();
+    if(!_syncUser||_syncUser.id!==id)return;
+    if(_loadedFor===id){init();const t=document.querySelector('.tab-pane.active')?.id?.replace('tab-','');if(t&&RENDERS[t]&&!document.activeElement?.matches?.('input,textarea,select'))RENDERS[t]();scheduleSync();}
+    else _retrySync();
+    return;
+  }
   _isSyncing=true;
-  await supa.from('user_data').upsert({user_id:_syncUser.id,data:_allData(),updated_at:new Date().toISOString()});
-  setTimeout(()=>{_isSyncing=false},2000);
+  const sending=[..._unsent];_unsent.clear();
+  let failed=true;
+  try{const r=await supa.from('user_data')[_isNew?'insert':'upsert']({user_id:id,data:_allData(),updated_at:new Date().toISOString()});failed=!!(r&&r.error);}catch(e){}
+  if(failed){
+    _isSyncing=false;_syncAgain=false;
+    if(!_syncUser||_syncUser.id!==id)return;   // someone else has signed in since; this was the last person's
+    sending.forEach(k=>_unsent.add(k));
+    if(_loadedFor===id)_loadedFor=null;   // others may have saved since, so load and merge before the next try
+    _retrySync();return;
+  }
+  _syncFails=0;_isNew=false;localStorage.setItem(LOADED_KEY,id);
+  setTimeout(()=>{_isSyncing=false;if(_syncAgain){_syncAgain=false;scheduleSync();}},2000);
+}
+// ONE DEVICE, TWO PEOPLE. The data on a device belongs to the account that last signed in on it. When a different account
+// signs in, the first person's data is set aside under their id, and put back when they return. Nothing is deleted.
+const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','mb_scan_acct','mb_rows_state','mb_rows_mode','mb_rows_touched'];
+// Another tab may have switched the device over already. This tab must still forget what it was holding for the last person,
+// or their unsent changes would count as this person's and be saved over their settings.
+let _tabFor=null;
+function _forget(){
+  _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
+  _agentHistory=[];_studentProfile='';
+}
+function claimDevice(id){
+  const was=localStorage.getItem(OWNER_KEY);
+  if(was===id){if(_tabFor&&_tabFor!==id)_forget();_tabFor=id;return true;}
+  if(was){
+    const moved=[];
+    try{
+      _personal().forEach(k=>{
+        const v=localStorage.getItem(k);if(v===null)return;
+        localStorage.removeItem(k);moved.push([k,v]);   // out first, so a nearly full device still has room for it
+        localStorage.setItem('mb_kept_'+was+'_'+k,v);
+      });
+    }catch(e){
+      moved.forEach(([k,v])=>{localStorage.removeItem('mb_kept_'+was+'_'+k);localStorage.setItem(k,v);});
+      return false;
+    }
+    _personal().forEach(k=>{
+      const kept='mb_kept_'+id+'_'+k,v=localStorage.getItem(kept);if(v===null)return;
+      localStorage.removeItem(kept);localStorage.setItem(k,v);
+    });
+    _forget();
+  }
+  // Never marked before, but there are bets here: they may be from another account that signed out before this was added
+  else if(_ownRows().length)localStorage.setItem(UNSURE_KEY,now());
+  localStorage.setItem(OWNER_KEY,id);_tabFor=id;
+  return true;
+}
+const UNSURE_KEY='mb_unsure',ROW_KEYS=['bets','bonuses','txns','bankTxns'];
+const _ownRows=()=>ROW_KEYS.flatMap(k=>ls(K[k],[])).filter(x=>x&&!x.deleted);
+// Runs once, when the saved copy has arrived. If most of what is on this device isn't in it, ask before joining the two.
+// Kept apart means set aside on this device, not deleted. Anything logged since signing in stays with this account.
+// Rows on a device count as an account's own when at least half are in its saved copy. One shared bet isn't enough: some accounts
+// were mixed before this existed, and only a few rows can be waiting to upload.
+// The id alone isn't enough: old imports numbered every account's bets the same way (bet_00001), so when it was made must match too.
+const _rowKey=x=>x.id+'|'+(x.createdAt||'');
+const _mostlyIn=(rows,has)=>rows.filter(x=>has.has(_rowKey(x))).length*2>=rows.length;
+// Bets set aside earlier (Cancel below) come back when the account they belong to signs in.
+function returnOther(saved){
+  const other=k=>'mb_kept_other_'+K[k],has=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(_rowKey));
+  const kept=ROW_KEYS.flatMap(k=>ls(other(k),[])).filter(x=>x&&!x.deleted);
+  if(!kept.length||!_mostlyIn(kept,has))return;
+  try{
+    ROW_KEYS.forEach(k=>{
+      const kept=ls(other(k),[]);if(!kept.length)return;
+      const at=x=>new Date(x&&x.updatedAt||0),all=new Map(ls(K[k],[]).map(x=>[x.id,x]));
+      kept.forEach(x=>{if(!all.has(x.id)||at(x)>at(all.get(x.id)))all.set(x.id,x)});
+      localStorage.setItem(K[k],JSON.stringify([...all.values()]));
+    });
+    _personal().forEach(k=>localStorage.removeItem('mb_kept_other_'+k));
+  }catch(e){}   // no room: they stay set aside
+}
+async function settleUnsure(saved){
+  const since=localStorage.getItem(UNSURE_KEY);if(!since)return true;
+  const known=new Set(ROW_KEYS.flatMap(k=>Array.isArray(saved&&saved[k])?saved[k]:[]).map(_rowKey));
+  const mineNow=x=>x.createdAt>=since&&(!x.updatedAt||x.updatedAt>=since);   // deposits and some bonuses have no updatedAt
+  const old=_ownRows().filter(x=>!mineNow(x));
+  if(old.length&&!_mostlyIn(old,known)){
+    const n=old.filter(x=>!known.has(_rowKey(x))).length;
+    const yes=confirm('This device already has '+n+' bet'+(n===1?'':'s')+' or bonuses that are not in this account.\n\nPress OK only if they are yours and belong in this account.\n\nPress Cancel if another account was used here. They stay out of this one.');
+    // Another tab may have asked too. Let its changes arrive, and if it has been answered there, leave everything alone.
+    await new Promise(r=>setTimeout(r,400));
+    if(localStorage.getItem(UNSURE_KEY)!==since)return true;
+    if(!yes){
+      const mine={};ROW_KEYS.forEach(k=>{const l=ls(K[k],[]).filter(mineNow);if(l.length)mine[K[k]]=l;});
+      const moved=[];
+      try{
+        _personal().forEach(k=>{
+          const v=localStorage.getItem(k);if(v===null)return;
+          localStorage.removeItem(k);moved.push([k,v]);
+          const rows=ROW_KEYS.some(r=>K[r]===k);   // what was logged since signing in is this account's, so it isn't set aside too
+          localStorage.setItem('mb_kept_other_'+k,rows?JSON.stringify(JSON.parse(v).filter(x=>!mineNow(x))):v);
+        });
+        Object.entries(mine).forEach(([k,l])=>localStorage.setItem(k,JSON.stringify(l)));
+      }catch(e){
+        moved.forEach(([k,v])=>{localStorage.removeItem('mb_kept_other_'+k);localStorage.setItem(k,v);});
+        return false;
+      }
+      _unsent.clear();_agentHistory=[];_studentProfile='';
+    }
+  }
+  localStorage.removeItem(UNSURE_KEY);
+  return true;
+}
+function _tooFull(){
+  _syncUser=null;updateAuthUI(null);
+  alert('This device is too full to keep two people\'s trackers apart, so nothing was loaded. Sign in on another device, or in another browser.');
+  supa.auth.signOut({scope:'local'});
 }
 function scheduleSync(){
   if(COACHVIEW){cvSchedule();return;}
@@ -1158,6 +1508,7 @@ function scheduleSync(){
 function setupRealtimeSync(){
   if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}
   if(!_syncUser||COACHVIEW)return;
+  if(RowSync.on(_syncUser.id)){RowSync.watch();return;}
   _realtimeCh=supa.channel('user-data-'+_syncUser.id)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'user_data',filter:`user_id=eq.${_syncUser.id}`},
       async()=>{
@@ -1171,15 +1522,41 @@ function setupRealtimeSync(){
 }
 
 async function supaLoad(){
-  if(!_syncUser||COACHVIEW)return;
+  if(!_syncUser||COACHVIEW||SHAREVIEW)return;
+  const id=_syncUser.id;
+  if(!_deviceIs(id))return;
   _isLoading=true;_syncPending=false;
-  const{data,error}=await supa.from('user_data').select('data').eq('user_id',_syncUser.id).single();
+  // Asked together, so an account that hasn't moved opens as fast as before
+  const moved=RowSync.check(id),early=RowSync.on(id)?null:supa.from('user_data').select('data').eq('user_id',id).single().then(r=>r,e=>({data:null,error:e}));
+  if(await moved){_isLoading=false;return RowSync.sync();}
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
+  let data,error;
+  try{({data,error}=await(early||supa.from('user_data').select('data').eq('user_id',id).single()));}catch(e){error=e;}
+  // Someone else signed in while this was loading: their own load is on its way, so leave this one out
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
+  if(localStorage.getItem(UNSURE_KEY)){
+    // About to ask whose bets these are. "Nothing saved" also comes back when a sign-in has run out, so make sure first, and only ask in the tab being looked at.
+    if(error&&error.code==='PGRST116'){
+      let live=null;
+      try{live=(await supa.auth.getSession()).data.session;if(live)({data,error}=await supa.from('user_data').select('data').eq('user_id',id).single());}catch(e){error=e;}
+      if(!live)error={message:'signed out'};
+    }
+    if(document.hidden&&(!error||error.code==='PGRST116'))error={message:'not in view'};
+    if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
+  }
+  _isNew=!!error&&error.code==='PGRST116';_loadedFor=null;
+  if(!error)returnOther(data&&data.data);
+  const settled=(error&&!_isNew)||await settleUnsure(data&&data.data);
+  if(!_syncUser||_syncUser.id!==id||!_deviceIs(id)){_isLoading=false;return;}
+  if(!settled){_isLoading=false;_isNew=false;localStorage.removeItem(OWNER_KEY);localStorage.removeItem(UNSURE_KEY);_tooFull();return;}
+  if(_isNew)_loadedFor=id;   // not yet marked as loaded: a sign-in that ran out also gets 'nothing saved', so the first save must be an insert
   if(error){
     _isLoading=false;
-    if(_syncPending){_syncPending=false;scheduleSync();}
+    if(_syncPending||!_isNew){_syncPending=false;if(_isNew)scheduleSync();else{clearTimeout(_syncTimer);_syncTimer=setTimeout(supaSync,4000);}}
     return;
   }
   if(!data||!data.data||!Object.keys(data.data).length){
+    _loadedFor=id;localStorage.setItem(LOADED_KEY,id);
     _isLoading=false;
     await supaSync();
     return;
@@ -1187,6 +1564,7 @@ async function supaLoad(){
   const d=data.data;
   const MERGE_KEYS=new Set(['bets','bonuses','txns','bankTxns']);
   let didMerge=false;
+  try{
   Object.entries(K).forEach(([k,storageKey])=>{
     if(d[k]===undefined)return;
     if(MERGE_KEYS.has(k)&&Array.isArray(d[k])){
@@ -1204,10 +1582,16 @@ async function supaLoad(){
       const localWon=remote.some(r=>{const lv=local.find(l=>l.id===r.id);return lv&&lv.updatedAt&&(!r.updatedAt||new Date(lv.updatedAt)>new Date(r.updatedAt));});
       if(localWon)didMerge=true;
       localStorage.setItem(storageKey,JSON.stringify([...merged,...localOnly]));
+    }else if(_unsent.has(storageKey)){
+      _syncPending=true;   // changed here and not sent yet, so this copy is the newer one
+      // except the checkpoint, which only a coach changes
+      if(k==='settings'){const l=ls(storageKey,{});['checkpoint','cpDone'].forEach(f=>{if(d[k][f]===undefined)delete l[f];else l[f]=d[k][f]});localStorage.setItem(storageKey,JSON.stringify(l));}
     }else{
       localStorage.setItem(storageKey,JSON.stringify(d[k]));
     }
   });
+  localStorage.setItem(LOADED_KEY,id);_loadedFor=id;
+  }catch(e){_isLoading=false;_syncPending=false;toast('This device is out of room, so your tracker could not load. Nothing was changed.','warn');_retrySync();return;}
   _isLoading=false;
   if(didMerge||_syncPending){_syncPending=false;scheduleSync();}
 }
@@ -1291,9 +1675,16 @@ function openTour(){
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
 }
+// Who is signed in on this device right now. A tab that was asleep hears about old sign-ins late, and must not act on them.
+function _signedInNow(){try{return JSON.parse(localStorage.getItem(supa.auth.storageKey)).user.id}catch(e){return null}}
 supa.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user&&!COACHVIEW&&!SHAREVIEW){const n=_signedInNow();if(n&&n!==session.user.id)return;}   // the newer sign-in has its own event
+  if(session?.user&&!COACHVIEW&&!SHAREVIEW&&!claimDevice(session.user.id)){
+    _tooFull();return;
+  }
   _syncUser=session?.user||null;
   if(COACHVIEW){cvStart();return;}
+  if(SHAREVIEW)return;   // only looking at someone's results
   updateAuthUI(_syncUser);
   if(_syncUser)closeFront();
   if(event==='USER_UPDATED'){
@@ -1389,11 +1780,15 @@ async function submitInvite(){
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
 function init(){
+  _seeding=true;   // starting values, not something the student changed
+  const gone=[K.bookies,K.promos,K.npt,K.settings,K.btypes].filter(k=>!localStorage.getItem(k));
   if(!localStorage.getItem(K.bookies))ss(K.bookies,DEF_BOOKIES);
   if(!localStorage.getItem(K.promos))ss(K.promos,DEF_PROMOS);
   if(!localStorage.getItem(K.npt))ss(K.npt,DEF_NPT);
   if(!localStorage.getItem(K.settings))ss(K.settings,DEF_SETTINGS);
   if(!localStorage.getItem(K.btypes))ss(K.btypes,DEF_BONUS_TYPES);
+  _seeding=false;
+  if(gone.length)RowSync.seeded(gone);
   updateBonusMethodUI();
 }
 
@@ -1451,7 +1846,7 @@ function renderDashboard(){
   const hasData=bets.length>0||bonuses.length>0;
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
-  if(!hasData)return;
+  if(!hasData){document.getElementById('next-btn').hidden=true;return}
   const nonVoid=bets.filter(b=>b.result!=='Void');
   const totalBets=nonVoid.length;
   const betP=bets.reduce((s,b)=>s+betPnl(b),0);
@@ -1577,16 +1972,26 @@ function nextSteps(bets,bonuses,cfg){
   return out;
 }
 function renderNext(bets,bonuses,cfg){
-  const el=document.getElementById('next-card');if(!el)return;
-  if(READONLY){el.style.display='none';return}
+  const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
+  if(READONLY){pill.hidden=true;return}
   const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
   const rows=nextSteps(bets,bonuses,cfg);
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
-  let h='<div class="slabel" style="margin-bottom:2px">Do this next</div>';
+  pill.hidden=false;pill.innerHTML='To do'+(rows.length?`<b>${rows.length}</b>`:'');
+  let h='<h3 style="margin-bottom:2px">Do this next</h3>';
   h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
   if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
-  el.innerHTML=h;el.style.display='block';
+  el.innerHTML=h;
 }
+function refreshNext(){
+  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
+  if(bets.length||bonuses.length)renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
+  else document.getElementById('next-btn').hidden=true;
+}
+// The bet and bonus lists redraw after every change, so the number follows them. The short wait makes one count out of several redraws.
+let _nextT;const queueNext=()=>{clearTimeout(_nextT);_nextT=setTimeout(refreshNext,200)};
+function openNext(){refreshNext();document.getElementById('next-modal').classList.add('open');document.getElementById('next-close').focus()}
+function closeNext(){document.getElementById('next-modal').classList.remove('open')}
 function nextGo(where,cat){
   showTab('logbet');setBetCat(cat);
   const s=document.getElementById('bet-search');if(s&&s.value){s.value='';}
@@ -1949,18 +2354,19 @@ function editBet(id){
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
   const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}<span class="ed-w">${r.slice(1)}</span></button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
+  tr.classList.add('bc-edit');
   tr.innerHTML=`
     <td></td>
-    <td><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td data-l="Date"><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
+    <td data-l="Bookie"><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td data-l="Type"><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
     <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
     <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
     <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${ej(id)}')">🗑</button></div></td>`;
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">Save</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">Cancel</button><button class="btn btn-d btn-xs" aria-label="Delete this bet" onclick="deleteBet('${ej(id)}')"><i class="ic ic-bin"></i></button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -2093,6 +2499,7 @@ function renderTodayBets(){
 }
 
 function renderPendingBets(){
+  queueNext();
   const el=document.getElementById('pending-bets-list');if(!el)return;
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
   let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
@@ -2263,6 +2670,7 @@ function addDepositMatch(){
 }
 
 function renderBonuses(){
+  queueNext();
   renderOffers();
   updateBonusMethodUI();
   refreshCalcBalanceField();
@@ -3479,7 +3887,7 @@ function copyOffersText(txt,msg){
 function copyOffersAddr(){if(_inboxAddr)copyOffersText(_inboxAddr,'Address copied');}
 
 // ── SHARE ─────────────────────────────────────────────────────────────────────
-let READONLY=false;
+let READONLY=SHAREVIEW;
 async function shareResults(){
   if(!_syncUser){toast('Sign in first to share results','warn');openAuthModal();return}
   const btn=document.getElementById('share-btn');
@@ -3801,7 +4209,7 @@ function renderBalances(){
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','deposit')" style="color:var(--up)">＋ Dep</button>
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','withdraw')" style="color:var(--down)">－ With</button>
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','set')" style="color:var(--ev)">Set</button>
-          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">${expanded?'History ▼':'History ▶'}</button>
+          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">History <i class="ic ic-chev${expanded?' open':''}"></i></button>
         </div>
       </div>
       ${b.bets>0||b.dmFace>0?`<div style="display:flex;gap:16px;flex-wrap:wrap;padding:7px 0 2px;font-size:11px;border-top:1px solid var(--bdr2);margin-top:8px">
@@ -4213,6 +4621,18 @@ if(COACHVIEW){
   window.addEventListener('beforeunload',e=>{if(cvDirty())e.preventDefault()});
 }
 
+// Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
+// Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
+const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn'};
+function hiddenTabs(){try{return JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t])}catch(e){return[]}}
+function applyTabs(){
+  const off=hiddenTabs();
+  Object.keys(TAB_PICKS).forEach(t=>document.querySelector(`.nav-tab[data-tab="${t}"]`).classList.toggle('off',off.includes(t)));
+  document.querySelector('.nav-tabs').classList.toggle('few',off.length>1);
+  document.getElementById('tab-picks').innerHTML=Object.entries(TAB_PICKS).map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
+}
+function setTabShown(t,on){localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t).concat(on?[]:t)));applyTabs()}
+applyTabs();
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
 updateAuthUI(null);
