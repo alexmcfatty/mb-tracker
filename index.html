@@ -1321,8 +1321,6 @@ function balancesWithBonuses(saved,savedBonuses){
   });
   return out;
 }
-// Stakes on bets still waiting for a result. The bookie has already taken them, so they come off the balance shown.
-function inPlay(bookieId){return Math.round(ls(K.bets,[]).filter(b=>b.bookieId===bookieId&&!b.deleted&&b.result==='Pending'&&b.betCategory!=='bonus').reduce((t,b)=>t+(+b.stake||0),0)*100)/100}
 function betEV(b,cfg){
   const c=cfg||ls(K.settings,DEF_SETTINGS);
   if(b.betCategory==='non-promo'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
@@ -4182,7 +4180,7 @@ function renderBalances(){
   const allBonuses=activeBonuses(),dmR=depositRate();
   const allPromos=ls(K.promos,[]);
   list=list.map(b=>{
-    const play=inPlay(b.id),bal=Math.round(((balances[b.id]||0)-play)*100)/100;
+    const bal=balances[b.id]||0;
     const bb=allBets.filter(x=>x.bookieId===b.id&&x.result!=='Void');
     const bn=allBonuses.filter(x=>x.bookieId===b.id&&x.result!=='Pending');
     const cashP=bb.reduce((s,x)=>s+betPnl(x),0);
@@ -4195,7 +4193,7 @@ function renderBalances(){
     const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>x.createdAt?_localDay(bonWhen(x)):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,c)=>c>a?c:a):'';
     const dmFace=allBonuses.filter(x=>x.bookieId===b.id&&x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
-    return{...b,bal,play,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
+    return{...b,bal,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
   });
 
   const sortFns={
@@ -4267,7 +4265,6 @@ function renderBalances(){
         <div style="text-align:right;min-width:72px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">Balance</div>
           <div style="font-size:17px;font-weight:700;color:var(--tx)">${fmt$(b.bal)}</div>
-          ${b.play?`<div style="font-size:10px;color:var(--tx4)">+ ${fmt$(b.play)} in play</div>`:''}
         </div>
         <div style="text-align:right;min-width:72px">
           <div style="font-size:9px;color:var(--tx5);text-transform:uppercase;letter-spacing:.05em">P&amp;L</div>
@@ -4365,7 +4362,7 @@ function balConfirmSet(id){
   const note=document.getElementById('bal-note-'+id)?.value.trim()||'';
   const balances=ls(K.balances,{});
   const prev=balances[id]||0;
-  balances[id]=Math.round((amt+inPlay(id))*100)/100;   // they type what the bookie shows, which already has open stakes taken off
+  balances[id]=Math.round(amt*100)/100;
   ss(K.balances,balances);
   const txns=ls(K.txns,[]);
   txns.push({id:uid(),bookieId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:balances[id],note,date:today(),createdAt:new Date().toISOString()});
