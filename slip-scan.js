@@ -230,8 +230,8 @@ function typesFor(b){
 }
 function card(b){
   const need=needs(b),dup=twin(b),on=wanted(b),isOpen=open===b.id,tag=(t,c)=>`<span class="${c||''}">${esc(t)}</span>`;
-  const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code]!==b.type?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
-  const say=dup?dup:labelOnly(b)?'No unused $'+b.stake+' bonus at this account':!on?'Left out':need.length?'Needs '+and(need):'';
+  const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code].replace(/s$/,'').toLowerCase()!==String(b.type).replace(/s$/,'').toLowerCase()?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
+  const say=dup?dup:labelOnly(b)?'No unused $'+b.stake+' bonus at this account':!on?'Left out':need.length?[['Needs ',need.filter(x=>!/^check /.test(x))],['Check ',need.filter(x=>/^check /.test(x)).map(x=>x.slice(6))]].filter(x=>x[1].length).map(x=>x[0]+and(x[1])).join('. '):'';
   const f=(label,html,bad)=>`<label class="sl-f${bad?' bad':''}"><span>${label}</span>${html}</label>`,bad=x=>need.some(n=>n===x||n==='check '+x);
   const seg=(k,list)=>`<div class="sl-seg" role="group">${list.map(([v,t])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${b[k]===v}">${t}</button>`).join('')}</div>`;
   const mine=b.cat==='bonus'&&b.photo.acct&&bonusFor(b);
@@ -291,8 +291,9 @@ function draw(){
   // never redraw under someone's typing: a photo finishing in the background waits until they leave the box
   if(key&&!draw.now){draw.late=true}
   else{const who=people(),names=promoNames();box.innerHTML=photos.map((p,i)=>(i&&photos[i-1].lot===p.lot?'':lotHead(p.lot,who,names))+group(p)).join('');box.scrollTop=top;draw.late=false}
-  const asks=asking().length;$('sl-next').hidden=!left&&!asks;
-  $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':asks?(asks===1?'1 photo needs':asks+' photos need')+(asks===1?' its bookie':' their bookie'):good?'All good. Have a quick look, then save.':byHandOnly().length?'Not saved. See why below, then log by hand.':'Nothing to save'):'No bets found';
+  const asks=asking().length,lost=photos.filter(p=>p.state==='failed'&&p.again).length;$('sl-next').hidden=!left&&!asks;
+  $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':asks?(asks===1?'1 photo needs':asks+' photos need')+(asks===1?' its bookie':' their bookie'):good?'All good. Have a quick look, then save.':byHandOnly().length?'Not saved. See why below, then log by hand.':'Nothing to save'):lost?'':'No bets found';
+  if(lost&&!busy)$('sl-say').textContent=(lost===1?'1 photo':lost+' photos')+' didn\'t go through. '+$('sl-say').textContent;
   const s=$('sl-save');s.disabled=!good;s.textContent=good?'Save '+good+' bet'+(good===1?'':'s'):'Save';
 }
 
