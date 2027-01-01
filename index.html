@@ -353,6 +353,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <script src="/site.js?v=2"></script>
 <script src="/keyboard.js?v=2" defer></script>
 <script src="/promos.js?v=1" defer></script>
+<script src="/audit.js?v=1" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
@@ -1818,7 +1819,7 @@ async function maybeFreeMode(){
     const m=document.getElementById('invite-modal');
     if(m){const t=m.querySelector('p');if(t)t.textContent='Choose a password so you can sign in next time.';m.classList.add('open');}
   }
-  if(!free){if(document.getElementById('tab-course'))location.reload();else maybeTour();return;} // upgraded, or someone else signed in
+  if(!free){if(document.getElementById('tab-course'))location.reload();else{maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
   const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=4';
@@ -2180,12 +2181,14 @@ function renderNext(bets,bonuses,cfg){
   const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
   if(READONLY){pill.hidden=true;return}
   const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
-  const rows=nextSteps(bets,bonuses,cfg);
+  const rows=nextSteps(bets,bonuses,cfg),audit=window.SelfAudit?SelfAudit.row(bets):null;   // audit.js: last week's self-audit, or a look at this week
+  if(audit&&audit.due)rows.unshift(audit);
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
   pill.hidden=false;pill.innerHTML='To do'+(rows.length?`<b>${rows.length}</b>`:'');
   let h='<h3 style="margin-bottom:2px">Do this next</h3>';
   h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
   if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
+  if(audit&&!audit.due)h+=row(audit);
   const w=document.getElementById('tab-course')?null:weekSoFar(bets,bonuses);
   if(w)h+=`<div class="nx-row"><div class="nx-txt"><b>Your week so far: <span class="${clr(w.profit)}">${fmt$(w.profit)}</span></b>${weekLine(w)}.</div>${COACHVIEW?'':'<button class="btn btn-s btn-sm" onclick="copyWeek()">Copy for coach</button>'}</div>`;
   el.innerHTML=h;
@@ -2208,11 +2211,12 @@ function nextGo(where,cat){
   if(el)window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-document.querySelector('.nav').offsetHeight-60);
 }
 // Fills the question in and leaves Send to them, so nothing is used from their daily messages by accident
-function askCheckpoint(){
+function askCheckpoint(){askCoachAbout('What do I still need to do to finish my checkpoint?')}
+function askCoachAbout(q){
   showTab('agent');
   setLearn('chat');
   const i=document.getElementById('agent-input');if(!i)return;
-  if(!i.value.trim())i.value='What do I still need to do to finish my checkpoint?';
+  if(!i.value.trim())i.value=q;
   setTimeout(()=>{i.scrollIntoView({block:'center'});i.focus()},150);
 }
 // One plain sentence on profit against EV. Settled bets only, with unused bonus bets counted at the student's own conversion

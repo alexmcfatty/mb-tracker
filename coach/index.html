@@ -330,7 +330,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div class="vh"><h2>Students<span id="scount"></span></h2><button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button></div>
     <div class="lbar">
       <input type="text" id="ssearch" placeholder="Search name, email or code" oninput="renderGrid()">
-      <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
+      <select id="ssort" onchange="saveSort()" aria-label="Sort by"><option value="recent">Last active first</option><option value="quiet">Longest quiet first</option><option value="audit">Longest since self-audit</option><option value="profit">Most profit</option><option value="loss">Least profit</option><option value="cp">Highest checkpoint</option><option value="cplow">Lowest checkpoint</option><option value="flags">Most red flags</option><option value="name">Name A to Z</option></select>
       <select id="sfowner" onchange="renderGrid()"></select>
       <select id="sfstatus" onchange="renderGrid()"></select>
       <label><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
@@ -619,6 +619,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border:1px solid var(--bdr);color:var(--tx4)">✓ Done</button>
     </div>
     <div id="d-weekly" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
+    <div id="d-audits" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin:18px 0 7px">
       <div class="stitle" style="margin:0">Red flags and coaching notes</div>
@@ -872,7 +873,7 @@ async function loadStudents(opening){
     supa.from('student_labels').select('*'),
     supa.from('coach_settings').select('key,value'),
     supa.from('free_users').select('user_id'),
-    askReports(),askNowReviews(),loadChats()]);
+    askReports(),askNowReviews(),loadChats(),loadAudits()]);
   const emailMap={};
   if(em.error)console.warn('Email RPC:',em.error.message);
   (em.data||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
@@ -1623,7 +1624,7 @@ async function saveLabel(userId,patch){
   renderGrid();
   return true;
 }
-const SORTS={recent:()=>0,quiet:(a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0),profit:(a,b)=>b.stats.totalPnl-a.stats.totalPnl,loss:(a,b)=>a.stats.totalPnl-b.stats.totalPnl,
+const SORTS={audit:(a,b)=>new Date(lastAudit(a)?.done_at||0)-new Date(lastAudit(b)?.done_at||0),recent:()=>0,quiet:(a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0),profit:(a,b)=>b.stats.totalPnl-a.stats.totalPnl,loss:(a,b)=>a.stats.totalPnl-b.stats.totalPnl,
   cp:(a,b)=>_cpRank(b)-_cpRank(a),cplow:(a,b)=>_cpRank(a)-_cpRank(b),flags:(a,b)=>_redN(b)-_redN(a),name:(a,b)=>a.displayName.localeCompare(b.displayName)};
 const _cpRank=s=>s.settings.cpDone?999:Number(s.checkpoint)||1;
 const _redN=s=>{const r=resolvedFor(s);return s.flags.filter(f=>f.sev==='red'&&!r.has(f.key)).length;};
@@ -1676,6 +1677,28 @@ function useReports({data,error},{data:nRows,error:nErr}){
   _nowReviews={};(nRows||[]).forEach(r=>{_nowReviews[r.user_id]=r;});
   if(error)return;
   (data||[]).forEach(r=>{(_reports[r.user_id]=_reports[r.user_id]||[]).push(r);});
+}
+// ── SELF-AUDITS: what each student said about their own week in the app (audit.js). Read only. ──
+let _audits=null;   // userId -> newest first, or null while the table isn't there
+async function loadAudits(){
+  const{data,error}=await supa.from('self_audits').select('user_id,week_start,done_at,answers').gte('week_start',new Date(Date.now()-120*86400000).toISOString().slice(0,10)).order('week_start',{ascending:false});
+  if(error){console.warn('Self-audits:',error.message);return;}
+  _audits={};(data||[]).forEach(r=>{(_audits[r.user_id]=_audits[r.user_id]||[]).push(r);});
+}
+const lastAudit=s=>_audits&&(_audits[s.userId]||[])[0];
+const auditText=s=>{if(!_audits)return'';const a=lastAudit(s);return a?'self-audit '+daysAgoText(a.done_at):'no self-audit yet';};
+function _auditBlock(r){
+  const a=r.answers||{},n=v=>Number(v)||0,d=new Date(r.week_start+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+  const row=(l,t)=>`<div><b>${l}:</b> ${escL(t)}</div>`;
+  return`<div style="margin-top:8px"><div><b>Week of ${d}</b> · done ${new Date(r.done_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</div>
+    ${a.last_goal?row('Last goal',a.last_goal+': '+String(a.last_how||'').toLowerCase()):''}
+    ${(Array.isArray(a.slips)?a.slips:[]).map(s=>`<div>• ${escL(s.t)}${s.why?'. They said: '+escL(s.why):''}</div>`).join('')||'<div>• Nothing slipped that the app could see</div>'}
+    ${n(a.missed)?row('Promos they missed',n(a.missed)):''}${n(a.expired)?row('Bonus bets that ran out',n(a.expired)):''}
+    ${Array.isArray(a.fine)&&a.fine.length?row('Marked as fine',a.fine.join(', ')):''}${row('Goal',a.goal||'None')}</div>`;
+}
+function renderAudits(s){
+  const el=document.getElementById('d-audits'),l=_audits&&_audits[s.userId]||[];
+  el.innerHTML=!_audits?'':`<div style="font-size:13px;font-weight:700;color:var(--tx2)">Self-audits</div>`+(l.length?_auditBlock(l[0])+(l.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--tx4)">Earlier weeks (${l.length-1})</summary>${l.slice(1).map(_auditBlock).join('')}</details>`:''):'<div style="color:var(--tx5)">They haven\'t done one yet.</div>');
 }
 function _reportBlock(r,full){
   const box=document.createElement('div');box.style.cssText='margin-top:6px';
@@ -1833,7 +1856,7 @@ function renderGrid(){
     return`<div class="sc" onclick="openDetail(${i})" style="${isRemoved(s.userId)?'opacity:.6':''}">
       ${av(s.displayName)}<div class="sc-main">
         <div class="sc-name">${lbChips}${escL(s.displayName)} ${codeTag('S',s.userId)}</div>
-        <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
+        <div class="sc-sub">${s.updatedAt?'Active '+daysAgoText(s.updatedAt):'Never active'}${c?' · contacted '+daysAgoText(c.contacted_at):''}${_audits&&!_free.has(s.userId)?' · '+auditText(s):''}${lb.coach_email?' · '+escL(ownerName(lb.coach_email)):''}</div>
         ${flagChips?`<div class="sc-flags">${flagChips}</div>`:''}
       </div>
       <div class="sc-side"><span class="cp-badge">${cpLabel(s)}</span><span class="sc-pnl" style="color:${fmtC(pnl)}">${fmt$0(pnl)}<small>profit</small></span>${profitEvents(s).length?sparkline(s):'<span class="spark"></span>'}
@@ -1891,7 +1914,7 @@ async function refreshStudent(id){
 function openDetail(idx){
   _detail=_students[idx];
   const s=_detail;
-  renderWeekly(s);
+  renderWeekly(s);renderAudits(s);
   document.getElementById('d-av').innerHTML=av(s.displayName);
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email||'ID: '+s.userId)+(s.updatedAt?' · last active '+daysAgoText(s.updatedAt):'');
