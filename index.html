@@ -2233,10 +2233,10 @@ function renderDashboard(ifChanged){
   const allDates=[...new Set([...bets.map(b=>b.date),...bonuses.map(b=>b.createdAt),...adj.map(a=>a.date)])].filter(Boolean);
   let mon=[];
   if(allDates.length){
-    const minD=new Date(allDates.map(d=>+new Date(d)).filter(Number.isFinite).reduce((a,b)=>Math.min(a,b),Infinity));
+    const minD=new Date(allDates.map(d=>+_dayDate(d)).filter(Number.isFinite).reduce((a,b)=>Math.min(a,b),Infinity));
     const now=new Date();
     let cur=new Date(minD.getFullYear(),minD.getMonth(),1);
-    const monthOf=oncePer(d=>{const dd=new Date(d);return dd.getFullYear()+'-'+dd.getMonth()});
+    const monthOf=oncePer(d=>{const dd=_dayDate(d);return dd.getFullYear()+'-'+dd.getMonth()});
     const mbs=groupBy(bets,b=>b.date?monthOf(b.date):null),mas=groupBy(bonuses,b=>monthOf(b.createdAt)),mns=groupBy(settled,x=>monthOf(x.at)),mjs=groupBy(adj,a=>monthOf(a.date+'T00:00:00'));
     while(cur<=now){
       const y=cur.getFullYear(),m=cur.getMonth(),k=y+'-'+m,mb=mbs.get(k)||[];
@@ -2303,6 +2303,8 @@ function renderDashboard(ifChanged){
 
 // ── DO THIS NEXT ─────────────────────────────────────────────────────────────
 // What is waiting on the student, worked out from what they have logged. Only reads: every button just opens the right tab.
+// A bet's date ('2026-12-01') read as that day on this device's clock. new Date('2026-12-01') alone means midnight UTC, which is the day before in the Americas
+const _dayDate=d=>new Date(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d+'T00:00:00':d);
 const _localDay=t=>{const d=t?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const _daysSince=day=>Math.round((new Date(_localDay()+'T00:00:00')-new Date(day+'T00:00:00'))/86400000);
 const _plural=(n,w)=>n+' '+w+(n===1?'':'s');
@@ -2416,7 +2418,7 @@ function getMonthlyRows(bets,bonuses,n){
   return Array.from({length:n},(_, i)=>{
     const d=new Date(now.getFullYear(),now.getMonth()-(n-1-i),1);
     const y=d.getFullYear(),m=d.getMonth();
-    const mb=bets.filter(b=>{const dd=new Date(b.date);return dd.getFullYear()===y&&dd.getMonth()===m});
+    const mb=bets.filter(b=>{const dd=_dayDate(b.date);return dd.getFullYear()===y&&dd.getMonth()===m});
     const mn=bonuses.filter(b=>{const dd=new Date(bonWhen(b));return dd.getFullYear()===y&&dd.getMonth()===m&&b.result!=='Pending'});
     const nonVoid=mb.filter(b=>b.result!=='Void');
     const triggers=nonVoid.filter(b=>b.result==='Bonus').length;
@@ -3208,7 +3210,10 @@ function calcBonus(){
   const warn=document.getElementById('cr-warning');
   const balance=parseFloat(document.getElementById('calc-balance')?.value);
   if(!isNaN(balance)&&balance>0&&liability>balance){
-    const maxBonus=Math.floor(balance*(lay-comm)/((back-1)*(lay-1))*100)/100;
+    let maxBonus=Math.floor(balance*(lay-comm)/((back-1)*(lay-1))*100)/100;
+    // the lay stake is rounded to the cent first, which can push the liability a few cents over: step down until it fits
+    const liabOf=x=>Math.round(Math.round(x*(back-1)/(lay-comm)*100)/100*(lay-1)*100)/100;
+    for(let i=0;i<200&&maxBonus>0&&liabOf(maxBonus)>balance;i++)maxBonus=Math.round((maxBonus-0.01)*100)/100;
     warn.style.display='block';
     warn.innerHTML=`Liability ${fmt$(liability)} exceeds Betfair balance ${fmt$(balance)}.<br>Biggest bonus that fits: <strong>${fmt$(maxBonus)}</strong>`;
   }else{warn.style.display='none';}
@@ -3423,7 +3428,7 @@ function setPreset(preset,btn){
   const fmtDS=d=>d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
   if(preset==='all'){drFrom=null;drTo=null}
   else if(preset==='week'){const dow=now.getDay()||7;drFrom=startOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow+1));drTo=endOf(now);const sun=new Date(drFrom);sun.setDate(drFrom.getDate()+6);if(mlbl)mlbl.textContent=fmtDS(drFrom)+' – '+fmtDS(sun);}
-  else if(preset==='lastweek'){const dow=now.getDay()||7;const ms=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow+1);drFrom=startOf(new Date(ms-7*864e5));drTo=endOf(new Date(ms-864e5));if(mlbl)mlbl.textContent=fmtDS(drFrom)+' – '+fmtDS(drTo);}
+  else if(preset==='lastweek'){const dow=now.getDay()||7;drFrom=startOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow-6));drTo=endOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow));if(mlbl)mlbl.textContent=fmtDS(drFrom)+' – '+fmtDS(drTo);}
   else if(preset==='month'){drFrom=startOf(new Date(now.getFullYear(),now.getMonth(),1));drTo=endOf(now)}
   else if(preset==='lastmonth'){drFrom=startOf(new Date(now.getFullYear(),now.getMonth()-1,1));drTo=endOf(new Date(now.getFullYear(),now.getMonth(),0))}
   else if(preset==='3m'){drFrom=startOf(new Date(now.getFullYear(),now.getMonth()-3,now.getDate()));drTo=endOf(now)}
@@ -3444,7 +3449,7 @@ function applyCustomRange(){
 
 function inRange(dateStr){
   if(!drFrom&&!drTo)return true;
-  const d=new Date(dateStr);
+  const d=_dayDate(dateStr);
   if(drFrom&&d<drFrom)return false;
   if(drTo&&d>drTo)return false;
   return true;
@@ -3494,13 +3499,13 @@ function renderMonthlyData(bets,bonuses,cfg,arrived,once){
   // Find all months with data
   const allDates=bets.map(b=>b.date).concat(arrived.map(b=>once.day(b.createdAt)),bonuses.map(b=>once.day(once.when(b))));
   if(!allDates.length){document.getElementById('data-monthly').innerHTML='<div class="empty">No data yet</div>';return}
-  const minD=new Date(Math.min(...[...new Set(allDates)].map(d=>new Date(d))));
+  const minD=new Date([...new Set(allDates)].map(d=>+_dayDate(d)).filter(Number.isFinite).reduce((a,b)=>Math.min(a,b),Date.now()));   // a bet with an impossible date must not empty the table
   const now=new Date();
   const months=[];
   let d=new Date(minD.getFullYear(),minD.getMonth(),1);
   while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:_my(d)});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
   // Sort everything into months once, instead of going through every bet for every month
-  const monthOf=oncePer(d=>{const dd=new Date(d);return dd.getFullYear()+'-'+dd.getMonth()}),byMonth=(list,f)=>{const g={};list.forEach(b=>{const k=monthOf(f(b));(g[k]=g[k]||[]).push(b)});return g};
+  const monthOf=oncePer(d=>{const dd=_dayDate(d);return dd.getFullYear()+'-'+dd.getMonth()}),byMonth=(list,f)=>{const g={};list.forEach(b=>{const k=monthOf(f(b));(g[k]=g[k]||[]).push(b)});return g};
   const betsIn=byMonth(bets,b=>b.date),bonusesIn=byMonth(bonuses,once.when),arrivedIn=byMonth(arrived,b=>b.createdAt);
   const rows=months.map(mo=>{
     const mb=betsIn[mo.y+'-'+mo.m]||[];

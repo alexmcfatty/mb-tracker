@@ -104,7 +104,9 @@ let uid='',mem={},rows=null,week='',over=true,sending=false;
 const key=()=>'mb_audit_'+uid;
 const keep=()=>{try{localStorage.setItem(key(),JSON.stringify(mem))}catch(e){}};
 const lastWeek=()=>addDays(monday(),-7);
-const draft=()=>{if(!mem.draft||mem.draft.week!==week)mem.draft={week,why:{},fine:{},missed:null,expired:null,goal:'',how:''};return mem.draft};
+// "This week so far" takes no answers, so it gets a throwaway one and last week's half-done answers stay as they are
+let soFar=null;const blank=()=>({week,why:{},fine:{},missed:null,expired:null,goal:'',how:''});
+const draft=()=>{if(!over)return soFar&&soFar.week===week?soFar:(soFar=blank());if(!mem.draft||mem.draft.week!==week)mem.draft=blank();return mem.draft};
 const doneRow=w=>(mem.waiting&&mem.waiting.week_start===w?mem.waiting:null)||(rows||mem.rows||[]).find(r=>r.week_start===w);
 const before=w=>(rows||mem.rows||[]).filter(r=>r.week_start<w&&r.answers&&r.answers.goal)[0];
 const allowed=()=>!!_syncUser&&!COACHVIEW&&!READONLY&&!$('tab-course')&&!document.querySelector('.nav-tabs .locked');

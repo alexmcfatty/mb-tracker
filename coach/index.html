@@ -1027,7 +1027,8 @@ function computeFlags(s){
     flags.push({sev:'warn',icon:'💰',title:`Extraction rate below target: ${st.extraction.toFixed(1)}%`,desc:`Slightly under the 70% target. May be using suboptimal lay odds or underestimating commission.`});
   }
 
-  const npBets=s.bets.filter(b=>!b.deleted&&b.betCategory==='non-promo'&&b.result!=='Void');
+  // A bet on a race that hasn't run yet can't have a BSP, so pending ones aren't counted as missing it
+  const npBets=s.bets.filter(b=>!b.deleted&&b.betCategory==='non-promo'&&b.result!=='Void'&&b.result!=='Pending');
   const npMissingBSP=npBets.filter(b=>!b.bsp||!b.fixedOdds).length;
   if(npBets.length>0&&npMissingBSP/npBets.length>0.4){
     flags.push({sev:'warn',icon:'📊',title:`${npMissingBSP}/${npBets.length} non-promo bets missing BSP`,desc:`Without BSP, non-promo EV shows as $0. Remind the student to log BSP after each race.`});
@@ -2215,7 +2216,8 @@ async function openUserBackups(){
   const{data,error}=await supa.from('user_data_backups').select('id,taken_at,source,bets,bonuses').eq('user_id',s.userId).order('taken_at',{ascending:false}).limit(40);
   if(error){list.textContent='Could not load backups: '+error.message+'. Run supabase/backups.sql in Supabase first.';return;}
   if(!data.length){list.textContent='No snapshots yet. The first one is taken at the next daily run.';return;}
-  const nowBets=(s.bets||[]).length,nowBon=(s.bonuses||[]).length;
+  // Counted the way a snapshot is counted (everything saved, deleted ones included), so the two lines compare like with like
+  const nowBets=((s.data&&s.data.bets)||[]).length,nowBon=((s.data&&s.data.bonuses)||[]).length;
   list.replaceChildren(...data.map(b=>{
     const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bdr)';
     const left=document.createElement('div');
@@ -3178,7 +3180,7 @@ function renderStats(){
   // Weekly activity: bets logged and students logging, last 8 rolling weeks
   const weeks=[];
   for(let i=7;i>=0;i--){
-    const hi=now-i*7*DAY,lo=hi-7*DAY;
+    const hi=new Date().setHours(23,59,59,999)-i*7*DAY,lo=hi-7*DAY;   // up to the end of today: a bet's date is read as 11am Sydney, so before then today's bets were left out
     let bets=0;const who=new Set();
     info.forEach(({s,ds})=>ds.forEach(t=>{if(t>lo&&t<=hi){bets++;who.add(s.userId);}}));
     weeks.push({lbl:i===0?'This week':i+'w ago',bets,students:who.size});
