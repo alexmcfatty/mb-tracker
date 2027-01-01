@@ -382,7 +382,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="pay-main"></div>
     </div>
     <div id="view-stats" style="display:none">
-      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookie results</button><button onclick="showView('routine')">Bookie list</button></div>
       <div class="lbar">
         <select id="stscope" aria-label="Who counts" onchange="document.getElementById('bkscope').value=this.value;renderStats()">
           <option value="all">All student accounts</option>
@@ -395,7 +395,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="stbody"></div>
     </div>
     <div id="view-bookies" style="display:none">
-      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookie results</button><button onclick="showView('routine')">Bookie list</button></div>
       <div class="lbar">
         <select id="bkscope" aria-label="Who counts" onchange="document.getElementById('stscope').value=this.value;renderBookieStats()">
           <option value="all">All student accounts</option>
@@ -407,7 +407,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="bkbody"></div>
     </div>
     <div id="view-routine" style="display:none">
-      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button class="on" onclick="showView('routine')">Weekly promos</button></div>
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookie results</button><button class="on" onclick="showView('routine')">Bookie list</button></div>
       <div id="pr-coach"></div>
     </div>
   </div>
@@ -2445,7 +2445,7 @@ function showView(v){
   if(v==='empire'&&_view!==v){if(document.getElementById('empire').innerHTML){startCount();if(_countAt)countStep();}else _countNext=true;}
   _view=v;
   VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
-  // Bookies and promos, and Weekly promos, sit under Stats
+  // Bookie results and the Bookie list sit under Stats
   document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'||v==='routine'?'stats':v)));
   const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats,routine:()=>loadRoutine()}[v];
   if(load)load();
@@ -3197,6 +3197,6 @@ document.getElementById('pipemodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 <script src="/coach/payments.js"></script>
-<script src="/promos.js?v=1"></script>
+<script src="/promos.js?v=2"></script>
 </body>
 </html>
