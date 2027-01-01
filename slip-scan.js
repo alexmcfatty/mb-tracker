@@ -3,12 +3,14 @@
 // Uses the student app's own ls, ss, K, uid, now, today, esc, toast, badNumbers, applyBetPnlToBalance and betPnl.
 (function(){
 // The bookies whose slips we have tested. Add one here once its promo and bonus slips read correctly.
-// has: letters and numbers that must be in the name. not: a different bookie with a similar name.
-const BOOKIES=[{name:'TAB',has:'tab',not:'tabtouch'},{name:'CrownBet',has:'crownbet'},{name:'Bet365',has:'bet365'}];
+// has: letters and numbers that must be in the name. not: a different bookie with a similar name. short: what people call it for short.
+const BOOKIES=[{name:'TAB',has:'tab',not:'tabtouch'},{name:'CrownBet',has:'crownbet',short:'crown'},{name:'Bet365',has:'bet365',short:'365'}];
 const MAX=20,AT_ONCE=3,PICKS='mb_scan_picks';
 const $=id=>document.getElementById(id);
 const squash=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const kindOf=name=>{const n=squash(name);return BOOKIES.find(b=>n.includes(b.has)&&!(b.not&&n.includes(b.not)))||null};
+// Whose account it is, when the name carries two capital letters at either end: "TAB - AM", "AM TAB" or "TAB AM"
+const parts=name=>{const s=String(name||'').trim(),m=/^(.+?)[\s\-–(]+([A-Z]{2})\)?$/.exec(s);if(m)return{rest:m[1],who:m[2]};const f=/^([A-Z]{2})[\s\-–]+(.+)$/.exec(s);return f?{rest:f[2],who:f[1]}:{rest:s,who:''}};
+const kindOf=name=>{const n=squash(name),r=squash(parts(name).rest);return BOOKIES.find(b=>(n.includes(b.has)||r===b.short)&&!(b.not&&n.includes(b.not)))||null};
 const bname=b=>b.alias||b.name;
 const and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const me=()=>_syncUser&&_syncUser.id;
@@ -109,7 +111,15 @@ function take(p,list){
     b.type=guessType(b);b.guess=b.type;bets.push(b);
   });
 }
-function setKind(p,kind){p.kind=kind;const a=accounts(kind);p.acct=a.length===1?a[0].id:''}
+const whose=a=>parts(bname(a)).who;
+const people=()=>[...new Set(BOOKIES.flatMap(k=>accounts(k).map(whose)).filter(Boolean))].sort();
+function setKind(p,kind){p.kind=kind;p.byHand=false;pickAcct(p)}
+// The only account, or the one with the initials picked for this lot of photos. Anything less certain is left for the student.
+function pickAcct(p){
+  if(p.byHand)return;
+  const a=accounts(p.kind),w=p.lot.who,m=w?a.filter(x=>whose(x)===w):a;
+  p.acct=m.length===1?m[0].id:w&&a.length===1&&!whose(a[0])?a[0].id:'';
+}
 
 // ── What a bet still needs ──
 const skipped=b=>b.skip||!b.photo.kind;
@@ -211,7 +221,7 @@ function group(p){
       :`<b>Which bookie is this?</b><select data-k="kind" aria-label="Bookie"><option value="">${p.other?'Another bookie':'Choose'}</option>${list.map(k=>`<option>${k.name}</option>`).join('')}</select>${p.other?'':'<em>The photo doesn\'t show it. Other bookies aren\'t supported yet.</em>'}`;
   }else{
     head=!acc.length?`<b>${p.kind.name}</b><em>You have no ${p.kind.name} account in the tracker. Add it in Settings first.</em>`
-      :acc.length===1?`<b>${esc(bname(acc[0]))}</b>`:`<b>${p.kind.name}</b><select data-k="acct" aria-label="Account" class="${p.acct?'':'bad'}">${p.acct?'':'<option value="">Which account?</option>'}${acc.map(a=>`<option value="${esc(a.id)}"${a.id===p.acct?' selected':''}>${esc(bname(a))}</option>`).join('')}</select>`;
+      :acc.length===1&&p.acct?`<b>${esc(bname(acc[0]))}</b>`:`<b>${p.kind.name}</b><select data-k="acct" aria-label="Account" class="${p.acct?'':'bad'}">${p.acct?'':'<option value="">Which account?</option>'}${acc.map(a=>`<option value="${esc(a.id)}"${a.id===p.acct?' selected':''}>${esc(bname(a))}</option>`).join('')}</select>${!p.acct&&p.lot.who&&!acc.some(a=>whose(a)===p.lot.who)?`<em>No ${p.kind.name} account has ${esc(p.lot.who)} in its name. Pick one, or add it in Settings.</em>`:''}`;
     const un=mine.filter(b=>b.undated&&!skipped(b));
     if(un.length){const d=un.every(b=>!b.noDate&&b.date===un[0].date)?un[0].date:'',dd=[[today(),'Today'],[dayBefore(),'Yesterday']];
       body=`<div class="sl-when"><span>The photo doesn't show the day. Which day ${un.length===1?'is this bet':'are these'} for?</span><div class="sl-seg" role="group">${dd.map(([v,t])=>`<button type="button" data-day="${v}" aria-pressed="${d===v}">${t}</button>`).join('')}</div><input type="date" data-k="day" aria-label="Another day" value="${esc(d)}"></div>`}
@@ -219,13 +229,18 @@ function group(p){
   }
   return`<section class="sl-photo" data-p="${n-1}"><div class="sl-head">${p.url?`<button type="button" class="sl-pic" data-act="zoom" aria-label="See photo ${n}"><img src="${p.url}" alt=""></button>`:''}<div>${head}</div></div>${body}</section>`;
 }
+// One question for a whole lot of photos, for anyone who runs accounts under more than one set of initials
+function lotHead(lot,who){
+  const n=photos.filter(p=>p.lot===lot).length;
+  return who.length<2?'':`<div class="sl-who" data-lot="${lot.id}"><span>Whose accounts ${n===1?'is this photo':'are these '+n+' photos'} from?</span><div class="sl-seg" role="group" aria-label="Whose accounts">${who.map(w=>`<button type="button" data-who="${w}" aria-pressed="${lot.who===w}">${w}</button>`).join('')}</div></div>`;
+}
 function draw(){
   const m=$('slip-modal');if(!m||!m.classList.contains('open'))return;
   const busy=photos.filter(p=>p.state==='wait'||p.state==='reading').length,good=bets.filter(ready).length,left=bets.filter(b=>wanted(b)&&needs(b).length).length;
   const box=$('sl-list'),top=box.scrollTop,at=document.activeElement,key=at&&box.contains(at)&&at.dataset.k?[at.closest('[data-id]')?.dataset.id,at.dataset.k]:null;
   // never redraw under someone's typing: a photo finishing in the background waits until they leave the box
   if(key&&!draw.now){draw.late=true}
-  else{box.innerHTML=photos.map(group).join('');box.scrollTop=top;draw.late=false}
+  else{const who=people();box.innerHTML=photos.map((p,i)=>(i&&photos[i-1].lot===p.lot?'':lotHead(p.lot,who))+group(p)).join('');box.scrollTop=top;draw.late=false}
   $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':good?'All good. Have a quick look, then save.':'Nothing to save'):'No bets found';
   const s=$('sl-save');s.disabled=!good;s.textContent=good?'Save '+good+' bet'+(good===1?'':'s'):'Save';
 }
@@ -287,14 +302,16 @@ function build(){
 .sl-when{display:grid;gap:8px;grid-template-columns:1.4fr 1fr;margin-top:8px;padding:12px 14px;border:1px solid #f5a623aa;border-radius:16px}.sl-when span{grid-column:1/-1;font-size:13px;color:var(--tx2)}.sl-when input{min-width:0;font-size:16px;min-height:44px}
 .sl-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--soft)}.sl-seg button{flex:1;min-width:0;min-height:40px;padding:0 2px;border:0;border-radius:11px;background:none;color:var(--tx3);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}.sl-seg button[aria-pressed=true]{background:var(--main);color:var(--on-main)}
 #sl-zoom{position:fixed;inset:0;z-index:260;background:#000e;overflow:auto;padding:0;border:0;cursor:zoom-out}#sl-zoom img{display:block;width:min(100%,640px);margin:auto}
+.sl-who{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:16px}.sl-who span{display:block;margin-bottom:8px;font-size:14px;font-weight:600;color:var(--tx)}.sl-who .sl-seg{flex-wrap:wrap}.sl-who .sl-seg button{flex:1 0 52px;min-height:44px}
 @media(max-width:680px){#slip-modal{align-items:flex-end}#slip-modal .modal-box{width:100%;max-width:100%;height:94vh;height:94dvh;border-radius:24px 24px 0 0!important}.sl-bar{padding:22px 16px 10px}#sl-list{padding:0 14px 16px}.sl-foot{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.sl-busy:before{animation:none}}
 </style>`);
   document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="slip-modal" role="dialog" aria-modal="true" aria-labelledby="sl-h"><div class="modal-box"><div class="sl-bar"><div style="flex:1"><h3 id="sl-h" tabindex="-1">Check your bets</h3><p id="sl-say" role="status"></p></div><button type="button" class="btn btn-s btn-sm" data-act="close">Close</button></div><div id="sl-list"></div><div class="sl-foot"><button type="button" class="btn btn-s" data-act="more">Add photos</button><button type="button" class="btn btn-p" id="sl-save" data-act="save">Save</button></div></div></div>`);
   const m=$('slip-modal');
   m.addEventListener('click',e=>{
-    const t=e.target.closest('[data-act],[data-set],[data-day]');if(!t)return;
+    const t=e.target.closest('[data-act],[data-set],[data-day],[data-who]');if(!t)return;
     const b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id),p=photos[+t.closest('[data-p]')?.dataset.p],a=t.dataset.act;
+    if(t.dataset.who){const lot=photos.map(x=>x.lot).find(x=>x.id===+t.closest('[data-lot]').dataset.lot);lot.who=lot.who===t.dataset.who?'':t.dataset.who;photos.filter(x=>x.lot===lot&&x.kind).forEach(pickAcct);return redraw()}
     if(t.dataset.day){setDay(p,t.dataset.day);return redraw()}
     if(t.dataset.set){b[t.dataset.set]=t.dataset.v;if(t.dataset.set==='cat'){if(b.cat!=='promo'&&b.result==='Bonus')b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='bet_type');b.type=b.guess=guessType(b)}return redraw()}
     if(a==='save')return save();if(a==='close')return tryClose();if(a==='more')return $('scan-file').click();
@@ -308,7 +325,7 @@ function build(){
     const t=e.target,k=t.dataset.k;if(!k)return;const p=photos[+t.closest('[data-p]').dataset.p],b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id);
     if(k==='kind'){const kind=BOOKIES.find(x=>x.name===t.value)||null;setKind(p,kind);bets.filter(x=>x.photo===p).forEach(x=>{x.type=x.guess=guessType(x)})}
     else if(k==='day')setDay(p,t.value);
-    else if(k==='acct')p.acct=t.value;
+    else if(k==='acct'){p.acct=t.value;p.byHand=true}
     else if(k==='type'||k==='date'){b[k]=t.value;if(k==='date')b.noDate=!t.value}
     else b[k]=parseFloat(t.value)||null;
     if(b)b.unsure=b.unsure.filter(x=>x!==k);
@@ -324,7 +341,7 @@ function build(){
 // Redraw after a press and put the focus back where it was
 function redraw(){
   const a=document.activeElement,c=a&&a.closest&&a.closest('#sl-list')?a:null;
-  const find=c&&[c.closest('[data-id]')?`[data-id="${c.closest('[data-id]').dataset.id}"]`:c.closest('[data-p]')?`[data-p="${c.closest('[data-p]').dataset.p}"]`:'',c.dataset.k?`[data-k="${c.dataset.k}"]`:c.dataset.day?`[data-day="${c.dataset.day}"]`:c.dataset.set?`[data-set="${c.dataset.set}"][data-v="${c.dataset.v}"]`:c.dataset.act?`[data-act="${c.dataset.act}"]`:''].join(' ');
+  const find=c&&[c.closest('[data-id]')?`[data-id="${c.closest('[data-id]').dataset.id}"]`:c.closest('[data-p]')?`[data-p="${c.closest('[data-p]').dataset.p}"]`:c.closest('[data-lot]')?`[data-lot="${c.closest('[data-lot]').dataset.lot}"]`:'',c.dataset.who?`[data-who="${c.dataset.who}"]`:c.dataset.k?`[data-k="${c.dataset.k}"]`:c.dataset.day?`[data-day="${c.dataset.day}"]`:c.dataset.set?`[data-set="${c.dataset.set}"][data-v="${c.dataset.v}"]`:c.dataset.act?`[data-act="${c.dataset.act}"]`:''].join(' ');
   draw.now=true;draw();draw.now=false;
   if(find&&find.trim()){const n=$('sl-list').querySelector(find);if(n)n.focus({preventScroll:true})}
 }
@@ -346,10 +363,11 @@ window.scanSlip=inp=>{
   if(!navigator.onLine){toast('No internet, can\'t scan','warn');return}
   const room=MAX-photos.length;if(files.length>room)toast('Up to '+MAX+' photos at a time. The rest were left out.','warn');
   if(!$('slip-modal'))build();
-  files.slice(0,room).forEach(file=>photos.push({file,state:'wait',kind:null,acct:'',read:''}));
+  const lot={id:++next,who:''};
+  files.slice(0,room).forEach(file=>photos.push({file,lot,state:'wait',kind:null,acct:'',read:''}));
   const m=$('slip-modal');if(!m.classList.contains('open')){m.classList.add('open');$('sl-h').focus({preventScroll:true})}
   pump();
 };
-window.slipTest={promoKind,pickPromo,pickType,kindOf};
+window.slipTest={parts,promoKind,pickPromo,pickType,kindOf};
 const say=$('scan-ok');if(say)say.textContent=and(BOOKIES.map(b=>b.name));
 })();
