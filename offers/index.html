@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Deposit offers | MB Tracker</title>
-<link rel="icon" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Deposit offers | ProfitLab</title>
+<link rel="icon" href="/icon-192.png?v=3">
+<link rel="apple-touch-icon" href="/icon-192.png?v=3">
 <style>
 :root{--bg:#0b0c0e;--surf:#111316;--bdr:#272a30;--tx:#f5f6f7;--tx2:#c3c8cf;--tx3:#9ea3aa;--btn:#f5f6f7;--on:#0b0c0e;--up:#7ee0a8;--down:#ff7a70}
 @media (prefers-color-scheme:light){:root{--bg:#fff;--surf:#f6f7f8;--bdr:#d3d6da;--tx:#0b0c0e;--tx2:#33383f;--tx3:#5b6168;--btn:#0b0c0e;--on:#fff;--up:#0a7a43;--down:#c4281c}}
@@ -35,10 +35,11 @@ a{color:inherit}
 footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--bdr);font-size:12px;color:var(--tx3)}
 [hidden]{display:none!important}
 </style>
+<link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
 <main>
-<header><span class="brand">MB TRACKER</span><button type="button" id="out" hidden>Sign out</button></header>
+<header><span class="brand">Profit<b>Lab</b></span><button type="button" id="out" hidden>Sign out</button></header>
 
 <section id="auth">
   <h1>Deposit offers</h1>
@@ -49,7 +50,7 @@ footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--bdr);font-siz
     <label id="code-wrap" hidden>Invite code<input id="code" autocomplete="off"></label>
     <div id="msg" role="status"></div>
     <div class="row"><button class="main" id="go">Sign in</button><button type="button" id="swap">First time or forgot password</button></div>
-    <p class="small" id="terms" style="margin-top:12px" hidden>You must be 18 or over. Make the account yourself, with your own email and your own bookie accounts. If you already have an MB Tracker login, use that instead. By creating an account you agree to the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
+    <p class="small" id="terms" style="margin-top:12px" hidden>You must be 18 or over. Make the account yourself, with your own email and your own bookie accounts. If you already have a ProfitLab login, use that instead. By creating an account you agree to the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
   </form>
 </section>
 
@@ -127,7 +128,7 @@ $('form').onsubmit=async e=>{
       const r=await fetch(SUPA_URL+'/functions/v1/offers-invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,code:$('code').value.trim()})});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(d.error||'Something went wrong. Try again.');
-      say('Check your email for a link to choose your password. Already have an MB Tracker login? Just sign in with that.');
+      say('Check your email for a link to choose your password. Already have a ProfitLab login? Just sign in with that.');
     }else{
       const{error}=await supa.auth.signInWithPassword({email,password:$('pass').value});
       if(error)throw error;
