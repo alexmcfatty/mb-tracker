@@ -1053,6 +1053,7 @@ applyTabs();
       <button class="btn btn-p" id="auth-btn" onclick="submitAuth()">Sign In</button>
       <button class="btn btn-s" onclick="closeAuthModal()">Cancel</button>
     </div>
+    <div style="font-size:13px;margin-top:14px"><a href="/reset/" style="color:var(--ev);display:inline-block;padding:6px 0" onclick="const e=document.getElementById('auth-email').value.trim();if(e)this.href='/reset/#email='+encodeURIComponent(e)">Forgot password?</a></div>
     <div id="auth-toggle" style="font-size:11px;color:var(--tx4);margin-top:12px">No account? <a href="join/" style="color:var(--ev)">Make your first profit</a></div>
   </div>
 </div>
@@ -1753,7 +1754,7 @@ async function submitAuth(){
       if(data.user&&!data.session){errEl.style.color='#22b573';errEl.textContent='Check your email to confirm your account.';btn.disabled=false;btn.textContent='Create Account';return}
     }
     closeAuthModal();
-  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':/invalid login credentials/i.test(e.message)?'That email and password don\u2019t match. Try again, or ask your coach to reset it.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
+  }catch(e){errEl.style.color='#ff4d40';errEl.textContent=/banned/i.test(e.message)?'This account is not active yet. If you have just signed up, we are still checking your details.':/Load failed|Failed to fetch|NetworkError/i.test(e.message)?'Could not connect. Check your internet and try again.':/invalid login credentials/i.test(e.message)?'That email and password don\u2019t match. Try again, or use \u201cForgot password?\u201d below.':e.message;btn.disabled=false;btn.textContent=mode==='signin'?'Sign In':'Create Account'}
 }
 async function supaSignOut(){if(_realtimeCh){supa.removeChannel(_realtimeCh);_realtimeCh=null;}await supa.auth.signOut();_syncUser=null;updateAuthUI(null);toast('Signed out','info');if(document.getElementById('tab-course'))location.reload()}
 
@@ -1886,6 +1887,8 @@ function oddsToLogBet(b){
 // detect invite link on page load
 (function(){
   const hash=Object.fromEntries(location.hash.slice(1).split('&').map(p=>p.split('=')));
+  // An emailed link that has run out or was already used: the reset page can send a fresh one
+  if(/^(otp_expired|access_denied)$/.test(hash.error_code||hash.error||'')){location.replace('/reset/#expired');return;}
   if(hash.type==='invite'||hash.type==='recovery'){
     document.getElementById('invite-modal').classList.add('open');
     history.replaceState(null,'',location.pathname+location.search);

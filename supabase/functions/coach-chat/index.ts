@@ -72,6 +72,11 @@ async function loadKB(): Promise<string> {
   return text;
 }
 
+// Note a failure so coach-alerts can tell the coach on Telegram. No student name or message is kept, only the reason.
+async function noteTrouble(reason: string) {
+  try { await admin.from("coach_alert_log").insert({ key: `trouble:ai:${crypto.randomUUID()}`, note: reason.slice(0, 300) }); } catch (_e) { /* never make it worse */ }
+}
+
 async function callAnthropic(body: Record<string, unknown>) {
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -205,6 +210,7 @@ Keep it under 400 words. Write as brief coaching notes, not a transcript. Only i
     // max_tokens also covers the model's thinking, so a low cap cuts replies off or leaves them empty.
     const data = await callAnthropic({ model: CHAT_MODEL, max_tokens: 8000, system, messages });
     const reply = data.content?.find((b: { type: string }) => b.type === "text")?.text || null;
+    if (!reply) await noteTrouble(`Empty reply (stopped: ${data.stop_reason})`);
     if (briefNow && reply && briefCp !== null) {
       await admin.from("coach_cp_briefed").upsert({ user_id: user.id, cp: briefCp });
     }
@@ -220,6 +226,8 @@ Keep it under 400 words. Write as brief coaching notes, not a transcript. Only i
     }
     return json({ reply, stop_reason: data.stop_reason, usage: data.usage, blocks: (data.content || []).map((b: { type: string }) => b.type), remaining: Math.max(0, DAILY_LIMIT - (used as number)) });
   } catch (e) {
-    return json({ error: (e as Error).message || "Server error" }, 500);
+    // The reason (no credit, bad key) is for the coach, not the student
+    await noteTrouble((e as Error).message || "Server error");
+    return json({ error: "The AI coach had a problem. Try again in a minute. If it keeps happening, message your coach." }, 500);
   }
 });
