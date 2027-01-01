@@ -430,12 +430,12 @@ else if(!FRONT)loadHelp('ProfitLab didn\'t finish loading');
 <script>
 // Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
 // Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
-// Odds is only there for coaches, and starts hidden until switched on here (mb_odds_on).
+// Odds is only there for coaches. It shows unless it is switched off here (mb_odds_on).
 const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn',odds:'Odds'};
 const _tabEl=t=>document.querySelector(`.nav-tab[data-tab="${t}"]`);
 function hiddenTabs(){
   let off=[];try{off=JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t]&&t!=='odds')}catch(e){}
-  return localStorage.getItem('mb_odds_on')==='1'?off:off.concat('odds');
+  return localStorage.getItem('mb_odds_on')!=='0'?off:off.concat('odds');
 }
 // This runs straight after the tabs so the bar is drawn right the first time, and never shifts under a thumb as the app opens.
 // mb_odds_ok remembers the last coach check for that first drawing only. The server still checks on every opening and every call.
@@ -2030,7 +2030,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=19';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=22';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;

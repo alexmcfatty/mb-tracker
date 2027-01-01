@@ -279,11 +279,18 @@ Deno.serve(async (req) => {
     if (!(coaches || []).some((c: { email: string }) => c.email.toLowerCase() === caller)) return json({ error: "Not authorised as coach" }, 403);
 
     const noKey = () => json({ error: "The odds feed isn't connected yet." }, 503);
-    if (body.usage === true) return key ? json(planOut(await getPlan(key, true))) : noKey();
+    // The one-off free 24 hours can only be started by the one coach named in coach_settings 'odds_start' ({"user": their id}).
+    // No row means nobody can. Every other coach sees the same odds without the button.
+    const mayStart = async () => {
+      const { data } = await admin.from("coach_settings").select("value").eq("key", "odds_start").maybeSingle();
+      return !!u?.user?.id && data?.value?.user === u.user.id;
+    };
+    if (body.usage === true) return key ? json({ ...planOut(await getPlan(key, true)), can_start: await mayStart() }) : noKey();
     if (body.start === true) {
       if (!key) return noKey();
+      if (!(await mayStart())) return json({ error: "Only the coach who pays for the feed can start the free 24 hours." }, 403);
       if (!isStarter(await getPlan(key, true))) await call("promos?sport=nba", key, undefined, true).catch((e) => { if (!/boosts/.test(e.message)) throw e; });
-      return json(planOut(await getPlan(key, true)));
+      return json({ ...planOut(await getPlan(key, true)), can_start: true });
     }
     if (body.watch) {
       if (body.watch.test === true) { await telegram("Test from your odds alerts. They work."); return json({ ok: true }); }

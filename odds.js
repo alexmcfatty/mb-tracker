@@ -982,7 +982,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(!(left>=150))try{const u=await host.feed({usage:true});if(u&&u.plan){plan=u;if(u.credits_remaining!=null)left=u.credits_remaining}}catch(e){}
     return pro()||left==null||left>=LOW+cost;
   }
-  const lowMsg=()=>`Only ${left} free credits left this month. Using them up would start your one-off free 24 hours, so nothing more is read until they reset.`;
+  const lowMsg=()=>`Only ${left} free credits left this month. Using them up would start the one-off free 24 hours, so nothing more is read until they reset.`;
   const page=()=>pro()?(S.page==='bets'?'find':S.page):['find','promos','plan'].includes(S.page)?'multis':S.page;
   const pages=()=>pro()?[['find','Find'],['promos','Promos'],PAGES[0],['games','Compare'],['plan','Plan']]:PAGES;
   const kinds=()=>Object.entries(KINDS).filter(([k])=>k==='players'?canPlayers():k!=='more'||pro()&&canPlayers());
@@ -1352,7 +1352,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return`<h2 class="od-h">Starter plan</h2><div class="od-card od-form">`+(pro()?`<div class="od-top"><div class="od-val"><b>On${until?' until '+short(until).replace(/^To/,'to'):''}</b><small class="od-mut">${until?'This is the free 24 hours. It turns itself off after.':'Live prices, halves, arbs, middles, boosts and alerts.'}</small></div><span class="od-tag g">${ic('tick')}Starter</span></div>`:
       !plan?'<p class="od-mut">Could not check your plan just now. Reopen this page to try again.</p>':
       `<p class="od-mut">Adds live prices with no delay, every sport in one list, promo hedging, arbs, middles, bet365 boosts, Dabble Pick'em, halves, closing prices and phone alerts. Everything here turns itself on once the account is on Starter.</p>`+(plan.plan!=='free'?'':arm?`<div class="od-alert" style="margin:0">${ic('warn')}<span><b>You only get this once.</b> It runs for 24 hours from now, with 2,000 extra credits, and can't be paused. Best on a day with lots of games.</span></div><div class="od-btns two"><button type="button" class="od-btn main" data-act="trial"${doing?' disabled':''}>${doing==='trial'?'Starting…':'Start it now'}</button><button type="button" class="od-btn" data-act="disarm">Not yet</button></div>`:
-      `<button type="button" class="od-btn" data-act="arm">Use the free 24 hours</button><p class="od-mut">The feed also starts it by itself if your 500 free credits run out.</p>`))+(pro()||arm?'':`<button type="button" class="od-btn main" data-act="demo"${doing?' disabled':''}>${doing==='demo'?'Opening…':'See a preview first'}</button><p class="od-mut">Every screen with made-up prices. Costs nothing and doesn't start the 24 hours.</p>`)+'</div>'+(pro()?alertsCard():'');
+      plan.can_start!==true?'':`<button type="button" class="od-btn" data-act="arm">Use the free 24 hours</button><p class="od-mut">This is the real thing, once only. It can't start by itself: reading stops when 40 free credits are left.</p>`))+(pro()||arm?'':`<button type="button" class="od-btn main" data-act="demo"${doing?' disabled':''}>${doing==='demo'?'Opening…':'See a preview first'}</button><p class="od-mut">Every screen with made-up prices. Costs nothing and doesn't start the 24 hours.</p>`)+'</div>'+(pro()?alertsCard():'');
   }
   function alertsCard(){
     if(!watch){host.feed({watch:{get:true}}).then(v=>{watch=v&&v.watch||{on:false};if(!watch.sports)watch.sports=['nba'];if(!watch.every)watch.every=10;soft()}).catch(()=>{});return'<h2 class="od-h">Phone alerts</h2><div class="od-sk"></div>'}
