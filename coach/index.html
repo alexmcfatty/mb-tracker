@@ -2484,7 +2484,7 @@ async function loadFreeProgress(){
 }
 // Plain words for the exact screen they are on
 const FREE_STEPS={hello:'Just opened it',plan:'Reading the plan',had:'Asked if they have had these bookies before',cash400:'At "you need $400"','open-a':'Opening the first bookie account','open-b':'Opening the second bookie account',
-  'offer-a':'Checking the first offer','offer-b':'Checking the second offer',put:'Putting the money in',see:'Waiting for the bonus to show up',money:'Moving money for the next bet',find:'Finding a match',prices:'Typing in prices',same:'About to place bets',bet1:'Placing bet 1',bet2:'Placing bet 2',wait:'Waiting for a match to finish',won:'Just logged a result',cash:'Taking the money out',finish:'On the last page'};
+  'offer-a':'Checking the first offer','offer-b':'Checking the second offer',put:'Putting the money in',see:'Waiting for the bonus to show up',money:'Moving money for the next bet',spot:'Doing the match practice',find:'Finding a match',prices:'Typing in prices',same:'About to place bets',bet1:'Placing bet 1',bet2:'Placing bet 2',wait:'Waiting for a match to finish',won:'Just logged a result',cash:'Taking the money out',finish:'On the last page'};
 function freeStep(s){
   const[p,k]=String(s||'').split(':'),t=FREE_STEPS[k||p];
   return t?(k?{deposits:'First bets: ',bonus1:'Bonus bet: ',bonus2:'Bonus bet: '}[p]||'':'')+t:'';
