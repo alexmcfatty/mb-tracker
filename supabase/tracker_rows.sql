@@ -72,6 +72,10 @@ create policy "own or coach" on public.tracker_rows for select to authenticated 
 drop policy if exists "own or coach" on public.tracker_history;
 create policy "own or coach" on public.tracker_history for select to authenticated using (user_id = (select auth.uid()) or (select public.is_coach()));
 
+-- BALANCES. A won bonus keeps the amount it added to its bookie's balance (balAdj). The row for a balance leaves those
+-- amounts out, so a balance and a bonus changed on two devices can never disagree. The full file has the whole balance:
+-- tracker_blob adds them back in, and tracker_items takes them out. With no balAdj anywhere, both are just the balance.
+
 -- Puts the rows back together in the old shape
 create or replace function public.tracker_blob(p_user uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$
@@ -80,7 +84,15 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
       where r.user_id = p_user and not r.deleted and r.kind not in ('settings','balances','bankBals','btypes','agentProfile') group by 1
     union all
     select r.kind, jsonb_object_agg(r.id, r.data) from public.tracker_rows r
-      where r.user_id = p_user and not r.deleted and r.kind in ('settings','balances','bankBals') group by 1
+      where r.user_id = p_user and not r.deleted and r.kind in ('settings','bankBals') group by 1
+    union all
+    select 'balances', jsonb_object_agg(coalesce(b.id,w.id), case when w.id is null or (b.id is not null and jsonb_typeof(b.data) <> 'number') then b.data
+        else to_jsonb(coalesce((b.data #>> '{}')::numeric,0) + w.won) end)
+      from (select r.id, r.data from public.tracker_rows r where r.user_id = p_user and not r.deleted and r.kind = 'balances') b
+      full join (select r.data->>'bookieId' id, sum((r.data->>'balAdj')::numeric) won from public.tracker_rows r
+        where r.user_id = p_user and not r.deleted and r.kind = 'bonuses' and jsonb_typeof(r.data->'balAdj') = 'number' and r.data->>'bookieId' <> ''
+        group by 1 having sum((r.data->>'balAdj')::numeric) <> 0) w on w.id = b.id
+      having count(*) > 0
     union all
     select r.kind, r.data from public.tracker_rows r where r.user_id = p_user and not r.deleted and r.kind in ('btypes','agentProfile')
   ) x
@@ -101,7 +113,14 @@ language sql stable set search_path = '' as $$
     where k.key in ('bets','bonuses','bookies','promos','npt','adj','txns','bankAccounts','bankTxns') and e.v->>'id' <> ''
   union all
   select k.key, e.key, e.value, 0, null from jsonb_each(p_data) k, jsonb_each(case when jsonb_typeof(k.value)='object' then k.value else '{}' end) e
-    where k.key in ('settings','balances','bankBals') and e.key <> ''
+    where k.key in ('settings','bankBals') and e.key <> ''
+  union all
+  select 'balances', e.key, case when w.won is null or jsonb_typeof(e.value) <> 'number' then e.value else to_jsonb((e.value #>> '{}')::numeric - w.won) end, 0, null
+    from jsonb_each(case when jsonb_typeof(p_data->'balances')='object' then p_data->'balances' else '{}' end) e
+    left join (select b.v->>'bookieId' id, sum((b.v->>'balAdj')::numeric) won
+        from jsonb_array_elements(case when jsonb_typeof(p_data->'bonuses')='array' then p_data->'bonuses' else '[]' end) b(v)
+        where jsonb_typeof(b.v->'balAdj') = 'number' group by 1) w on w.id = e.key
+    where e.key <> ''
   union all
   select k.key, 'all', k.value, 0, null from jsonb_each(p_data) k where k.key in ('btypes','agentProfile')
 $$;
@@ -184,7 +203,7 @@ end $$;
 --   Whatever doesn't count is kept in tracker_history as lost.
 create or replace function public.tracker_file_written()
 returns trigger language plpgsql security definer set search_path = '' set enable_nestloop = off as $$
-declare s bigint; top double precision; own boolean; coach boolean; n int;
+declare s bigint; top double precision; own boolean; coach boolean; n int; unsure text[] := '{}';
 begin
   if current_setting('tracker.from_rows',true) = 'on' then return new; end if;
   if not exists (select 1 from public.tracker_accounts a where a.user_id = new.user_id and a.mode = 'new') then return new; end if;
@@ -198,6 +217,15 @@ begin
   if new.data is null or jsonb_typeof(new.data) <> 'object' or new.data = '{}'::jsonb then
     new.data := public.tracker_file(new.user_id, case when tg_op = 'UPDATE' then old.data end); return new; end if;
   select coalesce(max(r.pos),0) into top from public.tracker_rows r where r.user_id = new.user_id;
+  -- An old app that has lost a won bonus still has its winnings in the balance, and they would be counted twice. So that
+  -- bookie's balance is left alone when the app has no bonuses at all, or when its balance is the one already saved
+  if own then
+    select coalesce(array_agg(distinct r.data->>'bookieId'),'{}') into unsure from public.tracker_rows r
+      where r.user_id = new.user_id and r.kind = 'bonuses' and not r.deleted and jsonb_typeof(r.data->'balAdj') = 'number' and r.data->'balAdj' <> '0'
+        and r.id not in (select b.v->>'id' from jsonb_array_elements(case when jsonb_typeof(new.data->'bonuses')='array' then new.data->'bonuses' else '[]' end) b(v) where b.v->>'id' is not null)
+        and (coalesce(new.data->'bonuses','[]') in ('[]','null')
+          or new.data->'balances'->(r.data->>'bookieId') = (select d.data->'balances'->(r.data->>'bookieId') from public.user_data d where d.user_id = new.user_id));
+  end if;
   with i as (select distinct on (x.kind, x.id) x.* from public.tracker_items(new.data) x order by x.kind, x.id, x.pos),
   d as (   -- everything that differs, and whether this version of it has been here before
     select i.kind, i.id, i.data, i.at, i.pos, r.id is null as fresh, r.pos rpos, r.changed_at, r.data ? 'updatedAt' as timed,
@@ -207,8 +235,9 @@ begin
       where r.id is null or r.deleted or r.data is distinct from i.data
   ), e as (
     select d.*, case
-        when not own or d.fresh then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
+        when not own or (d.fresh and not (d.kind = 'balances' and d.id = any(unsure))) then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
         when d.kind = 'settings' and d.id in ('checkpoint','cpDone') then coach
+        when d.kind = 'balances' and d.id = any(unsure) then false
         when d.kind in ('settings','balances','bankBals','btypes','agentProfile') then true
         when d.at is null and not coalesce(d.timed,false) then not d.stale
         else coalesce(d.at,'-infinity') > coalesce(d.changed_at,'-infinity') end as counts from d
