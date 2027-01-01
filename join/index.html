@@ -11,7 +11,7 @@
 <meta property="og:title" content="Free matched betting course">
 <meta property="og:description" content="Get a free step-by-step matched betting course for Australia. Name and email only, no payment details. 18+. Profit is not guaranteed.">
 <meta property="og:url" content="https://matchedbtracker.com/join/">
-<meta property="og:image" content="https://matchedbtracker.com/share/join.png?v=2">
+<meta property="og:image" content="https://matchedbtracker.com/share/join.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -60,7 +60,7 @@ html{background:#0b0c0e}html:has(body.light){background:#f4f5f6}
 .brand{color:inherit;text-decoration:none}
 h2{font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;letter-spacing:-.02em;margin:38px 0 12px;line-height:1.35}
 ol,ul{padding-left:20px;margin-bottom:18px}li{color:#c3c8cf;font-size:15px;line-height:1.65;margin-bottom:9px}li b{color:#f5f6f7}
-main p a{color:inherit}main p.lead{font-size:16px;color:#c3c8cf}
+main p a{color:inherit}p.lead b{color:#f5f6f7}body.light p.lead b{color:#0b0c0e}main p.lead{font-size:16px;color:#c3c8cf}
 body.light h2,body.light li b{color:#0b0c0e}body.light li,body.light p.lead{color:#33383f}
 /* Rounded to match the tracker */
 input:not([type=checkbox]),button,.go,#hint button{border-radius:14px}form>button,.go{padding:16px;font-size:15px}
@@ -77,8 +77,8 @@ label{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600}form .
 <main>
   <div class="top"><a class="brand" href="/">Profit<b>Lab</b></a><button type="button" id="theme">Light mode</button></div>
   <div id="form-view">
-    <h1>Start the free course</h1>
-    <p class="lead">We take you through two real bonuses, one step at a time. It tells you what to bet and does the sums. Just your name and email to start.</p>
+    <h1>Get the free course</h1>
+    <p class="lead">Turn your first two bonuses into cash, one step at a time. We do the sums for you.</p>
     <p class="lead" id="mate" style="display:none"><b>A mate sent you.</b> There's nothing extra to fill in. New to this? Read <a href="/mate/">the short version</a> first, or ask whoever sent you to put you in a chat with us.</p>
     <p class="must"><b>18+ only. Profit is not guaranteed</b>, and mistakes can cost you money.</p>
     <form id="f" novalidate>
@@ -91,7 +91,9 @@ label{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600}form .
       <button id="btn" type="submit">Get the free course</button>
       <p class="small" style="margin-top:12px">By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the course.</p>
     </form>
-    <div class="notice"><b>Only use money you can afford to lose.</b> Results vary, and mistakes and price changes can cost you money. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a>.</div>
+    <h2>What you'll learn</h2>
+    <p class="lead">How to bet on both teams so it doesn't matter who wins, and keep the bonus as cash. In our example, one $100 bonus puts you <b>about $47 ahead</b> for about 10 minutes of work.</p>
+    <p>That's the most basic form, and the best place to start. Your numbers will differ, and your first one will take longer.</p>
     <h2>What happens next</h2>
     <ol>
       <li><b>You get an email</b> with a button to choose a password and start. <span id="how-long">We check each sign-up first, usually within a day.</span></li>
@@ -106,6 +108,7 @@ label{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600}form .
     <h2>What it costs</h2>
     <p class="lead">Nothing, and we don't ask for payment details. At the end you can book a free call about paid coaching if you want to keep going. If you don't, that's fine.</p>
     <p>Not sure yet? Read the <a href="/guide/">beginner's guide</a> or <a href="/practice/">try it with pretend money</a> first.</p>
+    <div class="notice"><b>Only use money you can afford to lose.</b> Results vary, and mistakes and price changes can cost you money. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a>.</div>
   </div>
   <div id="done-view" style="display:none">
     <h1 id="done-h">You're on the list</h1>
@@ -123,6 +126,8 @@ const URL_='https://ncqdxovhzjvdoruoookj.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsI
 const $=id=>document.getElementById(id);
 function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
 try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
+// The Instagram page is light, so someone coming from it keeps the same look unless they have picked one.
+try{if(!localStorage.getItem('mb_theme')&&/via start$/.test(new URLSearchParams(location.search).get('src')||''))applyTheme(true);}catch(e){}
 $('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
 // Anonymous counters (no name, email or ID): how many open the page, and how many start typing
 // Where they came from: the ?src= tag on the link, or else the app or site they opened it from
