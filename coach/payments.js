@@ -34,7 +34,7 @@ const payMissing=()=>_pipe.filter(x=>x.paid&&Number(x.paid_amount)>0&&!_pays.som
 
 function renderPayments(){
   const el=document.getElementById('pay-main');if(!el)return;
-  if(!_payReady){el.innerHTML=`<div class="empty"${_payErr?' style="color:var(--r)"':''}>${_payErr?'Could not load payments: '+escL(_payErr)+'. If this is the first time, run supabase/payments.sql in Supabase.':'Loading…'}</div>`;return;}
+  if(!_payReady){el.innerHTML=`<div class="empty"${_payErr?' style="white-space:normal"':''}>${_payErr?loadFailText('The payments',_payErr):'Loading…'}</div>`;return;}
   const ym=todayISO().slice(0,7),inn=_payEv.filter(e=>e.kind==='paid'),st=new Map(_pays.map(p=>[p.id,payState(p)]));
   const month=_payEv.filter(e=>e.happened_on.slice(0,7)===ym),overdue=_pays.filter(p=>st.get(p.id).label==='Overdue');
   const owing=_pays.reduce((a,p)=>a+st.get(p.id).owing,0),back=paySum(_payEv,'refund'),out=paySum(_payEv,'payout');

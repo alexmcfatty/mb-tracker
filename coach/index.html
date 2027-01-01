@@ -231,7 +231,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .emp-ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--tx4);padding-top:8px}.emp-seg{margin:16px 0 0}
 .spark{width:72px;height:26px;flex-shrink:0}.spark.down path{stroke:var(--r)}.spark.flat path{stroke:var(--tx5)}
 .flt,.st-x,.st-all{display:none}
-html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.from-l{animation:from-l .28s cubic-bezier(.2,.8,.3,1)}
+html,#main>.content{overflow-x:clip}#auth-wrap.checking :is(.a-in,.auth-box),#auth-wrap:not(.checking) .a-wait{display:none}.ld{text-align:center;padding:40px 20px;color:var(--tx3);line-height:1.6}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.from-l{animation:from-l .28s cubic-bezier(.2,.8,.3,1)}
 @keyframes from-r{from{opacity:0;transform:translateX(34px)}}@keyframes from-l{from{opacity:0;transform:translateX(-34px)}}
 .drawing .emp-plot svg{clip-path:inset(0 calc((1 - var(--in))*100%) 0 0)}.drawing .emp-bar i{transform:scaleX(var(--in));transform-origin:0 0}
 #win{position:fixed;inset:0;z-index:400;pointer-events:none;overflow:hidden}
@@ -297,7 +297,7 @@ if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
 
 <div id="auth-wrap">
   <h1>Coach Dashboard</h1>
-  <p>Sign in with your coach account</p>
+  <p class="a-in">Sign in with your coach account</p><p class="a-wait" role="status">Opening…</p>
   <div class="auth-box">
     <input type="email" id="ae" placeholder="Email" onkeydown="if(event.key==='Enter')doSignIn()">
     <input type="password" id="ap" placeholder="Password" onkeydown="if(event.key==='Enter')doSignIn()">
@@ -306,6 +306,12 @@ if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
   </div>
 </div>
 
+<script>
+// Already signed in on this device: say it's opening, not a sign-in form that vanishes a moment later
+(function(){let on=false;try{for(let i=0;i<localStorage.length;i++)if(/^sb-.*auth-token$/.test(localStorage.key(i)))on=true}catch(e){}
+  if(on){document.getElementById('auth-wrap').classList.add('checking');setTimeout(authShown,8000)}})();
+function authShown(){document.getElementById('auth-wrap').classList.remove('checking')}
+</script>
 <div id="main" style="display:none">
   <div class="header">
     <div class="logo">Coach dashboard</div>
@@ -320,7 +326,7 @@ if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
     <div class="hright">
       <div style="font-size:11px;color:var(--tx5)" id="lrefresh"></div>
       <button class="btn btn-s btn-sm" onclick="openFind()" aria-label="Find anyone" title="Find anyone (press /)" id="find-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><circle cx="11" cy="11" r="7"/><path d="M16.500 16.500L21 21"/></svg></button>
-      <button class="btn btn-s btn-sm" onclick="loadStudents()" aria-label="Refresh" id="rf-btn">↻<span class="hide-s"> Refresh</span></button>
+      <button class="btn btn-s btn-sm" onclick="loadStudents().catch(loadFailed)" aria-label="Refresh" id="rf-btn">↻<span class="hide-s"> Refresh</span></button>
       <details class="hmenu" id="hmenu"><summary class="btn btn-s btn-sm">Menu<span class="ndot" id="ndot" style="display:none"></span></summary>
         <div onclick="document.getElementById('hmenu').open=false">
           <button onclick="toggleNotifs()">Checkpoint notifications</button>
@@ -338,7 +344,7 @@ if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
     <div id="nlist" style="max-height:200px;overflow-y:auto"><div class="empty">No notifications yet</div></div>
   </div>
   <div class="content">
-    <div id="view-empire" style="display:none"><div id="empire"></div><div id="today"></div></div>
+    <div id="view-empire" style="display:none"><div id="eload" class="ld" role="status">Loading…</div><div id="empire"></div><div id="today"></div></div>
     <div id="view-students">
     <div class="vh"><h2>Students<span id="scount"></span></h2><button class="btn btn-p btn-sm" onclick="openAddStudent()">+ Add student</button></div>
     <div class="lbar">
@@ -348,7 +354,7 @@ if(!window.supabase)loadHelp('The dashboard didn\'t finish loading');
       <select id="sfstatus" onchange="renderGrid()"></select>
       <label><input type="checkbox" id="sftest" onchange="renderGrid()"> Show removed and free</label>
     </div>
-    <div id="sloading" style="text-align:center;padding:40px;color:var(--tx4)">Loading…</div>
+    <div id="sloading" class="ld" role="status">Loading…</div>
     <div class="sgrid" id="sgrid"></div>
     </div>
     <div id="view-leads" style="display:none">
@@ -808,12 +814,29 @@ async function doSignOut(){
 // Opening the page fires this twice in a row, so the second waits for nothing: one check, one load
 let _signing=false;
 supa.auth.onAuthStateChange(async(event,session)=>{
+  if(!session?.user)authShown();
   if(!session?.user||_user||_signing)return;
   _signing=true;
   try{const coach=await isCoach(session.user.email);if(coach&&!_user){_user=session.user;showMain();}}
-  finally{_signing=false;}
+  finally{_signing=false;authShown();}
 });
-function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents(true).then(()=>showView('empire'));setupRealtime();}
+function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';
+  // Straight to Empire while it loads. Anyone who has tapped another tab by then is left where they are.
+  VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=x==='empire'?'block':'none'});
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-empire'));
+  loadStudents(true).catch(loadFailed).then(()=>{if(!_view||['empire','stats','bookies'].includes(_view))showView(_view||'empire')});setupRealtime();}
+let _gotStudents=false,_loadBad=false;
+function loadFailed(e){
+  console.warn('Students:',e&&e.message);_loadBad=true;
+  ['sloading','eload'].forEach(id=>{const el=document.getElementById(id);el.style.display=id==='eload'&&_gotStudents?'none':'block';
+    el.innerHTML=loadFailText('The students',e&&e.message)});
+}
+// One plain message for anything that won't load. Try again fetches the students first if they are missing too, then this tab.
+function loadFailText(what,msg){
+  const net=!navigator.onLine||/load failed|failed to fetch|network/i.test(msg||'');
+  return (net?"Can't connect right now. Check your signal.":what+" didn't load.<br>"+escL(msg||''))+'<br><button class="btn btn-p" style="margin-top:14px" onclick="retryLoad()">Try again</button>';
+}
+function retryLoad(){(_gotStudents&&_view!=='students'?Promise.resolve():loadStudents().catch(loadFailed)).then(()=>{if(_view)showView(_view)})}
 
 // AI coach questions and answers from the last 60 days, oldest first. Fine if the table isn't created yet.
 let _chats={};
@@ -893,7 +916,8 @@ async function studentRows(useKept){
 }
 let _empRows=null; // what loadEmpire needs, when loadStudents has only just fetched it
 async function loadStudents(opening){
-  document.getElementById('sloading').style.display='block';document.getElementById('sgrid').innerHTML='';
+  const sl=document.getElementById('sloading');sl.textContent='Loading…';sl.style.display='block';document.getElementById('sgrid').innerHTML='';
+  if(!_gotStudents){const el=document.getElementById('eload');el.textContent='Loading…';el.style.display='block'}
   // All asked for at once, so the wait is the slowest one and not the total
   const[em,co,ldAll,ppAll,ud,rs,ct,lb,cs,fr,wr,rn,,ck]=await Promise.all([
     supa.rpc('get_student_emails'),
@@ -918,7 +942,8 @@ async function loadStudents(opening){
   if(!ppAll.error)_pipe=ppAll.data||[];
   setNames(_leads,_pipe);
   [..._leads,..._pipe].forEach(x=>{if(/@/.test(x.created_by||''))coachEmails.add(_em(x.created_by));});
-  if(ud.error){document.getElementById('sloading').innerHTML='<div style="color:var(--r)">Error: '+ud.error.message+'</div>';return;}
+  if(ud.error){loadFailed(ud.error);return;}
+  _gotStudents=true;_loadBad=false;document.getElementById('eload').style.display='none';
   _students=(ud.data||[]).map(row=>buildStudent(row,emailMap[row.user_id]));
   await loadResolved(rs);
   // When each student was last contacted (shared between coaches). Fine if the table isn't created yet.
@@ -1216,6 +1241,7 @@ let _emp={goals:[],notCounted:[]},_empPaid=[],_empLeads=[],_empEditGoals=false,_
 const money0=v=>(v<0?'-$':'$')+Math.round(Math.abs(v)).toLocaleString('en-AU');
 const MONEY_MARKS=[1000,2500,5000,10000,20000,30000,50000,75000,100000],BET_MARKS=[100,500,1000,2500,5000];
 async function loadEmpire(){
+  if(!_gotStudents)return;   // nothing to add up yet: "Loading…" stays rather than $0
   const rows=_empRows;_empRows=null;
   const[{data,error},{data:pRows,error:pErr},{data:ldRows,error:ldErr}]=rows||await Promise.all([
     supa.from('coach_settings').select('key,value'),
@@ -1360,7 +1386,7 @@ function renderEmpire(){
   const revLast=_empPaid.filter(p=>(p.paid_date||'').slice(0,7)===lm).reduce((a,p)=>a+(Number(p.paid_amount)||0),0);
   const tile=(label,value,sub)=>`<div class="emp-tile"><div class="emp-lbl">${label}</div><div class="emp-val">${value}</div><div class="emp-sub">${sub}</div></div>`;
   let out='';
-  if(!_empReady)out+=`<div class="emp-note">Goals and who counts can't be saved yet: run supabase/coach_settings.sql in Supabase.</div>`;
+  if(!_empReady)out+=`<div class="emp-note">Goals and who counts didn't load. Check your signal, then press the round arrow at the top.</div>`;
   out+=`<div class="emp-hero"><div class="emp-lbl">Made by your students</div><div class="emp-big">${money0(made)}</div>
     <div class="emp-sub">All time, across ${list.length} student${list.length===1?'':'s'} · <a onclick="toggleEmpPicker()">${_empPicker?'Done choosing':'Choose who counts'}</a> </div>${list.some(s=>profitEvents(s).length)?empChart(list):''}</div>`;
   if(_empPicker){
@@ -2568,7 +2594,7 @@ async function loadLeads(){
   const{data,error}=await supa.from('leads').select('*').order('lead_date',{ascending:false}).order('created_at',{ascending:false});
   document.getElementById('lloading').style.display='none';
   if(error){
-    document.getElementById('lbody').innerHTML='<tr><td colspan="7" class="empty" style="color:var(--r)">Could not load leads: '+escL(error.message)+'. If this is the first time, run supabase/leads.sql in the Supabase SQL editor.</td></tr>';
+    document.getElementById('lbody').innerHTML='<tr><td colspan="7" class="empty" style="white-space:normal">'+loadFailText('The leads',error.message)+'</td></tr>';
     return;
   }
   _leads=data||[];_leadsLoaded=true;renderLeads();
@@ -2869,7 +2895,7 @@ async function loadPipeline(){
   const{data,error}=await supa.from('pipeline').select('*').order('joined_date',{ascending:false}).order('created_at',{ascending:false});
   document.getElementById('ploading').style.display='none';
   if(error){
-    document.getElementById('pbody').innerHTML='<tr><td colspan="12" class="empty" style="color:var(--r)">Could not load the pipeline: '+escL(error.message)+'. If this is the first time, run supabase/pipeline.sql in the Supabase SQL editor.</td></tr>';
+    document.getElementById('pbody').innerHTML='<tr><td colspan="12" class="empty" style="white-space:normal">'+loadFailText('The pipeline',error.message)+'</td></tr>';
     document.getElementById('pstats').innerHTML='';
     return;
   }
@@ -3048,6 +3074,7 @@ function stTable(head,rows,empty){
 }
 function renderStats(){
   const el=document.getElementById('stbody');
+  if(!_gotStudents){el.innerHTML='<div class="ld">'+(_loadBad?loadFailText('The students'):'Loading…')+'</div>';return}
   document.getElementById('stfrom').value=getStatsFrom();
   const DAY=86400000,now=Date.now();
   const pipeEmails=new Set((_stPipe||[]).map(p=>(p.email||'').toLowerCase()).filter(Boolean));
@@ -3113,7 +3140,7 @@ function renderStats(){
 
   // Leads by source
   if(_stLeads===null){
-    out+=sec('Leads by source','',`<div class="msub" style="color:var(--r)">Could not load leads. If this is the first time, run supabase/leads.sql in Supabase.</div>`);
+    out+=sec('Leads by source','',`<div class="msub" style="color:var(--r)">The leads didn't load. Check your signal, then open this tab again.</div>`);
   }else{
     const bySrc={};
     _stLeads.forEach(l=>{const c=leadChannel(l),k=c==='Free sign-up'?'Free sign-up (no platform recorded)':c;(bySrc[k]=bySrc[k]||{n:0,call:0,joined:0});bySrc[k].n++;if(l.sales_call)bySrc[k].call++;if(l.status==='Joined')bySrc[k].joined++;});
@@ -3169,6 +3196,7 @@ function bookieGroups(names){
 }
 function renderBookieStats(){
   const el=document.getElementById('bkbody');
+  if(!_gotStudents){el.innerHTML='<div class="ld">'+(_loadBad?loadFailText('The students'):'Loading…')+'</div>';return}
   document.getElementById('bkfrom').value=getStatsFrom();
   let studs=_students;
   if(document.getElementById('bkscope').value==='pipeline'){
@@ -3301,7 +3329,7 @@ document.getElementById('leadmodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pipemodal').addEventListener('click',function(e){if(e.target===this)leavePipe();});
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
-<script src="/coach/payments.js"></script>
-<script src="/promos.js?v=2"></script>
+<script src="/coach/payments.js?v=2"></script>
+<script src="/promos.js?v=3"></script>
 </body>
 </html>
