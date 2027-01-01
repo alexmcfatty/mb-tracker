@@ -2,6 +2,9 @@
 // This hides them while the keyboard is up (look.css, body.typing) and brings them back when it goes. Used by both apps.
 (function(){
   const touch=matchMedia('(pointer:coarse)'),vv=window.visualViewport;
+  const root=document.documentElement;
+  addEventListener('touchstart',()=>root.classList.add('tapped'),{passive:true,capture:true});
+  addEventListener('keydown',e=>{if(e.key==='Tab'||e.key.startsWith('Arrow'))root.classList.remove('tapped')},true);
   const types=/^(text|search|email|password|number|tel|url)$/;
   const box=e=>e&&(e.tagName==='TEXTAREA'||e.isContentEditable||(e.tagName==='INPUT'&&types.test(e.type)))&&!e.readOnly;
   let full=vv?vv.height:0,width=innerWidth,wait;
@@ -34,8 +37,8 @@
   let busy=false,touching=false,timers=[];
   const typing=()=>document.body&&document.body.classList.contains('typing');
   const moved=()=>Math.round(Math.min(0,window.scrollY)||(vv&&vv.scale===1?vv.offsetTop:0));
-  function note(short){
-    const t=[new Date().toLocaleString('en-AU'),screen.width+'x'+screen.height,'page '+innerHeight,'top '+(parseFloat(getComputedStyle(root).outlineOffset)||0),'moved '+moved(),short?'below clock':'','iOS '+(ios26?'26+':'older')].filter(Boolean).join(' · ');
+  function note(short,more){
+    const t=[new Date().toLocaleString('en-AU'),screen.width+'x'+screen.height,'page '+innerHeight,'top '+(parseFloat(getComputedStyle(root).outlineOffset)||0),'moved '+moved(),short?'below clock':'',more||'','iOS '+(ios26?'26+':'older')].filter(Boolean).join(' · ');
     try{localStorage.setItem(KEY,t)}catch(e){}
   }
   function room(){
@@ -58,6 +61,21 @@
   }
   function settle(){timers.forEach(clearTimeout);timers=[0,250,800,1800,3500].map(ms=>setTimeout(()=>{room();nudge()},ms))}
   addEventListener('touchstart',()=>{touching=true},{passive:true,capture:true});
+  // If a tap on the bottom tabs still lands somewhere else, press the tab that is under the finger. It goes by where the finger
+  // is on the glass, so it does nothing while the tabs work: then the tap has already landed on one of them.
+  let from=null;
+  addEventListener('touchstart',e=>{const t=e.touches[0];from=e.touches.length===1?{x:t.screenX,y:t.screenY,at:Date.now()}:null},{passive:true,capture:true});
+  addEventListener('touchend',e=>{
+    const t=e.changedTouches[0],f=from,on=e.target&&e.target.closest?e.target:null;from=null;
+    if(!f||innerHeight<innerWidth||typing()||Date.now()-f.at>600||Math.hypot(t.screenX-f.x,t.screenY-f.y)>10||t.screenY<screen.height-64)return;
+    if(!on||on.closest('.nav-tab,.vtab,button,a,input,select,textarea,label,summary,[onclick],[role=button],.modal')||document.querySelector('.modal.open'))return;
+    const tab=[...document.querySelectorAll('.nav-tab,.vtab')].find(x=>{const r=x.getBoundingClientRect();return r.width&&t.clientX>=r.left&&t.clientX<r.right&&r.top>innerHeight/2});
+    if(!tab)return;
+    const r=tab.getBoundingClientRect(),top=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
+    if(!top||!tab.contains(top))return;   // something is open over the tabs
+    note(false,'tap missed by '+Math.round(t.screenY-t.clientY));
+    e.preventDefault();tab.click();settle();
+  },{passive:false,capture:true});
   ['touchend','touchcancel'].forEach(t=>addEventListener(t,()=>{touching=false},{passive:true,capture:true}));
   addEventListener('resize',e=>{if(e.isTrusted)room()});
   addEventListener('orientationchange',settle);addEventListener('pageshow',settle);
