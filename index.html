@@ -1104,15 +1104,46 @@ function seeded(storageKeys){
   }
   if(any){s.since=0;put(s)}
 }
+// BALANCES AND BONUS WINNINGS. A won bonus keeps the amount it added to its bookie's balance (balAdj). If the balance and the
+// bonus were saved as two separate facts, two devices changing the same bonus could leave them disagreeing. So the saved row
+// for a balance leaves those amounts out, and every copy of the account adds up "the rest + the winnings on its bonuses".
+// The full file in user_data still has the whole balance, as the app does (tracker_blob and tracker_items do the same sum).
+// s.won remembers what each bonus added when last seen here. If a bonus goes missing from this device by a fault, the balance
+// still has its winnings in it, so they still count until the bonus has been fetched again.
+function wins(s){
+  const won=s.won=s.won||{},w={};
+  (open('bonuses')||new Map()).forEach((b,i)=>{if(b.bookieId&&typeof b.balAdj==='number'&&b.balAdj)won[i]=[b.bookieId,b.balAdj];else delete won[i]});
+  for(const i in won)w[won[i][0]]=(w[won[i][0]]||0)+won[i][1];
+  return w;
+}
+// A page opened before winnings went into balances fetches a won bonus without adding it to the balance. So the first thing a
+// newer page does is add it: the bonus is as the server has it, but s.won doesn't have its amount. Otherwise the balance would
+// look changed here, and be saved without the winnings. A win logged here differs from the server's copy until it is recorded.
+function catchUp(s){
+  const list=open('bonuses'),map=open('balances');if(!list||!map)return false;
+  const m=s.m.bonuses||{},won=s.won=s.won||{},add={};let any=false;
+  list.forEach((b,i)=>{
+    const is=b.bookieId&&typeof b.balAdj==='number'&&b.balAdj?[b.bookieId,b.balAdj]:null,was=won[i];
+    if((is||'')+''===(was||'')+''||!(m[i]&&m[i][0]===hash(b)))return;
+    if(is)add[is[0]]=(add[is[0]]||0)+is[1];if(was)add[was[0]]=(add[was[0]]||0)-was[1];
+    if(is)won[i]=is;else delete won[i];any=true;
+  });
+  if(any){close('balances',shift(map,add,1));put(s)}
+  return any;
+}
+const ghosts=s=>{const l=open('bonuses')||new Map(),m=s.m.bonuses||{};return Object.keys(s.won||{}).filter(i=>!m[i]&&!l.has(i))};
+const shift=(map,w,sign)=>{for(const x in w){const v=map.get(x),c=Math.round(w[x]*100);if(c&&(v===undefined?sign>0:typeof v==='number'))map.set(x,Math.round((v||0)*100+sign*c)/100)}return map};
+const rest=s=>{const map=open('balances');return map&&shift(map,wins(s),-1)};
 const at=x=>x&&x.updatedAt?new Date(x.updatedAt).getTime()||0:0;
 
 // Puts rows from the server into this device's copy. Runs start to finish without waiting, so nothing typed can slip in between.
 function apply(id,rows,{answer=false,first=false,done=false}={}){
   const s=state(id),by={};let changed=false;
+  const bals=rest(s),bm=bals||new Map();let bt=false;   // taken before any bonus below changes
   rows.forEach(r=>(by[r.kind]=by[r.kind]||[]).push(r));
   for(const k of Object.keys(by)){
     if(!K[k])continue;
-    const map=open(k)||new Map(),m=s.m[k]=s.m[k]||{};let touched=false;
+    const map=k==='balances'?bm:open(k)||new Map(),m=s.m[k]=s.m[k]||{};let touched=false;
     if(LISTS.includes(k))by[k].sort((a,b)=>a.pos-b.pos);
     for(const r of by[k]){
       const known=m[r.id],here=map.get(r.id),hh=here===undefined?'':hash(here),hr=r.deleted?'':hash(r.data);
@@ -1124,17 +1155,18 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
         // Changed here and not sent when the account moved, or since the device lost its copy: this one is newer. Checkpoints stay the coach's
         if(!known&&here!==undefined&&hh!==hr&&!LOGGED.has(k)&&_unsent.has(K[k])&&(s.seed&&s.seed[k]||{})[r.id]!==hh&&!(k==='settings'&&(r.id==='checkpoint'||r.id==='cpDone'))){m[r.id]=['?',r.seq,r.pos];continue}
       }else if(r.sent!==undefined&&hh!==r.sent){m[r.id]=[hr,r.seq,r.pos];continue}   // edited again while this was being sent
+      if(k==='bonuses'&&r.deleted&&s.won)delete s.won[r.id];   // really gone, so its winnings go too
       if(hh!==hr){if(r.deleted)map.delete(r.id);else map.set(r.id,r.data);touched=true}
       m[r.id]=[hr,r.seq,r.pos];
     }
-    if(touched){close(k,map);changed=true}
+    if(touched){if(k==='balances')bt=true;else close(k,map);changed=true}
   }
   if(first){
     // Starting values made by the app on a new device give way to the account's own. Anything the student logged stays, to be sent
     for(const k of [...LISTS,...FIELDS,...WHOLE])if(!LOGGED.has(k)&&!_unsent.has(K[k])){
-      const map=open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
+      const map=k==='balances'?bm:open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
       let cut=false;for(const i of [...map.keys()])if(!m[i]||m[i][0]===''){map.delete(i);cut=true}
-      if(cut){close(k,map);changed=true}
+      if(cut){if(k==='balances')bt=true;else close(k,map);changed=true}
     }
   }
   if(done&&s.seed){
@@ -1143,6 +1175,12 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
       if(cut){close(k,map);changed=true}}
     delete s.seed;
   }
+  if(done)ghosts(s).forEach(i=>delete s.won[i]);   // everything has been fetched and this bonus isn't anywhere: it never reached the server
+  const won=wins(s);
+  if(bt||bals){
+    const was=localStorage.getItem(K.balances);close('balances',shift(bm,won,1));
+    if(hash(raw('balances'))===hash(was===null?null:JSON.parse(was)))was===null||localStorage.setItem(K.balances,was);else changed=true;
+  }
   if(!answer)rows.forEach(r=>{if(r.seq>s.since)s.since=r.seq});
   if(first)s.full=true;
   put(s);return changed;
@@ -1150,9 +1188,9 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
 
 // What is different here from what the server last had
 function pending(id){
-  const s=state(id),out=[],mine=touched();let refetch=false;
+  const s=state(id),out=[],mine=touched(),won=JSON.stringify(s.won);let refetch=false;
   for(const k of [...LISTS,...FIELDS,...WHOLE]){
-    const map=open(k),m=s.m[k]||{};
+    const map=k==='balances'?rest(s):open(k),m=s.m[k]||{};
     if(!map){if(Object.values(m).some(x=>x[0]!==''))refetch=true;continue}   // this device lost its copy: fetch it, never treat it as deleted
     let top=0;for(const i in m)if(m[i][2]>top)top=m[i][2];
     for(const [i,v] of map){const h=hash(v),was=m[i];if(was&&was[0]===h)continue;out.push({kind:k,id:i,data:v,pos:was?was[2]:++top,deleted:false,base:was?was[1]:0,at:at(v)?new Date(at(v)).toISOString():new Date().toISOString(),h})}
@@ -1162,7 +1200,8 @@ function pending(id){
     if(SOFT.has(k)||(!mine.has(K[k])&&gone.length>5&&gone.length>map.size)){refetch=true;gone.forEach(i=>delete m[i]);continue}
     gone.forEach(i=>out.push({kind:k,id:i,data:null,pos:m[i][2],deleted:true,base:m[i][1],at:new Date().toISOString(),h:''}));
   }
-  if(refetch){s.since=0;for(const k in s.m)if(!open(k))delete s.m[k];put(s)}
+  if(refetch){s.since=0;for(const k in s.m)if(!open(k))delete s.m[k]}
+  if(refetch||JSON.stringify(s.won)!==won)put(s);
   return{out,refetch};
 }
 // No answer at all is the same as no signal: stop waiting and try again later
@@ -1185,7 +1224,7 @@ async function pull(id){
     localStorage.setItem(MODE,id);   // set aside with the other person's bets if they were kept apart
     return apply(id,all,{first:true,done:true});
   }
-  for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:state(id).since}));if(error)fail(error);if(!still(id))return changed;const done=data.length<1000;if((data.length||done&&state(id).seed)&&apply(id,data,{done}))changed=true;if(done)return changed}
+  for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:state(id).since}));if(error)fail(error);if(!still(id))return changed;const done=data.length<1000;if((data.length||done&&(state(id).seed||ghosts(state(id)).length))&&apply(id,data,{done}))changed=true;if(done)return changed}
 }
 const skip=new Set();   // items the server can't accept. They stay on this device, and stop nothing else from saving
 async function send(id,rows){
@@ -1200,7 +1239,7 @@ async function send(id,rows){
   return apply(id,data.map(r=>({...r,sent:h.get(r.kind+'|'+r.id)})),{answer:true});
 }
 async function round(id){
-  let changed=await pull(id);
+  let changed=catchUp(state(id));if(await pull(id))changed=true;
   for(let i=0;i<20;i++){
     if(!still(id))return changed;
     const{out,refetch}=pending(id);
@@ -1308,6 +1347,37 @@ function applyBetPnlToBalance(bet,mult){
   const bals=ls(K.balances,{});
   bals[bet.bookieId]=Math.round(((bals[bet.bookieId]||0)+pnl*mult)*100)/100;
   ss(K.balances,bals);
+}
+// What a winning bonus bet pays into the bookie account: the winnings only, as the bonus stake isn't returned.
+// The amount added is kept on the bonus (balAdj), so undoing it takes out exactly what went in. Bonuses settled before
+// this existed have no balAdj and are never touched.
+function applyBonusWin(b){
+  undoBonusWin(b);
+  const odds=b.backOdds||b.fixedOdds||0;
+  if(b.result!=='Win'||!b.bookieId||odds<=1)return;
+  const amt=Math.round((odds-1)*b.bonusAmount*100)/100;
+  const bals=ls(K.balances,{});
+  bals[b.bookieId]=Math.round(((bals[b.bookieId]||0)+amt)*100)/100;
+  ss(K.balances,bals);b.balAdj=amt;
+}
+function undoBonusWin(b){
+  if(!b||!b.balAdj)return;
+  const bals=ls(K.balances,{});
+  bals[b.bookieId]=Math.round(((bals[b.bookieId]||0)-b.balAdj)*100)/100;
+  ss(K.balances,bals);b.balAdj=null;
+}
+// Loading takes the saved copy's balances but keeps any bonus changed later on this device. Where that bonus's winnings
+// (or the undoing of them) never reached the saved balances, move them across too, so balAdj always matches the balance.
+function balancesWithBonuses(saved,savedBonuses){
+  const out={...saved},was=new Map((Array.isArray(savedBonuses)?savedBonuses:[]).map(b=>[b.id,b]));
+  const move=(b,sign)=>{if(b&&b.balAdj&&b.bookieId)out[b.bookieId]=Math.round(((out[b.bookieId]||0)+sign*b.balAdj)*100)/100;};
+  ls(K.bonuses,[]).forEach(l=>{
+    const r=was.get(l.id);
+    if(!l.id||(!r&&l.deleted))return;
+    if(r&&!(l.updatedAt&&(!r.updatedAt||new Date(l.updatedAt)>new Date(r.updatedAt))))return;   // the saved bonus is kept
+    move(r,-1);move(l,1);
+  });
+  return out;
 }
 function betEV(b,cfg){
   const c=cfg||ls(K.settings,DEF_SETTINGS);
@@ -1616,6 +1686,7 @@ async function supaLoad(){
   const MERGE_KEYS=new Set(['bets','bonuses','txns','bankTxns']);
   let didMerge=false;
   try{
+  if(d.balances)d.balances=balancesWithBonuses(d.balances,d.bonuses);   // before the bonuses below are merged
   Object.entries(K).forEach(([k,storageKey])=>{
     if(d[k]===undefined)return;
     if(MERGE_KEYS.has(k)&&Array.isArray(d[k])){
@@ -2478,7 +2549,7 @@ function deleteBet(id){
   ss(K.bets,bets);
   if(bet?.result==='Bonus'){
     const bonuses=ls(K.bonuses,[]);let removed=0;
-    bonuses.forEach(b=>{if(b.parentBetId===id&&!b.deleted){b.deleted=true;b.updatedAt=now();removed++;}});
+    bonuses.forEach(b=>{if(b.parentBetId===id&&!b.deleted){undoBonusWin(b);b.deleted=true;b.updatedAt=now();removed++;}});
     ss(K.bonuses,bonuses);
     toast(removed?'Bet + bonus deleted':'Bet deleted');
   }else toast('Bet deleted');
@@ -2777,7 +2848,7 @@ function resolveBonus(id,result){
   const bsp=parseFloat(document.getElementById('pb-bsp-'+id).value)||null;
   if(result==='Win'&&!odds){toast('Enter odds for win','warn');return}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);
-  if(b){b.settledAt=settledNow(b);b.result=result;b.fixedOdds=odds;b.bsp=bsp;b.updatedAt=now();ss(K.bonuses,bonuses);
+  if(b){b.settledAt=settledNow(b);b.result=result;b.fixedOdds=odds;b.bsp=bsp;b.updatedAt=now();applyBonusWin(b);ss(K.bonuses,bonuses);
     toast(result==='Win'?`Win! ${fmt$((odds-1)*b.bonusAmount)} profit`:'Loss logged');renderBonuses()}
 }
 
@@ -2858,7 +2929,7 @@ function resolveLayBonus(id,result){
       const adj=result==='Win'?-Math.round(b.layStake*(b.layOdds-1)*100)/100:Math.round(b.layStake*0.90*100)/100;
       _st.calcBfBalance=Math.round((_st.calcBfBalance+adj)*100)/100;b.bfAdj=adj;ss(K.settings,_st);
     }
-    ss(K.bonuses,bonuses);
+    applyBonusWin(b);ss(K.bonuses,bonuses);
     toast(result==='Win'?'Win logged':'Loss logged');
     renderBonuses();
   }
@@ -2995,7 +3066,7 @@ function updateBonusEV(id){
 function editCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot edit','warn');return;}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(!b)return;
-  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();
+  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();undoBonusWin(b);
   delete b.notLogged;
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
   ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
@@ -3004,7 +3075,7 @@ function deleteCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
   if(!confirm('Delete this bonus record?'))return;
   const bonuses2=ls(K.bonuses,[]);const bdr=bonuses2.find(x=>x.id===id);
-  if(bdr){bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
+  if(bdr){undoBonusWin(bdr);bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
   renderBonuses();renderDashboard();toast('Deleted');
 }
 function saveBonusType(id,type){
@@ -4207,7 +4278,7 @@ function renderBalances(){
   container.innerHTML=list.map(b=>{
     const inline=_balInline[b.id];
     const expanded=_balExpanded.has(b.id);
-    const txns=(ls(K.txns,[])).filter(t=>t.bookieId===b.id).reverse();
+    const txns=(ls(K.txns,[])).filter(t=>t.bookieId===b.id&&!t.deleted).reverse();
 
     let inlineHtml='';
     if(inline==='deposit'||inline==='withdraw'){
@@ -4366,21 +4437,16 @@ function balConfirmSet(id){
 
 function deleteTxn(txnId,bookieId){
   if(!confirm('Delete this transaction?'))return;
-  let txns=ls(K.txns,[]);
-  txns=txns.filter(t=>t.id!==txnId);
-  const bkTxns=txns.filter(t=>t.bookieId===bookieId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
-  // Replay remaining txns to recompute running balances
-  let runBal=0;
-  bkTxns.forEach(t=>{
-    if(t.type==='deposit')runBal=Math.round((runBal+t.amount)*100)/100;
-    else if(t.type==='withdrawal'||t.type==='withdraw')runBal=Math.round((runBal-t.amount)*100)/100;
-    else if(t.type==='adjust')runBal=t.amount;
-    t.balAfter=runBal;
-  });
+  // Take out only what this entry did. Betting profit isn't in this list, so adding the rest up again would lose it.
+  const txns=ls(K.txns,[]);const t=txns.find(x=>x.id===txnId);if(!t||t.deleted)return;
+  const did=t.type==='deposit'?t.amount:(t.type==='withdrawal'||t.type==='withdraw')?-t.amount
+    :(typeof t.prevBalance==='number'&&typeof t.balAfter==='number')?t.balAfter-t.prevBalance:0;
+  // A later Set already says what the bookie showed, so an entry from before it no longer affects the balance
+  const settled=txns.some(x=>x.bookieId===bookieId&&!x.deleted&&x.type==='adjust'&&x.id!==t.id&&x.createdAt>t.createdAt);
+  t.deleted=true;t.updatedAt=now();   // marked, not removed, so another device can't put it back
   ss(K.txns,txns);
   const balances=ls(K.balances,{});
-  if(bkTxns.length)balances[bookieId]=bkTxns[bkTxns.length-1].balAfter;
-  else delete balances[bookieId];
+  balances[bookieId]=Math.round(((balances[bookieId]||0)-(settled?0:did))*100)/100;
   ss(K.balances,balances);
   renderBalances();
   toast('Transaction deleted');

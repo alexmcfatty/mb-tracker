@@ -32,7 +32,7 @@ b2 as (select b.*, case when res='Win' then (o-1)*st when res='Loss' then case w
     case when res='Void' then 0 when cat='non-promo' or mode='formula' then case when o>0 and bsp>0 then (o/bsp-1)*st else 0 end else evp/100*st end ev,
     dt>(select sun from p)-7 wk from b),
 n as (
-  select s.user_id, x->>'result' res, coalesce(x->>'sourceType','promo') src, coalesce(nullif(x->>'bonusAmount','')::numeric,0) amt,
+  select s.user_id, x->>'result' res, coalesce(x->>'sourceType','promo') src, coalesce(x->>'result'='Cleared' and (x->>'notLogged')::boolean,false) nl, coalesce(nullif(x->>'bonusAmount','')::numeric,0) amt,
     nullif(x->>'fixedOdds','')::numeric o, nullif(x->>'layOdds','')::numeric lo, nullif(x->>'layStake','')::numeric ls,
     ((x->>'createdAt')::timestamptz at time zone 'Australia/Sydney')::date cd, (coalesce(x->>'updatedAt',x->>'createdAt')::timestamptz at time zone 'Australia/Sydney')::date ud,
     coalesce((select k->>'name' from jsonb_array_elements(s.d->'bookies') k where k->>'id'=x->>'bookieId' limit 1),'(removed bookie)') bk
@@ -49,7 +49,7 @@ select s.user_id, (select sun from p) week_of,
   (s.updated_at at time zone 'Australia/Sydney')::date last_sync, s.d#>>'{settings,kellyBank}' bank_setting,
   round(coalesce((select sum(pnl) from b2 where user_id=s.user_id),0)+coalesce((select sum(pnl) from n2 where user_id=s.user_id and res<>'Pending'),0)
     +coalesce((select sum(nullif(a->>'amount','')::numeric) from jsonb_array_elements(coalesce(s.d->'adj','[]')) a),0)+coalesce(nullif(s.d#>>'{settings,profitOffset}','')::numeric,0),2) profit,
-  round(coalesce((select sum(ev) from b2 where user_id=s.user_id),0)+coalesce((select sum(amt) from n2 where user_id=s.user_id and src='deposit_match'),0)*coalesce((select x from ext where ext.user_id=s.user_id),80)/100,2) ev,
+  round(coalesce((select sum(ev) from b2 where user_id=s.user_id),0)+coalesce((select sum(amt*greatest(0,coalesce((select x from ext where ext.user_id=s.user_id),80)-case when nl then 5 else 0 end)) from n2 where user_id=s.user_id and src='deposit_match'),0)/100,2) ev,
   round((select x from ext where ext.user_id=s.user_id),1) conversion_pct,
   (select max(dt) from b2 where user_id=s.user_id) last_bet, (select (select sun from p)-max(dt) from b2 where user_id=s.user_id) idle_days,
   (select count(*) from b2 where user_id=s.user_id) bets_total, (select count(*) from b2 where user_id=s.user_id and wk) bets_week, (select count(*) from n2 where user_id=s.user_id and wk) bonuses_week,
@@ -60,8 +60,8 @@ select s.user_id, (select sun from p) week_of,
   (select jsonb_agg(to_jsonb(q)-'user_id' order by promos desc) from (select bk, count(*) filter (where cat='promo') promos, count(*) filter (where cat='non-promo') nonpromos, count(*) filter (where cat='promo' and wk) promos_week, count(*) filter (where cat='non-promo' and wk) nonpromos_week, min(dt) first_bet, (array_agg(cat order by dt,cr))[1:2] first_two from b2 where user_id=s.user_id and res<>'Void' group by bk) q) by_bookie,
   (select jsonb_agg(to_jsonb(q) order by day desc) from (select dt as day, bk, count(*) promos from b2 where user_id=s.user_id and cat='promo' and res<>'Void' and extract(dow from dt)=6 and dt>(select sun from p)-29 group by 1,2) q) saturdays_last_4_weeks,
   (select jsonb_agg(to_jsonb(q)) from (select coalesce(prname,'?') promo, count(*) n, count(*) filter (where wk) wk, max(st) max_stake from b2 where user_id=s.user_id and cat='promo' and res<>'Void' group by 1 order by 2 desc) q) promo_types,
-  (select jsonb_agg(to_jsonb(q)) from (select src, count(*) n, sum(amt) face, count(*) filter (where res='Pending') pending, count(*) filter (where res<>'Pending') resolved, count(*) filter (where res<>'Pending' and (ls>0 or lo>0)) laid, sum(amt) filter (where res<>'Pending' and (ls>0 or lo>0)) laid_face from n2 where user_id=s.user_id group by 1) q) bonus_totals,
-  (select jsonb_agg(jsonb_build_object('src',src,'amt',amt,'lay_odds',lo,'conversion_pct',round(ls*0.9/nullif(amt,0)*100,0),'laid',coalesce(ls>0 or lo>0,false))) from n2 where user_id=s.user_id and rwk) bonuses_resolved_week,
+  (select jsonb_agg(to_jsonb(q)) from (select src, count(*) n, sum(amt) face, count(*) filter (where res='Pending') pending, count(*) filter (where res not in ('Pending','Cleared')) resolved, count(*) filter (where res not in ('Pending','Cleared') and (ls>0 or lo>0)) laid, sum(amt) filter (where res not in ('Pending','Cleared') and (ls>0 or lo>0)) laid_face, count(*) filter (where res='Cleared') not_logged from n2 where user_id=s.user_id group by 1) q) bonus_totals,
+  (select jsonb_agg(jsonb_build_object('src',src,'amt',amt,'lay_odds',lo,'conversion_pct',round(ls*0.9/nullif(amt,0)*100,0),'laid',coalesce(ls>0 or lo>0,false))) from n2 where user_id=s.user_id and rwk and res<>'Cleared') bonuses_resolved_week,
   (select jsonb_agg(jsonb_build_object('src',src,'amt',amt,'bookie',bk,'since',cd)) from n2 where user_id=s.user_id and res='Pending') bonuses_pending
 from stu s order by checkpoint, s.user_id
 ) r
