@@ -131,8 +131,17 @@ function may(){
   return true;
 }
 function show(){renderTodayBets();renderPendingBets();renderDashboard()}
-function save(){
-  if(saved||!may())return;
+// Fetch what other devices have saved first. Filling an old copy of a bet would put back its old result, without putting back the balance
+let fetching=false;
+async function fresh(){
+  if(fetching)return false;fetching=true;$('bf-save').disabled=true;
+  const acct=who,had=list;
+  try{await Promise.race([RowSync.sync(),new Promise(r=>setTimeout(r,8000))])}finally{fetching=false}
+  if(who!==acct||list!==had||!$('bsp-modal').classList.contains('open'))return false;
+  $('bf-save').disabled=false;return true;
+}
+async function save(){
+  if(saved||!may()||!await fresh()||!may())return;
   const go=new Map(list.filter(m=>m.on&&m.bsp).map(m=>[m.b.id,m]));if(!go.size)return;
   // From here to ss() runs in one go, so a bet arriving from another device can't be written over
   const bets=ls(K.bets,[]),at=now(),ids=new Map();
@@ -148,8 +157,8 @@ function save(){
   saved={ids,at,text:missed?count(missed,'bet')+' changed while this was open, so '+(missed===1?'it was':'they were')+' left alone.':'Win or loss is still yours to settle.'};
   draw();$('bf-save').focus();
 }
-function undo(){
-  if(!saved||!may())return;
+async function undo(){
+  if(!saved||!may()||!await fresh()||!saved||!may())return;
   const bets=ls(K.bets,[]),at=now();let n=0;
   // only what this filled, and only where nobody has touched the bet since
   bets.forEach(b=>{if(saved.ids.has(b.id)&&!b.deleted&&+b.bsp===saved.ids.get(b.id)&&b.updatedAt===saved.at){b.bsp=null;b.updatedAt=at;n++}});
