@@ -475,7 +475,7 @@ applyTabs();
     <h2>Log Bet</h2>
     <div style="margin-bottom:12px">
       <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()"><i class="ic ic-cam"></i> Scan slip</button>
-      <span style="margin-left:8px;font-size:11px;color:var(--tx3,#8a93a0)">Beta: be ready to adjust</span>
+      <span style="margin-left:8px;font-size:11px;color:var(--tx3,#8a93a0)">Beta: works with <span id="scan-ok"></span></span>
       <input type="file" id="scan-file" accept="image/*" style="display:none" onchange="scanSlip(this)">
       <div id="scan-msg" style="display:none;margin-top:8px;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--bg3,#1e2530)"></div>
     </div>
@@ -507,6 +507,7 @@ applyTabs();
     </div>
     <div class="fg mb-4">
       <label class="lbl">Result</label>
+      <div id="scan-hint" role="status" style="display:none;margin-bottom:8px;font-size:13px;line-height:1.5;color:var(--tx2)"></div>
       <div class="rbtns" id="rbtns-div">
         <div class="rbtn" id="rb-Win" tabindex="0" onclick="selR('Win')" onkeydown="rbKey(event,'Win')">Win</div>
         <div class="rbtn" id="rb-Loss" tabindex="0" onclick="selR('Loss')" onkeydown="rbKey(event,'Loss')">Loss</div>
@@ -1578,6 +1579,7 @@ function _forget(){
   if(typeof sureAnswer==='function')sureAnswer(false);   // a question about the last account must not be answered in this one
   _dashKey=null;_unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
   _agentHistory=[];_studentProfile='';
+  window._scanBets=[];window._scanAcct={};_scanHint('');document.getElementById('scan-msg').style.display='none';
 }
 function claimDevice(id){
   const was=localStorage.getItem(OWNER_KEY);
@@ -2405,7 +2407,13 @@ function _attachLogFieldNav(){/* inline onkeydown handlers in HTML now handle fi
 
 function toggleNotes(){const w=document.getElementById('notes-wrap');w.style.display=w.style.display==='none'?'block':'none'}
 
-// ── SCAN SLIP (pre-fills the Log Bet form only; the student still presses the normal save) ──
+// ── SCAN SLIP (pre-fills the Log Bet form only; pressing a result is what saves, so a scan must never call selR or saveBet) ──
+// The bookies whose slips we have tested. Add one here once its promo and bonus slips read correctly.
+// has: letters and numbers that must be in the name. not: a different bookie with a similar name.
+const SCAN_BOOKIES=[{name:'TAB',has:'tab',not:'tabtouch'},{name:'CrownBet',has:'crownbet'},{name:'Bet365',has:'bet365'}];
+const SCAN_NAMES=SCAN_BOOKIES.map(b=>b.name).join(', ').replace(/, ([^,]*)$/,' and $1');
+document.getElementById('scan-ok').textContent=SCAN_NAMES;
+function _scanKind(name){const n=_acNorm(String(name||''));return SCAN_BOOKIES.find(b=>n.includes(b.has)&&!(b.not&&n.includes(b.not)))||null}
 function _scanShrink(file){
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file);const img=new Image();
@@ -2434,7 +2442,7 @@ async function scanSlip(inp){
   const file=inp.files&&inp.files[0];inp.value='';
   if(!file)return;
   if(!navigator.onLine){toast('No internet — can\'t scan','warn');return;}
-  const btn=document.getElementById('scan-btn');btn.disabled=true;
+  const who=_syncUser&&_syncUser.id,btn=document.getElementById('scan-btn');btn.disabled=true;
   _scanMsg('Reading your slip…');
   try{
     const image=await _scanShrink(file);
@@ -2442,6 +2450,7 @@ async function scanSlip(inp){
     const{data,error}=await supa.functions.invoke('read-betslip',{body:{image,media_type:'image/jpeg',bookies}});
     let out=data;
     if(error){try{out=await error.context.json()}catch{out={error:'server_error'}}}
+    if((_syncUser&&_syncUser.id)!==who)return;   // someone else signed in while it was reading
     if(!out||out.error){
       const e=out&&out.error;
       _scanMsg(e==='unreadable'?'Couldn\'t read any bets in that image. Try a clearer photo or screenshot, or enter the bet by hand.'
@@ -2452,7 +2461,11 @@ async function scanSlip(inp){
         :'Scan failed. Try again, or enter the bet by hand.',true);
       return;
     }
-    window._scanBets=out.bets||[];
+    window._scanBets=(out.bets||[]).map(b=>{
+      // Only the student's accounts at the bookie the slip shows. TAB also half-matches TABtouch.
+      const kind=_scanKind(b.bookie_read),o=[b.bookie,...(b.bookie_options||[])].filter(x=>x&&kind&&_scanKind(x)===kind);
+      return{...b,ok:!!kind,bookie:o.length===1?o[0]:null,bookie_options:o.length>1?o:[]};
+    });
     _scanList();
   }catch(e){
     _scanMsg('Couldn\'t scan that photo. Try again, or enter the bet by hand.',true);
@@ -2463,46 +2476,48 @@ function scanAcct(k,v){window._scanAcct[k]=v;const s=ls('mb_scan_acct',{});s[k]=
 function _scanList(){
   const bets=window._scanBets||[];
   const RES={win:'won',loss:'lost',bonus:'bonus paid',pending:'pending',void:'void'};
-  let m='<b>Found '+bets.length+' bet'+(bets.length===1?'':'s')+'. Tap Use to put one in the form, check it, then Save.</b><br><span style="opacity:.8">Nothing is saved until you press save.</span>';
+  let m='<b>Found '+bets.length+' bet'+(bets.length===1?'':'s')+'. Tap Use to put one in the form, then check it.</b><br><span style="opacity:.8">Nothing is saved until you press the result.</span>';
   // Several accounts of one bookie fit: ask once per group, remember the choice.
   const saved=ls('mb_scan_acct',{}),seen={};
   window._scanAcct=window._scanAcct||{};
-  bets.forEach(b=>{const o=b.bookie_options||[];if(o.length>1){const k=o.join('|');if(!seen[k]){seen[k]=1;if(!window._scanAcct[k])window._scanAcct[k]=o.includes(saved[k])?saved[k]:o[0];
-    m+='<div style="margin-top:8px"><b>Which account?</b> <select onchange="scanAcct(this.dataset.k,this.value)" data-k="'+_scanEsc(k)+'" style="margin-left:6px">'+o.map(x=>'<option'+(x===window._scanAcct[k]?' selected':'')+'>'+_scanEsc(x)+'</option>').join('')+'</select></div>';}}});
+  bets.forEach(b=>{const o=b.bookie_options||[];if(o.length>1){const k=o.join('|');if(!seen[k]){seen[k]=1;if(!window._scanAcct[k])window._scanAcct[k]=o.includes(saved[k])?saved[k]:'';
+    m+='<div style="margin-top:8px"><b>Which account?</b> <select onchange="scanAcct(this.dataset.k,this.value)" data-k="'+_scanEsc(k)+'" style="margin-left:6px">'+(window._scanAcct[k]?'':'<option value="">Choose</option>')+o.map(x=>'<option'+(x===window._scanAcct[k]?' selected':'')+'>'+_scanEsc(x)+'</option>').join('')+'</select></div>';}}});
   bets.forEach((b,i)=>{
     const what=[b.selection,b.event].filter(Boolean).map(_scanEsc).join(' · ')||'Unknown bet';
-    const bits=[_scanBk(b)||(b.bookie_read?_scanEsc(b.bookie_read)+' (not in your list)':'bookie ?'),b.stake!=null?'$'+b.stake:'stake ?',b.odds!=null?'@ '+b.odds:'odds ?',b.bet_type||'type ?',b.result?RES[b.result]:null].filter(Boolean).join(' · ');
+    const bits=[_scanBk(b)||(b.bookie_read?_scanEsc(b.bookie_read)+(b.ok?' (pick the account)':''):'bookie ?'),b.stake!=null?'$'+b.stake:'stake ?',b.odds!=null?'@ '+b.odds:'odds ?',b.bet_type||'type ?',b.result?RES[b.result]:null].filter(Boolean).join(' · ');
     const isBonus=b.bet_type==='bonus';
-    m+='<div style="margin-top:8px;padding:8px;border:1px solid #334155;border-radius:8px;display:flex;gap:8px;align-items:center;justify-content:space-between"><div><b>'+what+'</b><br>'+bits+(b.promo?'<br>Promo: '+_scanEsc(b.promo):'')+(isBonus?'<br>Bonus bet: log it under Bonuses, not here.':'')+(b.note?'<br>'+_scanEsc(b.note):'')+'</div>'+(isBonus?'':'<button class="btn btn-p btn-xs" onclick="scanUse('+i+')">Use</button>')+'</div>';
+    m+='<div style="margin-top:8px;padding:8px;border:1px solid #334155;border-radius:8px;display:flex;gap:8px;align-items:center;justify-content:space-between"><div><b>'+what+'</b><br>'+bits+(b.promo?'<br>Promo: '+_scanEsc(b.promo):'')+(!b.ok?'<br>'+(b.bookie_read?_scanEsc(b.bookie_read)+' slips aren\'t supported yet':'Couldn\'t tell which bookie this is')+'. Log this one by hand.':isBonus?'<br>Bonus bet: log it under Bonuses, not here.':'')+(b.note?'<br>'+_scanEsc(b.note):'')+'</div>'+(isBonus||!b.ok?'':'<button class="btn btn-p btn-xs" onclick="scanUse('+i+')">Use</button>')+'</div>';
   });
   _scanMsg(m);
 }
 function scanUse(i){
-  const r=(window._scanBets||[])[i];if(!r)return;
-  const unc=r.uncertain||[],bad=[];
-  if(r.bet_type==='promo'||r.bet_type==='non-promo')setBetCat(r.bet_type);
+  const r=(window._scanBets||[])[i];if(!r||!r.ok)return;
+  const unc=r.uncertain||[],bad=[],$=id=>document.getElementById(id);
+  setBetCat(r.bet_type==='promo'||r.bet_type==='non-promo'?r.bet_type:betCat);
+  // Anything the slip didn't show is emptied, so nothing from the last bet is left in the form
+  const put=(id,v,name)=>{$(id).value=v==null?'':v;if(v==null)bad.push(name)};
   const bkv=_scanBk(r);
-  if(bkv)document.getElementById('f-bookie').value=bkv;else bad.push('bookie');
-  if(r.odds!=null){const o=document.getElementById('f-odds');o.value=r.odds;o.dispatchEvent(new Event('input'));}else bad.push('odds');
-  if(r.stake!=null){const s=document.getElementById('f-stake');s.value=r.stake;s.dispatchEvent(new Event('input'));}else bad.push('stake');
-  if(r.date&&window._fpDate)window._fpDate.setDate(r.date,true);else bad.push('date');
+  put('f-bookie',bkv,'bookie');put('f-odds',r.odds,'odds');put('f-stake',r.stake,'stake');
+  ['f-bsp','gb-lay','f-promo','f-nonpromo-type'].forEach(id=>{$(id).value=''});
+  if(window._fpDate)window._fpDate.setDate(r.date||today(),true);
   const what=[r.selection,r.event].filter(Boolean).join(' · ');
-  if(what){document.getElementById('notes-wrap').style.display='';document.getElementById('f-notes').value=what;}
-  const R={win:'Win',loss:'Loss',bonus:'Bonus',pending:'Pending',void:'Void'};
-  const rr=R[r.result];
-  if(rr&&!(rr==='Bonus'&&betCat==='non-promo'))selR(rr);
+  $('notes-wrap').style.display=what?'':'none';$('f-notes').value=what;
   _scanFlag('f-bookie',!bkv||unc.includes('bookie'));
   _scanFlag('f-odds',r.odds==null||unc.includes('odds'));
   _scanFlag('f-stake',r.stake==null||unc.includes('stake'));
-  updateKellyDisplay();updateEVPreview();
-  let t='Filled bet '+(i+1)+'. Check every box';
-  if(bad.length)t+=', and fill in: '+bad.join(', ');
-  if(r.bet_type==='promo')t+='. Pick the promo type yourself';
-  if(!r.bet_type)t+='. The slip does not say if it was a promo, so pick promo or non-promo';
-  if(betCat==='non-promo'&&rr&&rr!=='Pending')t+='. A non-promo result needs a BSP';
-  toast(t+'.','info');
-  document.getElementById('f-date').scrollIntoView({behavior:'smooth',block:'center'});
+  updateKellyDisplay();updateEVPreview();drawGoodBet();
+  const R={win:'Win',loss:'Loss',bonus:'Bonus',pending:'Pending',void:'Void'},rr=r.result==='bonus'&&betCat==='non-promo'?null:R[r.result];
+  const todo=[];
+  if(!r.bet_type)todo.push('Pick promo or non-promo, the slip doesn\'t say.');
+  if(r.bet_type==='promo')todo.push('Pick the promo type.');
+  if(bad.length)todo.push('Fill in '+bad.join(' and ')+'.');
+  if(!r.date)todo.push('The slip shows no date, so it\'s set to today.');
+  if(betCat==='non-promo'&&rr&&rr!=='Pending')todo.push('Add the BSP.');
+  _scanHint((rr?'The slip says <b>'+rr+'</b>. ':'')+todo.join(' ')+' Check every box, then press '+(rr?rr:'the result')+' to save.');
+  toast('Form filled, not saved yet. Check it first.','info');
+  $('f-date').scrollIntoView({behavior:'smooth',block:'center'});
 }
+function _scanHint(html){const el=document.getElementById('scan-hint');el.innerHTML=html||'';el.style.display=html?'':'none'}
 
 // Says what is wrong with a bet's numbers, or '' if they are fine. Odds of 1 or less can't be real odds.
 function badNumbers(stake,odds,bsp,needOdds){
@@ -2550,6 +2565,7 @@ function saveBet(){
   document.getElementById('gb-lay').value='';
   if(result!=='Pending'&&result!=='Bonus'){document.getElementById('f-odds').value='';document.getElementById('f-bsp').value='';}
   selResult=null;['Win','Loss','Bonus','Void','Pending'].forEach(x=>{const el=document.getElementById('rb-'+x);if(el)el.className='rbtn'});
+  _scanHint('');
   drawGoodBet();
   renderTodayBets();renderPendingBets();renderDashboard();
 }
