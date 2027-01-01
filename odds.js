@@ -357,6 +357,9 @@ const CSS=`
 .od-cta{display:grid;gap:12px;margin-bottom:12px;background:radial-gradient(360px 160px at 100% 0,color-mix(in srgb,var(--ev) 22%,transparent),transparent),var(--card)}
 .od-cta b{font-size:15px}
 .od-cta.row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.od-cta.row .od-btn{width:auto;min-height:44px;padding:4px 16px}
+.od-tour{padding:16px;margin-bottom:16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--ev) 45%,transparent);background:color-mix(in srgb,var(--ev) 12%,var(--card))}
+.od-tour small{color:var(--tx3)}.od-tour h2{font-size:19px;margin:8px 0 4px;outline:none}.od-tour p{color:var(--tx2);font-size:14px;line-height:1.5;margin:0}
+.od-tnav{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-top:14px;font-size:13px;color:var(--tx3)}
 .od-alert{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;padding:13px 15px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--warn,#e8b84a) 13%,transparent);color:var(--tx2);font-size:13px;line-height:1.5}
 .od-alert .od-i{color:var(--warn,#e8b84a);margin-top:1px}
 .od-empty{padding:30px 20px;text-align:center;font-size:14px;line-height:1.6;color:var(--tx3)}
@@ -430,10 +433,10 @@ root.startOdds=function(el,host){
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(S.page!=='settings'&&S.page!=='extras'&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
   if(!['arbs','middles','boosts','pickem','closing'].includes(S.tool))S.tool='arbs';
-  const save=()=>{try{localStorage.setItem(host.key,JSON.stringify(S))}catch(e){}};
+  const save=()=>{if(host.key)try{localStorage.setItem(host.key,JSON.stringify(S))}catch(e){}};
   let css=document.getElementById('od-css');if(!css){css=document.createElement('style');css.id='od-css';document.head.appendChild(css)}css.textContent=CSS;
   el.innerHTML='<div id="od-root"></div>';const box=el.firstChild;
-  const say=m=>host.say&&host.say(m);
+  const say=m=>host.say&&host.say(m),db=host.store||store;
   const voice=document.createElement('div');voice.setAttribute('role','status');voice.className='od-sr';el.appendChild(voice);
   const say2=t=>{if(voice.textContent!==t)voice.textContent=t}; // for screen readers: the headline, not the whole list
 
@@ -723,7 +726,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const p=props[g.id];if(scan&&!(p&&p.d))return bones();
     if(!p||!p.d)return(err?alert(esc(err)):'')+playersCta([g],'Get player prices');
     const has=Object.keys(PLAYERS).filter(k=>p.d[k]&&Object.values(p.d[k]).some(l=>l.some(count)));
-    const again=`<div class="od-age"><span>Player prices from ${time(p.at)}</span>${host.fixed?'':`<button type="button" class="od-link" data-act="scan" data-v="${esc(g.id)}"${scan?' disabled':''}>${ic('fresh')}Refresh, 1 credit</button>`}</div>`;
+    const again=`<div class="od-age"><span>Player prices from ${time(p.at)}</span>${host.fixed?'':`<button type="button" class="od-link" data-act="scan" data-v="${esc(g.id)}"${scan?' disabled':''}>${ic('fresh')}Refresh, ${pro()?'3 credits':'1 credit'}</button>`}</div>`;
     if(!has.length)return again+empty('No player prices yet','Bookies usually add them in the day before the game.');
     if(!has.includes(stat))stat=has[0];
     const over=x=>{const sd=x.ln.sides.find(y=>y.name==='Over');return sd&&best(sd,p.at).p||999};
@@ -746,7 +749,14 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       catch(e){err=(e&&e.message)||'Could not get player prices.';break}
       scan.done+=some.length;if(S.sport===sport)draw();
     }
-    scan=null;keep(sport);draw();
+    scan=null;keep(sport);soft();
+    if(S.sport!==sport&&!err)fillUp();
+  }
+  // On Starter credits are plentiful, so player and half prices come in by themselves for the next 6 games.
+  // It stops once credits run low, and never does this on the free plan.
+  function fillUp(hand){
+    if(!pro()||!data||scan||busy||!canPlayers()||left!=null&&left<300||!box.offsetParent)return;
+    const need=upcoming().slice(0,6).filter(g=>!freshProps(g.id)||hand&&Date.now()-props[g.id].t>60000).map(g=>g.id);if(need.length)return getPlayers(need);
   }
 
   // ── Starter plan ── Everything here stays out of sight until the feed says the account is on Starter (or its free day).
@@ -763,6 +773,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     try{const u=await host.feed({usage:true});if(u&&u.plan){plan=u;if(u.credits_remaining!=null)left=u.credits_remaining}}catch(e){return}
     if(!pro()&&!S.f.mk.some(k=>k!=='more'))S.f.mk=[...FIND.mk]; // a search left on halves only would find nothing now
     if(pro()!==was||S.page==='settings')soft();
+    if(pro()&&!was)fillUp();
   }
   async function act1(name,body,done){
     if(doing)return;doing=name;draw();
@@ -822,7 +833,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return ask+(legs.length?`<h2 class="od-h"><span>Best legs</span><small>${legs.length} checked</small></h2><div class="od-list wide">${legs.slice(0,40).map(l=>`<article class="od-card"><div class="od-top"><div class="od-val"><span class="od-big ${l.score>0?'g':''}">${(l.prob*100).toFixed(0)}%</span><small>chance, ${pct(l.score)} a leg</small></div>${tile('dabble')}</div><div class="od-legs">${legRow({...l,odd:false},l.factor!==1?`<strong>x${l.factor}</strong>`:'')}</div></article>`).join('')}</div><p class="od-foot">Green legs beat ${(1/PICK_LEG*100).toFixed(1)}%, which is what each leg needs when 3 legs pay ${(PICK_LEG**3).toFixed(1)} times. Check Dabble's payout before you enter.</p>`:empty('Nothing to compare yet','Get player prices for these games first, so there is a fair price to check against.'))+(miss&&legs.length?`<p class="od-foot">${miss} lines had no matching price at other bookies.</p>`:'');
   }
   function closingRes(){
-    if(!placed){store.get('_placed').then(v=>{placed=Array.isArray(v)?v:[];soft()});return bones()}
+    if(!placed){db.get('_placed').then(v=>{placed=Array.isArray(v)?v:[];soft()});return bones()}
     if(!placed.length)return empty('No bets to check yet','Single bets you send to the log from this tab show up here. After the game starts you can see if you beat the closing price.');
     const begun=placed.filter(b=>Date.parse(b.start)<=now()),due=[...new Set(begun.filter(b=>b.clv===undefined).map(b=>b.eid))],done=begun.filter(b=>typeof b.clv==='number'),avg=done.length?done.reduce((a,b)=>a+b.clv,0)/done.length:0;
     return(due.length?`<div class="od-card od-cta row"><div><b>${due.length} game${due.length===1?'':'s'} to check</b><p class="od-mut" style="margin-top:3px">About ${due.length} credit${due.length===1?'':'s'}.</p></div><button type="button" class="od-btn main" data-act="closing"${doing?' disabled':''}>${doing==='closing'?'Checking…':'Check'}</button></div>`:'')+
@@ -840,7 +851,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       for(const b of bets){const[,mk,st,player,line,name]=b.id.split('|'),ls_=e&&(mk==='players'?(e.players[st]||{})[player]:mk==='more'?e.more[st]:e.markets[mk]),ln=(ls_||[]).find(l=>String(l.line==null?'':l.line)===line),i=ln?ln.sides.findIndex(x=>x.name===name):-1;
         // closing prices all stopped at the start, so how old they are doesn't matter here
         const f=i<0?null:fairOf(ln,i,fo(),null);b.clv=f?ev(b.odds,f.p):null}
-      store.set('_placed',placed);
+      db.set('_placed',placed);
     }
     if(missed)say('Could not check every game. '+missed);
   }
@@ -851,13 +862,39 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       (pair?`<div class="od-card od-form" style="margin-bottom:12px"><div class="od-grid">${bookSel()}<label class="od-fl">Total stake ($)<input type="number" inputmode="decimal" data-s="total" value="${S.total}" min="1" step="10"></label></div></div>`:'')+
       (pair||S.tool==='pickem'?playersCta(upcoming().slice(0,6),'Add player and half prices'):'')+`<div id="od-res">${extrasRes()}</div>`;
   }
+  // ── Preview ── The whole Starter version on made-up prices (odds-demo.js). It runs as its own copy with its own storage and
+  // a made-up feed, so nothing in it can reach the server, the real settings or the student's data.
+  let demo=null,step_=0;
+  function openDemo(){
+    if(!root.oddsDemo){
+      if(doing)return;doing='demo';draw();
+      const s=document.createElement('script');s.src='odds-demo.js?v=1';
+      s.onload=()=>{doing='';draw();openDemo()};s.onerror=()=>{s.remove();doing='';draw();say('Could not load the preview. Check your connection and try again.')};
+      document.body.appendChild(s);return;
+    }
+    box.style.display='none';
+    if(demo){demo.wrap.style.display='';demo.app.tour(0);return}
+    const wrap=document.createElement('div');el.appendChild(wrap);
+    demo={wrap,app:root.startOdds(wrap,root.oddsDemo({say,bookies:host.bookies,kelly:host.kelly,worth:host.worth,close(){try{history.replaceState({od:0},'')}catch(e){}wrap.style.display='none';box.style.display='';draw(true);window.scrollTo(0,0);again('demo')}}))};
+  }
+  function tour(i){
+    step_=i;const t=host.demo.tour[i];trail.length=0;try{history.replaceState({od:0},'')}catch(e){} // so the next back swipe works
+    detail=null;all=false;slip=[];
+    const{f,part:pt,...x}=t.set||{},sport=x.sport||S.sport,same=sport===S.sport&&data;
+    Object.assign(S,x,{f:{...FIND,more:false,book:'bet365',...f}});if(pt)part_=pt;
+    const go_=()=>{if(step_!==i||S.sport!==sport)return;draw(true);window.scrollTo(0,0);for(const q of t.tap||[]){const b=box.querySelector(q);if(b)b.click()}focusOn('#od-tour')};
+    if(same)return go_();
+    S.sport=sport;data=null;props={};halves={};draw();return load().then(go_);
+  }
+  const tourBar=()=>{const t=host.demo.tour[step_],n=host.demo.tour.length;return`<section class="od-tour" aria-label="Preview"><div class="od-top"><small>Preview, every price is made up</small><button type="button" class="od-link" data-act="demoend">${ic('x')}Close</button></div>
+    <h2 id="od-tour" tabindex="-1">${esc(t.name)}</h2><p>${esc(t.text)}</p><div class="od-tnav"><button type="button" class="od-btn" data-act="tour" data-v="${step_-1}"${step_?'':' disabled'}>Back</button><span>${step_+1} of ${n}</span><button type="button" class="od-btn main" data-act="${step_<n-1?'tour':'demoend'}" data-v="${step_+1}">${step_<n-1?'Next':'Finish'}</button></div></section>`};
   function planCard(){
     if(!host.feed)return'';
     const until=plan&&plan.unlock&&plan.unlock.until;
     return`<h2 class="od-h">Starter plan</h2><div class="od-card od-form">`+(pro()?`<div class="od-top"><div class="od-val"><b>On${until?' until '+short(until).replace(/^To/,'to'):''}</b><small class="od-mut">${until?'This is the free 24 hours. It turns itself off after.':'Live prices, halves, arbs, middles, boosts and alerts.'}</small></div><span class="od-tag g">${ic('tick')}Starter</span></div>`:
       !plan?'<p class="od-mut">Could not check your plan just now. Reopen this page to try again.</p>':
       `<p class="od-mut">Adds live prices with no delay, halves and quarters, arbs, middles, bet365 boosts, Dabble Pick'em, closing prices and phone alerts. Everything here turns itself on once the account is on Starter.</p>`+(plan.plan!=='free'?'':arm?`<div class="od-alert" style="margin:0">${ic('warn')}<span><b>You only get this once.</b> It runs for 24 hours from now, with 2,000 extra credits, and can't be paused. Best on a day with lots of games.</span></div><div class="od-btns two"><button type="button" class="od-btn main" data-act="trial"${doing?' disabled':''}>${doing==='trial'?'Starting…':'Start it now'}</button><button type="button" class="od-btn" data-act="disarm">Not yet</button></div>`:
-      `<button type="button" class="od-btn" data-act="arm">Use the free 24 hours</button><p class="od-mut">The feed also starts it by itself if your 500 free credits run out.</p>`))+'</div>'+(pro()?alertsCard():'');
+      `<button type="button" class="od-btn" data-act="arm">Use the free 24 hours</button><p class="od-mut">The feed also starts it by itself if your 500 free credits run out.</p>`))+(pro()||arm?'':`<button type="button" class="od-btn main" data-act="demo"${doing?' disabled':''}>${doing==='demo'?'Opening…':'See a preview first'}</button><p class="od-mut">Every screen with made-up prices. Costs nothing and doesn't start the 24 hours.</p>`)+'</div>'+(pro()?alertsCard():'');
   }
   function alertsCard(){
     if(!watch){host.feed({watch:{get:true}}).then(v=>{watch=v&&v.watch||{on:false};if(!watch.sports)watch.sports=['nba'];if(!watch.every)watch.every=10;soft()}).catch(()=>{});return'<h2 class="od-h">Phone alerts</h2><div class="od-sk"></div>'}
@@ -865,17 +902,17 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <div class="od-wrap" role="group" aria-label="Sports to watch">${sports.map(([v,t])=>chip('wsport',v,t,watch.sports.includes(v))).join('')}</div>
       <label class="od-fl">Check every<select data-w2="every">${[5,10,20,30].map(n=>`<option value="${n}"${n===+watch.every?' selected':''}>${n} minutes</option>`).join('')}</select></label>
       <p class="od-mut">Games starting in the next 12 hours. Uses roughly ${Math.round(5*watch.sports.length*60/watch.every)} credits an hour.</p>
-      <div class="od-btns two"><button type="button" class="od-btn main" data-act="watch" data-v="${watch.on?'off':'on'}"${doing?' disabled':''}>${watch.on?'Turn off':'Turn on'}</button>${watch.on?`<button type="button" class="od-btn" data-act="watch" data-v="on"${doing?' disabled':''}>Save changes</button>`:`<button type="button" class="od-btn" data-act="watchtest"${doing?' disabled':''}>Send a test</button>`}</div></div>`;
+      <div class="od-btns two"><button type="button" class="od-btn main" data-act="watch" data-v="${watch.on?'off':'on'}"${doing?' disabled':''}>${watch.on?'Turn off':'Turn on'}</button>${watch.on?`<button type="button" class="od-btn" data-act="watch" data-v="on"${doing?' disabled':''}>Save changes</button>`:`<button type="button" class="od-btn" data-act="watchtest"${doing?' disabled':''}>Send a test</button>`}</div></div>`+(host.demo?`<h2 class="od-h">What the message looks like</h2><div class="od-card" style="white-space:pre-line;font-size:14px;line-height:1.5">${esc(host.demo.alert)}</div>`:'');
   }
 
   // ── Settings ──
   function settingsPage(){
     const num=(k,t,h,step)=>`<label class="od-set"><span>${t}${h?`<small>${h}</small>`:''}</span><input type="number" data-s="${k}" value="${S[k]}" step="${step}" min="0" inputmode="decimal"></label>`;
-    return '<div class="od-split"><div><h2 class="od-h">Fair price comes from</h2><div class="od-card">'+Object.entries(PRESETS).map(([k,v])=>`<label class="od-set"><span><b>${v[0]}</b><small>${v[1]}</small></span><input type="radio" name="od-preset" value="${k}"${k===S.preset?' checked':''}></label>`).join('')+
+    return '<div class="od-split"><div>'+planCard()+'<h2 class="od-h">Fair price comes from</h2><div class="od-card">'+Object.entries(PRESETS).map(([k,v])=>`<label class="od-set"><span><b>${v[0]}</b><small>${v[1]}</small></span><input type="radio" name="od-preset" value="${k}"${k===S.preset?' checked':''}></label>`).join('')+
       (S.preset==='custom'?Object.keys(SHARP).filter(b=>b!=='betfair'&&(!host.sharps||host.sharps.includes(b))).map(b=>`<label class="od-set"><span>${SHARP[b]} <b data-w="${b}">${+S.custom[b]||0}</b></span><input type="range" data-wt="${b}" min="0" max="100" step="5" value="${+S.custom[b]||0}"></label>`).join(''):'')+
       `<label class="od-set"><span>Fill the gaps<small>For multis and players, use the feed's own fair price where yours has none. Marked "rough". Best bets never uses it.</small></span><input type="checkbox" data-chk="fill"${S.fill?' checked':''}></label></div></div>`+
       `<div><h2 class="od-h">Best bets</h2><div class="od-card">${num('minEv','Smallest edge (%)','',.5)}${num('maxOdds','Highest odds','',.5)}${num('hours','Starts within (hours)','',1)}</div>`+
-      planCard()+`<h2 class="od-h">Odds feed</h2><div class="od-card"><div class="od-set"><span>Credits left this month<small>A sport costs about 3, one game's players about 1.</small></span><b class="od-big" style="font-size:20px">${left==null?'-':left}</b></div>
+      `<h2 class="od-h">Odds feed</h2><div class="od-card"><div class="od-set"><span>Credits left this month<small>A sport costs about 3, one game's players about 1.</small></span><b class="od-big" style="font-size:20px">${left==null?'-':left}</b></div>
        <label class="od-set"><span>Refresh by itself<small>While this tab is open. Every refresh costs credits.</small></span><select data-s="auto">${[[0,'Off'],...(pro()?[[1,'1 min']]:[]),[2,'2 min'],[5,'5 min'],[10,'10 min'],[30,'30 min']].map(([v,t])=>`<option value="${v}"${v===S.auto?' selected':''}>${t}</option>`).join('')}</select></label></div></div></div>`;
   }
 
@@ -892,8 +929,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const a=box.querySelector('#od-go'),b=n.querySelector('#od-go');if(a&&b&&a.children.length!==b.children.length)a.innerHTML=b.innerHTML}
   function paint(enter){
     const keepX=[...box.querySelectorAll('.od-chips')].map(c=>c.scrollLeft);
-    box.innerHTML=`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
-    if(!enter)box.querySelectorAll('.od-chips').forEach((c,i)=>{c.scrollLeft=keepX[i]||0});
+    box.innerHTML=(host.demo?tourBar():'')+`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
+    box.querySelectorAll('.od-chips').forEach((c,i)=>{if(!enter)c.scrollLeft=keepX[i]||0;const on=c.querySelector('[aria-pressed=true]');if(on&&(on.offsetLeft-c.offsetLeft<c.scrollLeft||on.offsetLeft-c.offsetLeft+on.offsetWidth>c.scrollLeft+c.clientWidth))c.scrollLeft=on.offsetLeft-c.offsetLeft-20});
   }
   // only the list under a form, so what is being typed in stays put
   const redo=()=>{const r=box.querySelector('#od-res');if(r)r.innerHTML={multis:results,bets:betsRes,games:gamesRes,extras:extrasRes}[page()]()};
@@ -902,21 +939,22 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const typing=()=>{const a=document.activeElement;return!!a&&box.contains(a)&&/INPUT|SELECT/.test(a.tagName)};
   // Each opened page is a step in the browser's history, so the phone's back swipe returns to the list
   function show(d,t){trail.push({d:detail,y:window.scrollY,act:t&&t.dataset.act,v:t&&t.dataset.v});detail=d;all=false;try{history.pushState({od:trail.length},'')}catch(e){}draw(true);window.scrollTo(0,0);focusOn('.od-title')}
-  function stepBack(){const was=trail.pop();if(!was)return;detail=was.d;all=false;draw(true);if(!el.offsetParent)return;if(was.act)again(was.act,was.v);window.scrollTo(0,was.y)}
+  function stepBack(){const was=trail.pop();if(!was)return;detail=was.d;all=false;draw(true);if(!box.offsetParent)return;if(was.act)again(was.act,was.v);window.scrollTo(0,was.y)}
   function goBack(){if(history.state&&history.state.od===trail.length)history.back();else stepBack()}
   window.addEventListener('popstate',()=>{const n=(history.state&&history.state.od)||0;while(trail.length>n)stepBack()});
-  const keep=sport=>{const p=pulled[sport];if(p&&!host.fixed)store.set(sport,{d:p.d,t:p.t,props:p.props,halves:p.halves})};
+  const keep=sport=>{const p=pulled[sport];if(p&&!host.fixed)db.set(sport,{d:p.d,t:p.t,props:p.props,halves:p.halves})};
   const use=sport=>{const p=pulled[sport];for(const id in p.props)if(Date.now()-p.props[id].t>OLD_OK*60000)delete p.props[id];if(!p.halves)p.halves={};for(const id in p.halves)if(Date.now()-p.halves[id].t>OLD_OK*60000)delete p.halves[id];data=p.d;at=p.t;props=p.props;halves=p.halves};
   const asking={};let tried=0; // one paid call at a time for each sport, however often it is switched
-  async function load(force){
+  async function load(force,hand){
     const sport=S.sport,n=++req;err='';
-    if(!pulled[sport]&&!host.fixed){const s=await store.get(sport);if(n!==req)return;if(s&&s.d&&Date.now()-s.t<KEEP_MIN*60000)pulled[sport]={d:s.d,t:s.t,props:s.props||{},halves:s.halves||{}}}
-    const had=pulled[sport];if(had){use(sport);if(!force&&Date.now()-had.t<(pro()?2:REUSE_MIN)*60000){busy=false;return draw()}}
+    if(!pulled[sport]&&!host.fixed){const s=await db.get(sport);if(n!==req)return;if(s&&s.d&&Date.now()-s.t<KEEP_MIN*60000)pulled[sport]={d:s.d,t:s.t,props:s.props||{},halves:s.halves||{}}}
+    const had=pulled[sport];if(had){use(sport);if(!force&&Date.now()-had.t<(pro()?2:REUSE_MIN)*60000){busy=false;draw();return fillUp()}}
     busy=true;tried=Date.now();soft();
     try{const d=await(asking[sport]=asking[sport]||host.load(sport).finally(()=>{delete asking[sport]}));d.events.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));d.events.forEach(g=>{g.sport=sport});if(d.left!=null)left=d.left;pulled[sport]={d,t:Date.now(),props:had?had.props:{},halves:had?had.halves:{}};keep(sport);if(n!==req)return;use(sport)}
     catch(e){if(n!==req)return;err=(e&&e.message)||'Could not get odds. Try again.'}
     busy=false;
     soft();
+    if(!err)return fillUp(hand);
   }
   // for changes nobody asked for just now, such as a refresh by itself: leave what is being typed alone
   function soft(){if(!typing())return draw();redo();const a=box.querySelector('.od-age span'),n=box.querySelector('#od-note');if(a&&data)a.textContent=busy?'Getting odds…':ageText();if(n)n.innerHTML=err&&data?alert(esc(err)+' Showing the last prices.'):oldData()}
@@ -930,7 +968,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
   el.onclick=e=>{
     const t=e.target.closest('[data-act]');if(!t||!box.contains(t))return;const a=t.dataset.act,v=t.dataset.v,f=S.f;
-    if(a==='refresh')return load(true);
+    if(a==='refresh')return load(true,true); // on Starter this brings players and halves up to date too
+    if(a==='demo')return openDemo();
+    if(a==='demoend')return host.demo.close();
+    if(a==='tour')return tour(+v);
     if(a==='page'){arm=false;if(v==='settings'&&!plan)getPlan();if(S.page===v)return window.scrollTo({top:0,behavior:'smooth'});S.page=v;save();draw(true);window.scrollTo(0,0);return again('page',v)}
     if(a==='sport'){if(S.sport===v)return;S.sport=v;f.game='';save();data=null;props={};halves={};load();return again('sport',v)}
     if(a==='back')return goBack();
@@ -976,18 +1017,19 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       if(a==='copy'){const s=textOf(legs,bk,o);return navigator.clipboard&&navigator.clipboard.writeText(s).then(()=>say('Copied.'),()=>say('Could not copy.'))}
       const ps=legs.map(l=>l.prob),one=new Set(legs.map(l=>l.g.id)).size===legs.length,fair=one&&ps.every(Boolean)?1/multiply(ps):0;
       if(pro()&&legs.length===1&&(detail.promo||f.promo)==='plain'){const l=legs[0],b={id:l.id,eid:l.g.id,sport:l.g.sport,start:l.g.start,book:bk,odds:+o.toFixed(2),name:nameOf(l),keys:[...new Set(l.ln.sides.map(x=>x.ref.market))]};
-        store.get('_placed').then(v=>{placed=[b,...(Array.isArray(v)?v:[]).filter(x=>x.id!==b.id)].slice(0,300);store.set('_placed',placed)})}
+        db.get('_placed').then(v=>{placed=[b,...(Array.isArray(v)?v:[]).filter(x=>x.id!==b.id)].slice(0,300);db.set('_placed',placed)})}
       return host.log({bonus:(detail.promo||f.promo)==='bonus',book:bk,odds:+o.toFixed(2),promo:(detail.promo||f.promo)!=='plain',note:(legs.length>1?'Multi: ':'')+listOf(legs)+(fair?' · fair '+fair.toFixed(2):'')});
     }
   };
   el.oninput=e=>{
+    if(!box.contains(e.target))return; // the preview sits in here too
     const t=e.target,d=t.dataset,n=parseFloat(t.value);
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
     else if(d.s&&t.type==='number'){if(n>=0){S[d.s]=n;save();if(d.s==='total')later()}}
     else if(d.wt){S.custom={...S.custom,[d.wt]:+t.value};box.querySelector(`[data-w="${d.wt}"]`).textContent=t.value;save()}
   };
-  el.onchange=e=>{if(drawing)return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
+  el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
     else if(d.s&&t.tagName==='SELECT'){S[d.s]=d.s==='book'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.w2){watch.every=+t.value;draw();back_('[data-w2]')}
@@ -995,11 +1037,11 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     else if(t.name==='od-preset'){S.preset=t.value;save();draw();back_('[name=od-preset]:checked')}
     else if(d.chk){S[d.chk]=t.checked;save()}
     else if(d.line){pick[d.line]=t.value;draw();back_('[data-line]')}};
-  load().then(getPlan);setInterval(()=>{if(!document.hidden&&el.offsetParent)getPlan()},30*60000);
-  setInterval(()=>{const a=box.querySelector('.od-age span');if(a&&data&&!busy&&!document.hidden&&el.offsetParent)a.textContent=ageText();if(!S.auto||busy||host.fixed||document.hidden||!el.offsetParent||!data)return;if(Date.now()-Math.max(at,tried)>=(pro()?S.auto:Math.max(2,S.auto))*60000)load(true)},15000);
+  (host.demo?getPlan().then(()=>tour(0)):load().then(getPlan));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
+  setInterval(()=>{const a=box.querySelector('.od-age span');if(a&&data&&!busy&&!document.hidden&&box.offsetParent)a.textContent=ageText();if(!S.auto||busy||host.fixed||document.hidden||!box.offsetParent||!data)return;if(Date.now()-Math.max(at,tried)>=(pro()?S.auto:Math.max(2,S.auto))*60000)load(true)},15000);
   // back after a while: games may have started and prices aged
   let left0=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)left0=Date.now();else if(left0&&Date.now()-left0>5*60000&&data&&!scan&&!typing())draw()});
-  return{reload:()=>load(true)};
+  return{reload:()=>load(true),tour};
 };
 Object.assign(root.startOdds,api);
 })(typeof window!=='undefined'?window:globalThis);
