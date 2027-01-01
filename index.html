@@ -228,7 +228,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
 }
 /* ── DO THIS NEXT, and phone layouts ── */
 /* Not during the tour or the free course, which point at every tab */
-body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,body.cv #acc-tabs{display:none}
+body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,.nav-tab[data-tab=odds].off,body.cv #acc-tabs{display:none}
 .tab-pick{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--bdr2);font-size:14px;color:var(--tx)}.tab-pick:last-child{border-bottom:0}.tab-pick span:first-child{flex:1}
 #next-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:7px}#next-btn[hidden],.nav-tabs:has(.locked)~#next-btn{display:none}#next-btn~#auth-nav{margin-left:8px}#next-btn[hidden]~#auth-nav{margin-left:auto}
 #next-btn b{min-width:18px;padding:2px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:14px;text-align:center}
@@ -1727,7 +1727,7 @@ supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{
   const tab=document.querySelector('.nav-tab[data-tab="odds"]');
   let ok=false;
   if(session&&!COACHVIEW&&!READONLY){try{const{data}=await supa.rpc('is_coach');ok=data===true}catch(e){}}
-  tab.style.display=ok?'':'none';
+  tab.style.display=ok?'':'none';applyTabs();
   if(!ok&&tab.classList.contains('active'))showTab('dashboard');
 },0)});
 function renderOdds(){
@@ -4647,15 +4647,24 @@ if(COACHVIEW){
 
 // Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
 // Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
-const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn'};
-function hiddenTabs(){try{return JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t])}catch(e){return[]}}
-function applyTabs(){
-  const off=hiddenTabs();
-  Object.keys(TAB_PICKS).forEach(t=>document.querySelector(`.nav-tab[data-tab="${t}"]`).classList.toggle('off',off.includes(t)));
-  document.querySelector('.nav-tabs').classList.toggle('few',off.length>1);
-  document.getElementById('tab-picks').innerHTML=Object.entries(TAB_PICKS).map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
+// Odds is only there for coaches, and starts hidden until switched on here (mb_odds_on).
+const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn',odds:'Odds'};
+const _tabEl=t=>document.querySelector(`.nav-tab[data-tab="${t}"]`);
+function hiddenTabs(){
+  let off=[];try{off=JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t]&&t!=='odds')}catch(e){}
+  return localStorage.getItem('mb_odds_on')==='1'?off:off.concat('odds');
 }
-function setTabShown(t,on){localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t).concat(on?[]:t)));applyTabs()}
+function applyTabs(){
+  const off=hiddenTabs(),picks=Object.entries(TAB_PICKS).filter(([t])=>_tabEl(t).style.display!=='none');
+  Object.keys(TAB_PICKS).forEach(t=>_tabEl(t).classList.toggle('off',off.includes(t)));
+  document.querySelector('.nav-tabs').classList.toggle('few',picks.filter(([t])=>!off.includes(t)).length<3);
+  document.getElementById('tab-picks').innerHTML=picks.map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
+}
+function setTabShown(t,on){
+  if(t==='odds')localStorage.setItem('mb_odds_on',on?'1':'0');
+  else localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t&&x!=='odds').concat(on?[]:t)));
+  applyTabs();
+}
 applyTabs();
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
