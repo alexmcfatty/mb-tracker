@@ -224,7 +224,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
 /* ── DO THIS NEXT, and phone layouts ── */
-#next-card{margin-bottom:16px;border-left:2px solid var(--red)}
+#next-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:7px}#next-btn[hidden],.nav-tabs:has(.locked)~#next-btn{display:none}#next-btn~#auth-nav{margin-left:8px}#next-btn[hidden]~#auth-nav{margin-left:auto}
+#next-btn b{min-width:18px;padding:2px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:14px;text-align:center}
+#next-close{width:100%;margin-top:14px}#next-modal .modal-box{max-height:85vh;overflow-y:auto}@media(min-width:681px){#next-modal .modal-box{width:440px}}
 .nx-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--bdr2)}
 .nx-row:last-child{border-bottom:none;padding-bottom:0}
 .nx-txt{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--tx3)}.nx-txt b{display:block;color:var(--tx);font-size:14px}
@@ -276,6 +278,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
+<link rel="stylesheet" href="/look.css?v=1">
 </head>
 <body>
 
@@ -362,10 +365,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="nav-tab" data-tab="agent">Learn</div>
     <div class="nav-tab" data-tab="settings">Settings</div>
   </div>
+  <button type="button" class="btn btn-s btn-xs" id="next-btn" onclick="openNext()" hidden></button>
   <div id="auth-nav"></div>
 </nav>
 
-<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600">👁️ Viewing <span id="share-email"></span>'s results — read only</div>
+<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600"><i class="ic ic-eye"></i> Viewing <span id="share-email"></span>'s results — read only</div>
 
 <div class="content">
 
@@ -375,12 +379,12 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   <div id="onboarding" style="display:none">
     <div id="free-invite" class="card" style="max-width:560px;margin:0 auto 16px;text-align:center"><div style="font-weight:700;margin-bottom:4px">New to matched betting?</div><div style="font-size:12px;color:var(--tx3);margin-bottom:12px">A free step-by-step walkthrough inside our tracker.</div><a class="btn btn-p" href="join/" style="text-decoration:none;display:inline-block">Make your first profit</a></div>
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
-      <div style="font-size:32px;margin-bottom:12px">🎯</div>
+      <div style="font-size:32px;margin-bottom:12px" class="ic-tile"><i class="ic ic-target"></i></div>
       <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Matched Betting Tracker</div>
       <div style="font-size:13px;color:var(--tx3);margin-bottom:28px;line-height:1.6">Track your promo bets, bonus bets, and non-promo bets in one place. See your real P&amp;L, extraction rate, and EV over time.</div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:28px;text-align:left">
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">📥</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-in"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Have existing data?</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Import a JSON export from this app or ask whoever shared this with you for a data file.</div>
@@ -388,7 +392,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
           </div>
         </div>
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">⚙️</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-set"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Starting fresh?</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Set up your bookies and promo types in Settings, then start logging bets.</div>
@@ -396,7 +400,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
           </div>
         </div>
         <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
-          <div style="font-size:18px;min-width:28px">📝</div>
+          <div style="font-size:18px;min-width:28px"><i class="ic ic-pen"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Log your first bet</div>
             <div style="font-size:12px;color:var(--tx3);margin-bottom:10px">Head to the Log Bet tab to record a promo or non-promo bet.</div>
@@ -409,7 +413,6 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
   <!-- Main dashboard — shown when data exists -->
   <div id="dashboard-main">
-    <div class="card" id="next-card" style="display:none"></div>
     <div class="stats-grid" id="stats-grid"></div>
     <div id="luck-line"></div>
     <div class="charts-grid">
@@ -434,7 +437,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   <div class="card section">
     <h2>Log Bet</h2>
     <div style="margin-bottom:12px">
-      <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()">📷 Scan slip</button>
+      <button class="btn btn-s btn-sm" id="scan-btn" onclick="document.getElementById('scan-file').click()"><i class="ic ic-cam"></i> Scan slip</button>
       <span style="margin-left:8px;font-size:11px;color:var(--tx3,#8a93a0)">Beta: be ready to adjust</span>
       <input type="file" id="scan-file" accept="image/*" style="display:none" onchange="scanSlip(this)">
       <div id="scan-msg" style="display:none;margin-top:8px;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--bg3,#1e2530)"></div>
@@ -705,10 +708,10 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 
     <!-- Video library row -->
     <div style="margin-bottom:12px">
-      <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">📹 Learning Resources</div>
+      <div style="font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Learning resources</div>
       <div id="learn-cp-row" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <div id="learn-video-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')">🎯 Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()">🎯 Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')">🎯 Use the calculator</button></div>
+      <div id="learn-practice-row" style="margin-top:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startValidGame')"><i class="ic ic-check"></i> Is this bet valid?</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openPractice()"><i class="ic ic-target"></i> Pick the lay</button><button class="btn btn-s btn-sm" style="flex-shrink:0" onclick="openGame('startCalcGame')"><i class="ic ic-calc"></i> Use the calculator</button></div>
       <div id="learn-tour-row" style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="openTour()">Show me around</button></div>
     </div>
 
@@ -754,9 +757,9 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="acc-hdr" onclick="toggleAcc('appearance')"><span>Appearance</span><span class="acc-chev">▼</span></div>
     <div class="acc-body" style="display:none">
       <div style="display:flex;align-items:center;gap:12px">
-        <span style="font-size:13px;color:var(--tx)">🌙 Dark</span>
+        <span style="font-size:13px;color:var(--tx)"><i class="ic ic-moon"></i> Dark</span>
         <label class="toggle"><input type="checkbox" id="theme-toggle" onchange="setTheme(this.checked)"><span class="ts"></span></label>
-        <span style="font-size:13px;color:var(--tx)">☀️ Light</span>
+        <span style="font-size:13px;color:var(--tx)"><i class="ic ic-sun"></i> Light</span>
       </div>
     </div>
   </div>
@@ -766,8 +769,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="acc-body" style="display:none">
       <p style="font-size:12px;color:var(--tx5);margin-bottom:12px">Controls how pending bonuses look in the Bonuses tab.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <button id="btn-method-lay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('lay')">🎯 Lay (Betfair)</button>
-        <button id="btn-method-nolay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('nolay')">🏇 No Lay</button>
+        <button id="btn-method-lay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('lay')"><i class="ic ic-target"></i> Lay (Betfair)</button>
+        <button id="btn-method-nolay" class="btn btn-sm btn-s" style="min-width:130px;font-size:13px;padding:10px 18px" onclick="setBonusTurnoverMethod('nolay')"><i class="ic ic-coin"></i> No Lay</button>
       </div>
       <div id="bonus-method-desc" style="font-size:12px;color:var(--tx5)"></div>
     </div>
@@ -974,6 +977,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- TO DO: opens from the button at the top of every tab -->
+<div class="modal" id="next-modal" onclick="if(event.target===this||event.target.closest('button'))closeNext()" onkeydown="if(event.key==='Escape')closeNext()">
+  <div class="modal-box" role="dialog" aria-label="To do"><div id="next-card"></div><button type="button" class="btn btn-s" id="next-close">Close</button></div>
+</div>
 
 <!-- AUTH MODAL -->
 <div class="modal" id="auth-modal">
@@ -1450,7 +1458,7 @@ function renderDashboard(){
   const hasData=bets.length>0||bonuses.length>0;
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
-  if(!hasData)return;
+  if(!hasData){document.getElementById('next-btn').hidden=true;return}
   const nonVoid=bets.filter(b=>b.result!=='Void');
   const totalBets=nonVoid.length;
   const betP=bets.reduce((s,b)=>s+betPnl(b),0);
@@ -1576,16 +1584,26 @@ function nextSteps(bets,bonuses,cfg){
   return out;
 }
 function renderNext(bets,bonuses,cfg){
-  const el=document.getElementById('next-card');if(!el)return;
-  if(READONLY){el.style.display='none';return}
+  const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
+  if(READONLY){pill.hidden=true;return}
   const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
   const rows=nextSteps(bets,bonuses,cfg);
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
-  let h='<div class="slabel" style="margin-bottom:2px">Do this next</div>';
+  pill.hidden=false;pill.innerHTML='To do'+(rows.length?`<b>${rows.length}</b>`:'');
+  let h='<h3 style="margin-bottom:2px">Do this next</h3>';
   h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
   if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
-  el.innerHTML=h;el.style.display='block';
+  el.innerHTML=h;
 }
+function refreshNext(){
+  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
+  if(bets.length||bonuses.length)renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
+  else document.getElementById('next-btn').hidden=true;
+}
+// The bet and bonus lists redraw after every change, so the number follows them. The short wait makes one count out of several redraws.
+let _nextT;const queueNext=()=>{clearTimeout(_nextT);_nextT=setTimeout(refreshNext,200)};
+function openNext(){refreshNext();document.getElementById('next-modal').classList.add('open');document.getElementById('next-close').focus()}
+function closeNext(){document.getElementById('next-modal').classList.remove('open')}
 function nextGo(where,cat){
   showTab('logbet');setBetCat(cat);
   const s=document.getElementById('bet-search');if(s&&s.value){s.value='';}
@@ -1948,18 +1966,19 @@ function editBet(id){
   const typeVal=b.betCategory==='promo'?(promos.find(p=>p.id===b.promoId)?.name||''):(b.nonPromoType||'');
   window._editR[id]=b.result;
   const rColors={Win:'#22b573',Loss:'#ff4d40',Bonus:'#2f86ff',Void:'#8b9097',Pending:'#2f86ff'};
-  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}</button>`;
+  const rbtn=(r)=>`<button class="btn btn-xs" id="edr-${esc(id)}-${r}" onclick="selEditR('${ej(id)}','${r}')" style="border:2px solid ${r===b.result?rColors[r]:'#334155'};color:${r===b.result?rColors[r]:'#7a8088'};background:${r===b.result?rColors[r]+'22':'transparent'}">${r[0]}<span class="ed-w">${r.slice(1)}</span></button>`;
   const tr=document.getElementById('bet-row-'+id);if(!tr)return;
+  tr.classList.add('bc-edit');
   tr.innerHTML=`
     <td></td>
-    <td><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
-    <td><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
-    <td><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
+    <td data-l="Date"><input class="inp-sm" type="date" id="ed-date-${esc(id)}" value="${esc(b.date)}" style="width:100px"></td>
+    <td data-l="Bookie"><input class="inp-sm" type="text" id="ed-bookie-${esc(id)}" value="${esc(bkVal)}" list="bookie-datalist" autocomplete="off" style="width:90px"></td>
+    <td data-l="Type"><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
     <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
     <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
     <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
-    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">✓</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">✗</button><button class="btn btn-d btn-xs" onclick="deleteBet('${ej(id)}')">🗑</button></div></td>`;
+    <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">Save</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">Cancel</button><button class="btn btn-d btn-xs" aria-label="Delete this bet" onclick="deleteBet('${ej(id)}')"><i class="ic ic-bin"></i></button></div></td>`;
 }
 function selEditR(id,r){
   window._editR[id]=r;
@@ -2092,6 +2111,7 @@ function renderTodayBets(){
 }
 
 function renderPendingBets(){
+  queueNext();
   const el=document.getElementById('pending-bets-list');if(!el)return;
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
   let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
@@ -2262,6 +2282,7 @@ function addDepositMatch(){
 }
 
 function renderBonuses(){
+  queueNext();
   renderOffers();
   updateBonusMethodUI();
   refreshCalcBalanceField();
@@ -3800,7 +3821,7 @@ function renderBalances(){
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','deposit')" style="color:var(--up)">＋ Dep</button>
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','withdraw')" style="color:var(--down)">－ With</button>
           <button class="btn btn-s btn-xs" onclick="balInline('${ej(b.id)}','set')" style="color:var(--ev)">Set</button>
-          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">${expanded?'History ▼':'History ▶'}</button>
+          <button class="btn btn-s btn-xs" onclick="balToggleTxns('${ej(b.id)}')">History <i class="ic ic-chev${expanded?' open':''}"></i></button>
         </div>
       </div>
       ${b.bets>0||b.dmFace>0?`<div style="display:flex;gap:16px;flex-wrap:wrap;padding:7px 0 2px;font-size:11px;border-top:1px solid var(--bdr2);margin-top:8px">
