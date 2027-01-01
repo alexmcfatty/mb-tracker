@@ -1340,8 +1340,16 @@ function badge(r){const m={Win:'bw',Loss:'bl2',Bonus:'bb',Void:'bv',Pending:'bp'
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 // For a record's id inside a button's own code, such as onclick="editBet('...')": esc() alone isn't enough there. Normal ids come out unchanged
 function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
-function bkName(id){const b=ls(K.bookies,[]).find(x=>x.id===id);return b?(b.alias||b.name):'?'}
-function prName(id){const p=ls(K.promos,[]).find(x=>x.id===id);return p?p.name:'?'}
+// Looks a bookie or promo up by id for display. The list is only re-read when it has changed, because reading it
+// again for every bet is slow. Read only: to change a record, use ls() and ss().
+const _byId={};
+function findById(k,id){
+  const raw=localStorage.getItem(k);let c=_byId[k];
+  if(!c||c.raw!==raw){c=_byId[k]={raw,m:new Map()};ls(k,[]).forEach(x=>{if(!c.m.has(x.id))c.m.set(x.id,x)})}
+  return c.m.get(id);
+}
+function bkName(id){const b=findById(K.bookies,id);return b?(b.alias||b.name):'?'}
+function prName(id){const p=findById(K.promos,id);return p?p.name:'?'}
 function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800)}
 function betPnl(b){if(b.result==='Win')return(b.fixedOdds-1)*b.stake;if(b.result==='Loss')return b.betCategory==='bonus'?0:-b.stake;if(b.result==='Bonus')return-b.stake;return 0}
 function applyBetPnlToBalance(bet,mult){
@@ -1383,9 +1391,8 @@ function balancesWithBonuses(saved,savedBonuses){
   return out;
 }
 function betEV(b,cfg){
-  const c=cfg||ls(K.settings,DEF_SETTINGS);
   if(b.betCategory==='non-promo'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
-  const pr=ls(K.promos,[]).find(p=>p.id===b.promoId);
+  const pr=findById(K.promos,b.promoId);
   if(pr&&pr.evMode==='formula'){if(b.fixedOdds&&b.bsp)return(b.fixedOdds/b.bsp-1)*b.stake;return null}
   return(pr&&pr.ev?pr.ev/100:0)*b.stake;
 }
@@ -1532,7 +1539,7 @@ const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','m
 // or their unsent changes would count as this person's and be saved over their settings.
 let _tabFor=null;
 function _forget(){
-  _unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
+  _dashKey=null;_unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
   _agentHistory=[];_studentProfile='';
 }
 function claimDevice(id){
@@ -1815,12 +1822,12 @@ supa.auth.onAuthStateChange(async(event,session)=>{
   if(event==='USER_UPDATED'){
     document.getElementById('invite-modal').classList.remove('open');
     toast('Account activated — welcome!','ok');
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();setupRealtimeSync();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard(true);maybeFreeMode();setupRealtimeSync();
   }else if(event==='INITIAL_SESSION'&&_syncUser){
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();setupRealtimeSync();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard(true);maybeFreeMode();setupRealtimeSync();
   }else if(event==='SIGNED_IN'){
     toast('Syncing your data…','info');
-    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard();maybeFreeMode();
+    await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard(true);maybeFreeMode();
     toast('Data loaded','ok');
     setupRealtimeSync();
   }
@@ -1973,18 +1980,30 @@ function renderChart2(){
   }
 }
 function setChart2(mode){window._chart2Mode=mode;renderChart2();}
-function renderDashboard(){
+// Everything the dashboard is drawn from. Opening the app draws it straight away, then again once the account has loaded:
+// with ifChanged, that second time is skipped when the load brought nothing new.
+let _dashKey=null;
+function _dashFrom(){return [K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k)).concat(today(),READONLY,COACHVIEW,document.body.classList.contains('cv-edit'),!!document.getElementById('tab-course'))}
+// Sorts a list into groups once, instead of going through all of it again for every month or day
+function groupBy(list,key){const g=new Map();list.forEach(x=>{const k=key(x);if(k===null)return;const l=g.get(k);if(l)l.push(x);else g.set(k,[x])});return g}
+// Reading a date is slow and most bets share theirs with others, so each different one is read once
+function oncePer(f){const m=new Map();return x=>{if(!m.has(x))m.set(x,f(x));return m.get(x)}}
+function renderDashboard(ifChanged){
+  const from=_dashFrom();
+  if(ifChanged===true&&_dashKey&&from.every((x,i)=>x===_dashKey[i]))return;
+  _dashKey=null;
   const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg={...DEF_SETTINGS,...ls(K.settings,{})};
   const hasData=bets.length>0||bonuses.length>0;
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
   if(!hasData){document.getElementById('next-btn').hidden=true;return}
+  const evs=new Map(bets.map(b=>[b,betEV(b)||0])),ev1=b=>evs.get(b),adj=ls(K.adj,[]);
   const nonVoid=bets.filter(b=>b.result!=='Void');
   const totalBets=nonVoid.length;
   const betP=bets.reduce((s,b)=>s+betPnl(b),0);
   const completed=bonuses.filter(b=>b.result!=='Pending');
   const bonusP=completed.reduce((s,b)=>s+bonusPnl(b),0);
-  const adjTotal=ls(K.adj,[]).reduce((s,a)=>s+a.amount,0);
+  const adjTotal=adj.reduce((s,a)=>s+a.amount,0);
   const total=betP+bonusP+adjTotal+(cfg.profitOffset||0);
   const triggers=nonVoid.filter(b=>b.result==='Bonus').length;
   const trigR=totalBets?triggers/totalBets*100:0;
@@ -1995,9 +2014,8 @@ function renderDashboard(){
   const pending=bets.filter(b=>b.result==='Pending').length;
   const bonusCash=bonuses.filter(b=>b.result==='Pending').reduce((s,b)=>s+b.bonusAmount,0);
 
-  const promos=ls(K.promos,[]);
   const dmEV=depositEV(bonuses,dmR);
-  const totalEV=nonVoid.reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)+dmEV;
+  const totalEV=nonVoid.reduce((s,b)=>s+ev1(b),0)+dmEV;
   document.getElementById('stats-grid').innerHTML=`
     <div class="stat"><div class="stat-lbl">Total Profit</div><div class="stat-val ${clr(total)}">${fmt$(total)}</div></div>
     <div class="stat"><div class="stat-lbl">Total EV</div><div class="stat-val am">${fmt$(totalEV)}</div></div>
@@ -2007,25 +2025,24 @@ function renderDashboard(){
   `;
 
   renderNext(bets,bonuses,cfg);
-  renderLuck(bets,bonuses,extR);
+  renderLuck(bets,bonuses,extR,ev1);
 
   // Monthly chart — all months with data
-  const allDates=[...bets.map(b=>b.date),...bonuses.map(b=>b.createdAt),...ls(K.adj,[]).map(a=>a.date)].filter(Boolean);
+  const settled=completed.map(b=>({b,at:bonWhen(b)}));
+  const allDates=[...new Set([...bets.map(b=>b.date),...bonuses.map(b=>b.createdAt),...adj.map(a=>a.date)])].filter(Boolean);
   let mon=[];
   if(allDates.length){
-    const minD=new Date(Math.min(...allDates.map(d=>+new Date(d)).filter(Number.isFinite)));
+    const minD=new Date(allDates.map(d=>+new Date(d)).filter(Number.isFinite).reduce((a,b)=>Math.min(a,b),Infinity));
     const now=new Date();
     let cur=new Date(minD.getFullYear(),minD.getMonth(),1);
+    const monthOf=oncePer(d=>{const dd=new Date(d);return dd.getFullYear()+'-'+dd.getMonth()});
+    const mbs=groupBy(bets,b=>b.date?monthOf(b.date):null),mas=groupBy(bonuses,b=>monthOf(b.createdAt)),mns=groupBy(settled,x=>monthOf(x.at)),mjs=groupBy(adj,a=>monthOf(a.date+'T00:00:00'));
     while(cur<=now){
-      const y=cur.getFullYear(),m=cur.getMonth();
-      const mb=bets.filter(b=>{if(!b.date)return false;const dd=new Date(b.date);return dd.getFullYear()===y&&dd.getMonth()===m});
-      const ma=bonuses.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===y&&dd.getMonth()===m});
-      const mn=bonuses.filter(b=>{const dd=new Date(bonWhen(b));return b.result!=='Pending'&&dd.getFullYear()===y&&dd.getMonth()===m});
+      const y=cur.getFullYear(),m=cur.getMonth(),k=y+'-'+m,mb=mbs.get(k)||[];
       const cashP=mb.reduce((s,b)=>s+betPnl(b),0);
-      const bonP=mn.reduce((s,b)=>s+bonusPnl(b),0);
-      const adjP=ls(K.adj,[]).filter(a=>{const dd=new Date(a.date+'T00:00:00');return dd.getFullYear()===y&&dd.getMonth()===m}).reduce((s,a)=>s+a.amount,0);
-      const promos=ls(K.promos,[]);
-      const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)+depositEV(ma,dmR);
+      const bonP=(mns.get(k)||[]).reduce((s,x)=>s+bonusPnl(x.b),0);
+      const adjP=(mjs.get(k)||[]).reduce((s,a)=>s+a.amount,0);
+      const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>s+ev1(b),0)+depositEV(mas.get(k)||[],dmR);
       const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
       mon.push({lbl,total:cashP+bonP+adjP,ev});
       cur=new Date(y,m+1,1);
@@ -2048,18 +2065,17 @@ function renderDashboard(){
   });
 
   // Build chart2 data and store on window for toggle
-  const promos2=ls(K.promos,[]);
-  function dayEV(db){return db.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)}
+  function dayEV(db){return db.filter(b=>b.result!=='Void').reduce((s,b)=>s+ev1(b),0)}
   // Rolling 30-day, counted back from today's date
   const todayUTC=today();
   const days30=Array.from({length:30},(_,i)=>{const d=new Date(todayUTC+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(29-i));return d.toISOString().split('T')[0]});
+  const betsOn=groupBy(bets,b=>b.date),settledOn=groupBy(settled,x=>x.b.createdAt?_localDay(x.at):null),arrivedOn=groupBy(bonuses,b=>b.createdAt?_localDay(b.createdAt):null);
   window._roll30=days30.map(ds=>{
-    const db=bets.filter(b=>b.date===ds);
-    const db2=bonuses.filter(b=>b.createdAt&&b.result!=='Pending'&&_localDay(bonWhen(b))===ds);
-    const adjD=ls(K.adj,[]).filter(a=>a.date===ds).reduce((s,a)=>s+a.amount,0);
-    const profit=db.reduce((s,b)=>s+betPnl(b),0)+db2.reduce((s,b)=>s+bonusPnl(b),0)+adjD;
+    const db=betsOn.get(ds)||[],db2=settledOn.get(ds)||[];
+    const adjD=adj.filter(a=>a.date===ds).reduce((s,a)=>s+a.amount,0);
+    const profit=db.reduce((s,b)=>s+betPnl(b),0)+db2.reduce((s,x)=>s+bonusPnl(x.b),0)+adjD;
     const lbl=new Date(ds+'T00:00:00Z').toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
-    return{lbl,profit,ev:dayEV(db)+depositEV(bonuses.filter(b=>b.createdAt&&_localDay(b.createdAt)===ds),dmR)};
+    return{lbl,profit,ev:dayEV(db)+depositEV(arrivedOn.get(ds)||[],dmR)};
   });
   // Cumulative (all-time by month) — seed with profitOffset so final value matches total profit
   let cumP=cfg.profitOffset||0,cumEV=0;
@@ -2068,7 +2084,9 @@ function renderDashboard(){
   renderChart2();
 
   // Recent bets
-  const recent=[...bets].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,20);
+  const madeAt=new Map(bets.map(b=>[b,new Date(b.createdAt)]));
+  const recent=[...bets].sort((a,b)=>madeAt.get(b)-madeAt.get(a)).slice(0,20);
+  if(document.getElementById('chart-monthly').offsetWidth)_dashKey=from;   // drawn out of sight, charts have no size, so draw again
   const el=document.getElementById('recent-bets');
   if(!recent.length){el.innerHTML='<div class="empty">No bets logged yet</div>';return}
   let _rs=0,_rl=null;
@@ -2095,10 +2113,11 @@ function nextSteps(bets,bonuses,cfg){
   const noBsp=bets.filter(b=>b.betCategory==='non-promo'&&!b.bsp&&b.result!=='Pending'&&b.result!=='Void'&&b.date&&_daysSince(b.date)<=14);
   if(noBsp.length)out.push({t:_plural(noBsp.length,'non-promo')+' missing a BSP',d:'Without it the bet counts as no EV.',btn:'Add',go:"nextGo('history','non-promo')"});
   // Same rule and colours as Promos vs Non-Promos on the Data tab, for bookies used in the last two weeks
+  const at=groupBy(bets.filter(b=>b.result!=='Void'),b=>b.bookieId),since=oncePer(_daysSince);
   const behind=ls(K.bookies,[]).filter(k=>k.active).map(k=>{
-    const x=bets.filter(b=>b.bookieId===k.id&&b.result!=='Void');
+    const x=at.get(k.id)||[];
     const p=x.filter(b=>b.betCategory==='promo').length,n=x.filter(b=>b.betCategory==='non-promo').length;
-    return{k,gap:p-n,ok:!p||n/p>=0.95,live:x.some(b=>b.date&&_daysSince(b.date)<=14)};
+    return{k,gap:p-n,ok:!p||n/p>=0.95,live:x.some(b=>b.date&&since(b.date)<=14)};
   }).filter(r=>!r.ok&&r.live).sort((x,y)=>y.gap-x.gap);
   if(behind.length&&!cfg.cpDone)out.push({t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+_plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'.',btn:'Log one',go:"nextGo('log','non-promo')"});
   return out;
@@ -2142,17 +2161,17 @@ function askCheckpoint(){
 }
 // One plain sentence on profit against EV. Settled bets only, with unused bonus bets counted at the student's own conversion
 // rate, because EV already counts them. The range is what the odds alone would throw up about 2 times in 3 (1x) or 19 in 20 (2x).
-function luckOf(bets,bonuses,extR){
+function luckOf(bets,bonuses,extR,ev1=b=>betEV(b)||0){
   const done=bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void'&&b.fixedOdds>1&&b.stake>0);
   const r=(extR||0)/100;
   const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+bonuses.filter(b=>b.result==='Pending'||b.result==='Cleared').reduce((s,b)=>s+(b.sourceType==='deposit_match'?depositVal(b,r):(+b.bonusAmount||0)*r),0);   // no result to go on, so worth what a bonus usually is: neither good nor bad luck
-  const ev=done.reduce((s,b)=>s+(betEV(b)||0),0)+depositEV(bonuses,r);
+  const ev=done.reduce((s,b)=>s+ev1(b),0)+depositEV(bonuses,r);
   const sd=Math.sqrt(done.reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
   return{n:done.length,diff:got-ev,sd};
 }
-function renderLuck(bets,bonuses,extR){
+function renderLuck(bets,bonuses,extR,ev1){
   const el=document.getElementById('luck-line');if(!el)return;
-  const{n,diff,sd}=luckOf(bets,bonuses,extR);
+  const{n,diff,sd}=luckOf(bets,bonuses,extR,ev1);
   if(n<10||!sd){el.textContent='';return}
   const amt='$'+Math.abs(Math.round(diff)).toLocaleString('en-AU'),z=Math.abs(diff)/sd,on='over '+n.toLocaleString('en-AU')+' settled bets';
   const lead=Math.abs(diff)<1?'You are right on what your bets are worth on average':`You are <b>${amt} ${diff<0?'behind':'ahead of'}</b> what your bets are worth on average`;
@@ -3307,9 +3326,12 @@ function renderMonthlyData(bets,bonuses,cfg,arrived){
   const months=[];
   let d=new Date(minD.getFullYear(),minD.getMonth(),1);
   while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:d.toLocaleDateString('en-AU',{month:'short',year:'numeric'})});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  // Sort everything into months once, instead of going through every bet for every month
+  const byMonth=(list,f)=>{const g={};list.forEach(b=>{const dd=new Date(f(b)),k=dd.getFullYear()+'-'+dd.getMonth();(g[k]=g[k]||[]).push(b)});return g};
+  const betsIn=byMonth(bets,b=>b.date),bonusesIn=byMonth(bonuses,bonWhen);
   const rows=months.map(mo=>{
-    const mb=bets.filter(b=>{const dd=new Date(b.date);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m});
-    const mn=bonuses.filter(b=>{const dd=new Date(bonWhen(b));return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m&&b.result!=='Pending'&&b.result!=='Cleared'});
+    const mb=betsIn[mo.y+'-'+mo.m]||[];
+    const mn=(bonusesIn[mo.y+'-'+mo.m]||[]).filter(b=>b.result!=='Pending'&&b.result!=='Cleared');
     const nv=mb.filter(b=>b.result!=='Void');
     const dmE=depositEV(arrived.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m}),dmR);
     if(!nv.length&&!mn.length&&!dmE)return null;
