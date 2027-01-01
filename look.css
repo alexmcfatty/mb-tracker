@@ -4,12 +4,12 @@
   --tx:#f6f7f9;--tx2:#d9dce1;--tx3:#aab0ba;--tx4:#969ca7;--tx5:#868c97;--red:#ff4a3d;
   --card:linear-gradient(180deg,#1b1e24,#14161b);--line:#ffffff12;--glass:#101217d9;--soft:#ffffff12;--soft2:#ffffff1f;
   --main:linear-gradient(180deg,#ffffff,#d5d9e0);--on-main:#0b0c0e;--main-sh:inset 0 1px 0 #fff,0 1px 2px #0008,0 6px 18px -6px #ffffff2e;
-  --shadow:inset 0 1px 0 #ffffff0d,0 1px 2px #0006,0 14px 34px -18px #000c;--pop:0 30px 80px -10px #000d,0 0 0 1px #ffffff14}
+  --shadow:inset 0 1px 0 #ffffff0d,0 1px 2px #0006,0 14px 34px -18px #000c;--tw-sh:#ffffff40;--pop:0 30px 80px -10px #000d,0 0 0 1px #ffffff14}
 body.light{--bg:#f3f4f7;--surf:#ffffff;--surf2:#f1f3f6;--bdr:#dcdfe5;--bdr2:#e9ebef;--hover:#f3f4f7;--inp:#f7f8fa;--sel-opt:#fff;--row-alt:#0b0c0e05;
   --tx:#0d0f13;--tx2:#262a31;--tx3:#4a5059;--tx4:#5b616b;--tx5:#686e78;--red:#e5281b;
   --card:#fff;--line:#0b0c0e14;--glass:#ffffffe0;--soft:#0b0c0e0d;--soft2:#0b0c0e17;
   --main:linear-gradient(180deg,#2b2f37,#0d0f13);--on-main:#fff;--main-sh:inset 0 1px 0 #ffffff33,0 1px 2px #0003,0 8px 18px -8px #0006;
-  --shadow:0 1px 2px #0b0c0e0a,0 10px 28px -16px #0b0c0e2e;--pop:0 30px 70px -14px #0b0c0e59,0 0 0 1px #0b0c0e14}
+  --shadow:0 1px 2px #0b0c0e0a,0 10px 28px -16px #0b0c0e2e;--tw-sh:#0b0c0e38;--pop:0 30px 70px -14px #0b0c0e59,0 0 0 1px #0b0c0e14}
 body,body.light{background:var(--bg);-webkit-font-smoothing:antialiased}
 body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(620px 380px at 88% -90px,#ff4a3d24,transparent 70%),radial-gradient(760px 460px at 0 -140px,#4d7dff21,transparent 70%)}
 body.light:before{opacity:.55}
@@ -80,6 +80,7 @@ body :is(.fc-list li,.fx-gets) i{border-radius:9px}body .fx-call{border-radius:1
 
 /* ── Pop-ups ── */
 .modal{background:#05060899;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.light .pcard{background:var(--card);box-shadow:var(--shadow)}
 body.light .modal{background:#0b0c0e59}
 .mbox,.modal-box{background:var(--surf);border:0;border-radius:24px!important;box-shadow:var(--pop);padding:24px}
 .modal.open>*{animation:pop-in .22s cubic-bezier(.2,.9,.3,1.1)}
@@ -198,6 +199,16 @@ body.light .modal{background:#0b0c0e59}
   #tab-balances .content>div:first-child{flex-direction:column-reverse}#total-outlay-box{align-items:flex-start!important}
   #tab-balances>.content{padding-left:0;padding-right:0}#tab-balances .btn-xs{padding:9px 12px}
   #bal-search{max-width:none!important;flex:1 0 100%}
+  /* Balance and bonus histories use the same cards as bets */
+  .tx-cards tr,.bh-cards tr{position:relative}.tx-cards tr{padding-right:66px}.tx-cards .bc-act{position:absolute;right:12px;top:12px}.tx-cards .tx-note{flex:1 0 100%;overflow-wrap:anywhere}.tx-cards .tx-note:empty{display:none}
+  .bh-cards .bc-none{display:none}.bh-cards .bc-name{order:-3;flex:1}.bh-cards td:first-child{order:-2;text-align:right;white-space:nowrap;color:var(--tx3)}.bh-cards tr:before{content:"";order:-1;flex-basis:100%;margin-bottom:-6px}.bh-cards tr:after{content:"";order:1;flex-basis:100%;margin-bottom:-6px}.bh-cards .bc-act{display:flex;gap:8px;flex:1}.bh-cards .bc-act .btn{flex:1}
+  /* Batch entry: one small form per bet */
+  #batch-table,#batch-table tbody{display:block}#batch-table thead{display:none}
+  #batch-table tr{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px 10px;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+  #batch-table td{display:block;padding:0;border:0;grid-column:span 2}#batch-table td:is([data-l=Date],[data-l=Bookie]){grid-column:span 3}#batch-table td[data-l=Type]{grid-column:1/-1}
+  #batch-table td[data-l]:before{content:attr(data-l);display:block;margin-bottom:5px;color:var(--tx4);font-size:12px;font-weight:600}#batch-table .inp-sm{width:100%!important;min-height:46px!important;font-size:16px}
+  #batch-table td:first-child{position:absolute;right:6px;top:2px;z-index:1}#batch-table td:first-child button{width:40px;height:34px;font-size:20px!important}
+  .fg-wide{grid-column:1/-1}.promo-row>input[type=text]{flex:1 0 100%!important}.promo-row>:last-child{margin-left:auto}
   /* Editing a bet: a proper form, one labelled box above the next */
   .bet-cards tr.bc-edit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;padding:15px 14px;border-color:color-mix(in srgb,var(--ev) 45%,transparent)}
   .bc-edit td{grid-column:span 2;width:auto!important}.bc-edit td:first-child{display:none}.bc-edit td:is([data-l=Date],[data-l=Bookie]){grid-column:span 3}.bc-edit td:is([data-l=Type],.bc-wide,.bc-act){grid-column:1/-1}
@@ -210,4 +221,6 @@ body.light .modal{background:#0b0c0e59}
   .preset-btn{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:359px){#auth-nav .btn,#next-btn{padding-left:10px;padding-right:10px}.nav-brand{font-size:10px!important}#next-btn~#auth-nav{margin-left:2px}}
+/* A table wider than its card fades at the edge that has more, so it's clear it slides */
+@media(max-width:900px){.tw{background:linear-gradient(90deg,var(--tw-bg,var(--surf)) 30%,transparent) left/40px 100% no-repeat local,linear-gradient(270deg,var(--tw-bg,var(--surf)) 30%,transparent) right/40px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,var(--tw-sh),transparent) left/16px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--tw-sh),transparent) right/16px 100% no-repeat scroll}}
+@media(max-width:359px){.stat-val{font-size:16px}#batch-table td:is([data-l=Date],[data-l=Bookie]){grid-column:1/-1!important}.srow{gap:7px}.srow .btn-d{padding-left:10px;padding-right:10px}#auth-nav .btn,#next-btn{padding-left:10px;padding-right:10px}.nav-brand{font-size:10px!important}#next-btn~#auth-nav{margin-left:2px}}
