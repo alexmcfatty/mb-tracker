@@ -335,7 +335,7 @@ function save(){
   bets=bets.filter(b=>!go.includes(b)&&!over.includes(b));open=null;
   photos=photos.filter(p=>p.state!=='done'||bets.some(b=>b.photo===p)||(URL.revokeObjectURL(p.url),false));
   memo=null;   // the list must see what was just saved
-  renderTodayBets();renderPendingBets();renderDashboard();if(back.length||spend.length)renderBonuses();
+  renderTodayBets();renderPendingBets();(window.redrawHome||renderDashboard)();if(back.length||spend.length)renderBonuses();
   const left=bets.filter(b=>wanted(b)).length,busy=photos.some(p=>p.state!=='done');
   toast(go.length+' bet'+(go.length===1?'':'s')+' saved'+(left?'. '+left+' still to check':''));
   if(!left&&!busy&&!asking().length&&!byHandOnly().length)close();else{$('sl-list').scrollTop=0;draw()}
