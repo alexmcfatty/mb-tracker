@@ -142,6 +142,7 @@ body.light .modal{background:#0b0c0e59}
 #learn-video-row>div{width:172px!important;border-radius:16px!important;border-color:var(--line)!important;background:var(--card)!important}
 #learn-video-row>div>div:first-child{height:96px!important;font-size:0!important;background:radial-gradient(160px 90px at 80% 0,#ff4a3d4d,transparent),radial-gradient(180px 110px at 0 100%,#4d7dff47,transparent),var(--surf2)!important}
 #learn-video-row>div>div:first-child:before{content:'';width:42px;height:42px;border-radius:50%;box-shadow:0 6px 18px -4px #0009;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230b0c0e'%3E%3Cpath d='M9 6.500v11l9-5.500z'/%3E%3C/svg%3E") center/24px no-repeat,#fff}
+#learn-video-row>.none{width:100%!important;padding:14px 16px;border:1px solid var(--line)}#learn-switch{display:none}
 #agent-setup{background:var(--card)!important;border-color:var(--line)!important;border-radius:18px!important}
 .data-section h3{text-transform:none;letter-spacing:0;font-size:16px;font-weight:700;color:var(--tx)}
 .profit-col{border-left-width:1px}
@@ -152,6 +153,7 @@ body.light .modal{background:#0b0c0e59}
   :is(.nav,.header){flex-wrap:nowrap!important;padding:calc(env(safe-area-inset-top) + 9px) 14px 9px!important}
   :is(.nav-brand,.logo){margin-right:auto!important;font-size:12.5px!important}
   :is(.nav-tabs,.vtabs){position:fixed;z-index:120;left:0;right:0;bottom:0;margin:0!important;gap:0;justify-content:space-around;overflow:visible;padding:7px 4px calc(env(safe-area-inset-bottom) + 7px);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border-top:1px solid var(--line);display:flex}
+  body.typing :is(.nav-tabs,.vtabs){opacity:0;visibility:hidden;pointer-events:none}
   :is(.nav-tab,.vtab){flex:1 1 0;min-width:0;flex-direction:column;gap:4px;padding:6px 0 5px!important;font-size:11px!important;border-radius:14px;justify-content:center;white-space:nowrap}
   :is(.nav-tab,.vtab):before{width:22px;height:22px}
   :is(.nav-tab,.vtab).active,:is(.nav-tab,.vtab):hover{background:none}:is(.nav-tab,.vtab).active{color:var(--tx)}
@@ -178,12 +180,23 @@ body.light .modal{background:#0b0c0e59}
   .bet-cards tr{margin:0 0 9px;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--soft)!important}
   .bet-cards tr:last-child{margin-bottom:0}
   /* The BSP box, Set and Edit share one line under the bet */
-  .bet-cards .bc-set{flex:1 1 calc(100% - 90px)}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
+  .bet-cards .bc-set{flex:1 1 0}
+  /* The BSP box, Set and Edit always start their own line together */
+  .bet-cards tr:not(.bc-edit):has(.bc-set):after{content:"";order:1;flex-basis:100%;margin-bottom:-6px}.bet-cards tr:not(.bc-edit) :is(.bc-set,.bc-act){order:2}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
   .bet-cards .btn[style*="2px solid"]{border-width:1.5px!important}
+  /* Learn: the chat or the videos, whichever is picked, gets the whole screen */
+  body:has(#tab-agent.active)>.content{padding-top:12px;padding-bottom:0}
+  #learn-wrap{padding:0 0 10px!important}#learn-switch{display:flex;gap:8px;margin-bottom:10px;flex-shrink:0}#learn-switch .btn{flex:1;min-height:42px}
+  #tab-agent[data-view=chat] #learn-more,#tab-agent[data-view=more] :is(#agent-setup,#agent-msgs,#agent-box,#agent-foot){display:none!important}
+  #learn-more{flex:1;overflow-y:auto;margin:0!important}#learn-more>div:first-child{display:none}
+  #learn-cp-row[style*=flex]{display:grid!important;grid-template-columns:repeat(5,1fr);margin-bottom:14px!important}#learn-cp-row .btn{padding-left:0;padding-right:0}
+  #learn-practice-row{flex-wrap:wrap;gap:10px!important;margin-top:14px!important}#learn-practice-row .btn{flex:1 1 40%;min-height:48px}#learn-tour-row .btn{width:100%;min-height:48px}
+  #agent-msgs>div>div{max-width:92%!important;font-size:15px!important}
+  #agent-input{min-height:46px;field-sizing:content;max-height:130px;border-radius:16px!important}#agent-send-btn{height:46px!important;border-radius:16px}
+  #agent-hint{display:none}#agent-seen{font-size:11.5px!important;line-height:1.35}#agent-foot button{font-size:12px!important;padding:6px 0!important;white-space:nowrap}
   #tab-balances .content>div:first-child{flex-direction:column-reverse}#total-outlay-box{align-items:flex-start!important}
   #tab-balances>.content{padding-left:0;padding-right:0}#tab-balances .btn-xs{padding:9px 12px}
   #bal-search{max-width:none!important;flex:1 0 100%}
-  #tab-agent>div{height:calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top))!important}
   /* Editing a bet: a proper form, one labelled box above the next */
   .bet-cards tr.bc-edit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;padding:15px 14px;border-color:color-mix(in srgb,var(--ev) 45%,transparent)}
   .bc-edit td{grid-column:span 2;width:auto!important}.bc-edit td:first-child{display:none}.bc-edit td:is([data-l=Date],[data-l=Bookie]){grid-column:span 3}.bc-edit td:is([data-l=Type],.bc-wide,.bc-act){grid-column:1/-1}
