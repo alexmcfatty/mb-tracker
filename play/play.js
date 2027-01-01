@@ -11,7 +11,7 @@ const {sin,cos,abs,PI,min,max,round,floor,random}=Math;
 const cl=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=cl(t);return t*t*(3-2*t)};
 const back=t=>{t=cl(t);return 1+2.9*Math.pow(t-1,3)+1.9*Math.pow(t-1,2)};
-const hop=(u,h=40,sp=9)=>abs(sin(u*sp))*h;
+const hop=(u,h=40,sp=9)=>calm?0:abs(sin(u*sp))*h;
 const TEAM={Red:{c:RED,t:'#fff'},Black:{c:INK,t:'#fff'},Underdog:{c:GOLD,t:INK},Favourite:{c:BLUE,t:'#fff'}};
 const BONUS=100,STAKE=143,PAY1=1.9,PAYU=3,PAYF=1.4;
 const YOU=84,BK=636,C=360,W=720;   // where the two people stand
@@ -45,7 +45,7 @@ const snd=n=>{if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});SND[n]&&SN
 let cw=0,chh=0,dpr=1,K=1,ox=0,Hl=620,G=584,Y0=0;
 function size(){
   const r=$('stage').getBoundingClientRect();if(!r.width||!r.height)return;
-  cw=r.width;chh=r.height;dpr=min(3,window.devicePixelRatio||1);
+  cw=r.width;chh=r.height;dpr=min(2,window.devicePixelRatio||1);   // 2 is plenty for flat cartoon shapes and a third fewer pixels to fill than 3
   cv.width=round(cw*dpr);cv.height=round(chh*dpr);
   K=min(cw/W,chh/620);const Wl=cw/K;Hl=chh/K;ox=(Wl-W)/2;
   G=min(Hl-36,(Hl+620)/2-36);Y0=G-584;
@@ -138,7 +138,7 @@ const guy=person;
 function hat(){X.beginPath();X.ellipse(0,0,112,16,0,0,PI*2);X.fillStyle=INK;X.fill();X.beginPath();X.moveTo(-64,-1);X.lineTo(-58,-92);X.quadraticCurveTo(-26,-108,0,-92);X.quadraticCurveTo(26,-108,58,-92);X.lineTo(64,-1);X.closePath();X.fill();X.fillStyle=RED;X.fillRect(-63,-32,126,18);X.fillStyle='rgba(255,255,255,.16)';X.fillRect(-46,-86,10,50)}
 
 // ---------- scenery: sunburst, a street with the bookie's shop sign, and a little stadium for the matches ----------
-function rays(x,y,c,sp){X.save();X.translate(x,y);X.rotate(T*(sp||.12));X.fillStyle=c||'rgba(216,53,42,.07)';for(let i=0;i<12;i++){X.rotate(PI/6);X.beginPath();X.moveTo(0,0);X.lineTo(-90,-900);X.lineTo(90,-900);X.closePath();X.fill()}X.restore()}
+function rays(x,y,c,sp){X.save();X.translate(x,y);X.rotate(calm?.3:T*(sp||.12));X.fillStyle=c||'rgba(216,53,42,.07)';for(let i=0;i<12;i++){X.rotate(PI/6);X.beginPath();X.moveTo(0,0);X.lineTo(-90,-900);X.lineTo(90,-900);X.closePath();X.fill()}X.restore()}
 function cloud(x,y,k){X.fillStyle='#fffefa';X.globalAlpha=.85;for(const[dx,dy,r]of[[0,0,26],[30,-10,32],[64,0,24],[32,8,26]])oval(x+dx*k,y+dy*k,r*k,r*k*.72,'#fffefa');X.globalAlpha=1}
 function star(x,y,r,rot,c){at(x,y,1,rot,()=>{const p=[];for(let i=0;i<10;i++){const a=i/10*PI*2-PI/2,q=i%2?r*.45:r;p.push([cos(a)*q,sin(a)*q])}poly(p,c||YEL,r>9?4:0)})}
 // sign: the bookie's shop front behind him. rival (0 to 1): the other bookie's sign popping up behind you.
@@ -207,7 +207,7 @@ function slip(x,y,o){
   });
 }
 function ball(x,y,r){oval(x,y,r,r,WHITE,6);oval(x,y,r*.34,r*.34,INK);for(let i=0;i<5;i++){const a=i/5*PI*2+T*4;ln([[x+cos(a)*r*.34,y+sin(a)*r*.34],[x+cos(a)*r*.8,y+sin(a)*r*.8]],3.5)}}
-function confetti(u){const cs=[RED,YEL,GRN,BLUE,INK];for(let i=0;i<(calm?14:46);i++){const x=(i*211)%W,sp=220+(i*53)%200,y=((u*sp+i*97)%(Hl+80))-40;at(x+sin(u*3+i)*24,y,1,i%7===3?sin(u*3+i)*.6:u*4+i,()=>{if(i%7===3){rr(-24,-13,48,26,4,MINT,4);txt('$',0,1,18,GRN)}else{X.fillStyle=cs[i%5];X.fillRect(-9,-5,18,10)}})}}
+function confetti(u){const cs=[RED,YEL,GRN,BLUE,INK];for(let i=0;i<(calm?0:46);i++){const x=(i*211)%W,sp=220+(i*53)%200,y=((u*sp+i*97)%(Hl+80))-40;at(x+sin(u*3+i)*24,y,1,i%7===3?sin(u*3+i)*.6:u*4+i,()=>{if(i%7===3){rr(-24,-13,48,26,4,MINT,4);txt('$',0,1,18,GRN)}else{X.fillStyle=cs[i%5];X.fillRect(-9,-5,18,10)}})}}
 
 // ---------- who is talking (mouths move for a moment after a line appears) ----------
 let talkB=[0,0],talkY=[0,0];
@@ -333,9 +333,12 @@ const SCN={
     at(C+40,Y0+272,back((u-.5)/.3),0,()=>{rr(-150,-26,300,52,26,INK,0);txt('whoever wins',0,3,32,'#fff')});
   }
 };
+// Nothing is drawn while the picture is scrolled off the screen (the results page) or the tab is in the background.
+let seen=true;
+if(window.IntersectionObserver)new IntersectionObserver(es=>{seen=es[es.length-1].isIntersecting}).observe(cv);
 function frame(ms){
   T=ms/1000;
-  if(cw){
+  if(cw&&seen){
     X.setTransform(dpr*K,0,0,dpr*K,ox*dpr*K,0);X.lineCap='round';X.lineJoin='round';
     paper();if(shake>.3&&!calm){X.translate((random()-.5)*shake,(random()-.5)*shake);shake*=.86}const f=SCN[S.step];if(f)f(T-S.t0);sparks();
   }
@@ -374,25 +377,25 @@ const PANEL={
       S.first+"? Bold. It's a coin toss, and I own the coin.",
       S.first+". Sure. Half my customers said that too."]))
     +you(pick([
-      'Hmm. What if I put $100 on '+other(S.first)+" too, at a different bookie? Then I can't lose the lot.",
+      'Hmm. What if I put $100 on '+other(S.first)+" too, at a different bookie? Then whoever wins, I get paid.",
       'What if '+other(S.first)+' gets $100 too, at a different bookie? Then one of them has to pay me.',
       "I don't like coin tosses. $100 on "+other(S.first)+' too, at a different bookie.']))
     +grow+btn('cover','$100 on '+other(S.first)+' at another bookie',cls(other(S.first))),
   ready:()=>bk(pick([
       'Both teams? What are you playing at?',
       "Both teams? That's not how you're meant to do it.",
-      "Hang on. You can't barrack for both. Can you?"]))
+      "Hang on. You can't back both. Can you?"]))
     +tell('One of them has to win. Whoever it is pays you <b>$190</b>.')+grow+(S.choose?'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick1:Red','Red win')+btn('kick1:Black','Black win','dark')+'</div>':btn('kick1','Kick off')),
-  match1:()=>'<p class="res">Red v Black</p><p class="tell" id="com">'+pick(["And they're away.","Kick off. The bookie's sweating already.","Here we go. You don't care who wins."])+'</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
+  match1:()=>'<p class="res">Red v Black</p><p class="tell" id="com">'+pick(["And they're away.","Kick off. The bookie's grinning.","Here we go. You don't care who wins."])+'</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
   res1:()=>'<p class="res">'+plural(S.w1)+'</p>'+tell('Your '+S.w1+' bet pays $100 x $1.90 = <b>$190</b>. '+other(S.w1)+' pays nothing. You put in $200, so that cost you <b class="neg">$10</b>. That $10 is the price of the bonus. Watch what it turns into.')
-    +bk(pick(['Ha! Down ten bucks already.','Ten bucks to me. Easy game, this.','Ha! Ten bucks. Drinks are on you.']))+grow+btn('bonus','Hand over my bonus bet'),
+    +bk(pick(['Ha! Down ten bucks already.','Ha! Ten bucks gone. Easy game, this.','Ha! Ten bucks. Drinks are on you.']))+grow+btn('bonus','Hand over my bonus bet'),
   bonus:()=>bk(pick([
-      "Fine. One $100 bonus bet. You'll blow it like everyone else does.",
+      "Fine. One $100 bonus bet. Don't spend it all at once.",
       "Here. $100 bonus bet. It'll be back in my till by full time.",
       "One $100 bonus bet. Go on, pick a winner this time, like a normal person."]))
     +tell('Same trick again. <b>His bonus goes on one team and your own cash goes on the other.</b>')+grow+btn('slide','Bet the bonus'),
   slide:()=>tell('His <b>$100 bonus</b> is on the Underdog. It pays winnings only, so $200 at $3.00. <b>Slide your own cash onto the Favourite until both sides match.</b>')
-    +'<div class="amt" id="amt"><span id="amt-t">Your cash on the Favourite</span><b id="amt-v">$50</b></div>'
+    +'<div class="amt" id="amt" aria-live="off"><span id="amt-t">Your cash on the Favourite</span><b id="amt-v">$50</b></div>'
     +'<input type="range" id="rng" min="0" max="250" step="1" value="50" aria-label="Your cash on the Favourite, in dollars">'
     +'<button type="button" class="cta" id="lock" data-a="lock" disabled>Slide to level it</button>'+'<button type="button" class="link" data-a="auto">Do it for me</button>',
   ready2:()=>bk(pick([
@@ -410,9 +413,10 @@ const DOT={title:-1,deal:0,deal2:1,pick2:1,ready:1,match1:1,res1:1,bonus:2,slide
 function go(step){
   timers.forEach(clearTimeout);timers=[];fx=[];
   S.step=step;S.t0=T;
+  cv.setAttribute('aria-label',{title:'You and a bookie in a top hat, facing off',slide:'A seesaw showing what you keep if each team wins',end:'You celebrating, plus $47, and the bookie flat on his back'}[step]||'You and the bookie at the match, with your bet slips');
   const d=DOT[step];[...$('dots').children].forEach((e,i)=>e.classList.toggle('on',i<=d));
   if(PANEL[step]){
-    panel.innerHTML=PANEL[step]();
+    const lost=panel.contains(document.activeElement);panel.innerHTML=PANEL[step]();if(lost){const f=panel.querySelector('.cta:not([disabled]),#rng,[data-a]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
     const hasB=panel.querySelector('.say.bk'),hasY=panel.querySelector('.say.you');
     talkB=hasB?[T+.1,T+1.5]:[0,0];talkY=hasY?[T+(hasB?1.7:.1),T+(hasB?3:1.4)]:[0,0];
   }
@@ -440,7 +444,7 @@ function slider(){
   const set=(v,quietly)=>{
     v=+v;if(abs(v-STAKE)<=5)v=STAKE;
     if(v!==S.x){S.xt=T;if(!quietly)snd('tick')}
-    S.x=v;r.value=v;r.style.setProperty('--p',(v/250*100)+'%');
+    S.x=v;r.value=v;r.style.setProperty('--p',(v/250*100)+'%');r.setAttribute('aria-valuetext','$'+v+(v===STAKE?', level, you keep about $57 either way':', keep $'+und(v)+' if the Underdog wins, $'+fav(v)+' if the Favourite wins'));
     const lv=v===STAKE;
     if(lv&&!S.level){S.lt=T;snd('ding')}
     S.level=lv;r.classList.toggle('ok',lv);$('amt').classList.toggle('ok',lv);
@@ -449,7 +453,7 @@ function slider(){
     lock.disabled=!lv;lock.textContent=lv?'Lock it in':'Slide to level it';
   };
   r.addEventListener('input',()=>set(r.value));
-  S.auto=()=>{const from=S.x,t0=performance.now();(function step(now){const p=cl((now-t0)/700);set(round(mix(from,STAKE,ease(p))),p<1);if(p<1&&S.step==='slide')requestAnimationFrame(step)})(t0)};
+  S.auto=()=>{const from=S.x,t0=performance.now();(function step(now){if(S.step!=='slide'||!$('amt'))return;const p=cl((now-t0)/700);set(round(mix(from,STAKE,ease(p))),p<1);if(p<1&&S.step==='slide')requestAnimationFrame(step)})(t0)};
   set(50,true);
 }
 const ACT={
@@ -521,7 +525,7 @@ $('f').addEventListener('submit',async e=>{
     if(!r.ok||!j.ok)throw new Error(j.error||'Could not send. Try again.');
     if(j.instant)letIn();joined=true;
     document.querySelectorAll('.sent-to').forEach(x=>x.textContent=body.email);
-    $('form-view').style.display='none';$('done-view').style.display='block';stick();
+    $('form-view').style.display='none';$('done-view').style.display='block';stick();try{$('done-view').focus({preventScroll:true})}catch(e){}
     $('signup').scrollIntoView({block:'start',behavior:calm?'auto':'smooth'});snd('win');
   }catch(ex){
     err.textContent=ex instanceof TypeError?'Could not send. Check your connection and try again.':ex.message;

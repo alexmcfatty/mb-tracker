@@ -124,7 +124,7 @@ function draw(canvas,o){
   burst('+$47',740,566,1.3,-.07,YEL,INK,92);
   at(740,706,.86,-.03,()=>{rr(-190,-36,380,72,36,INK);txt('whoever won',0,4,44,'#fff')});
   // what happened, and where to play
-  at(CW/2,1100,1,0,()=>{rr(-476,-52,952,104,22,WHITE,8);txt((n>1?'Game '+n+': ':'')+w1+' won, then '+nice(w2),0,4,54,INK,{max:900})});
+  at(CW/2,1100,1,0,()=>{rr(-476,-52,952,104,22,WHITE,8);txt(w1+' won, then '+nice(w2),0,4,54,INK,{max:900})});
   txt('Pretend money, real sums. It took about a minute.',CW/2,1186,30,'#55514a',{m:1});
   X.fillStyle=INK;X.fillRect(0,1222,CW,CH-1222);
   txt('Play it:',64,1272,46,'#fff',{al:'left'});X.font='400 46px Anton,Impact,sans-serif';const pw=X.measureText('PLAY IT: ').width;

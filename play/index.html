@@ -54,7 +54,7 @@ h2 em{display:block}
 /* who is talking */
 .say{position:relative;border:3px solid #16161a;border-radius:14px;padding:9px 13px 10px;font-weight:700;font-size:17px;line-height:1.35;background:#f4f1ea}
 .say small{display:block;font:400 14px/1.2 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
-.say.bk small{color:#d8352a;text-align:right}.say.you small{color:#55514a}
+.say.bk small{color:#c42a20;text-align:right}.say.you small{color:#55514a}
 .say:before{content:'';position:absolute;top:-11px;width:16px;height:16px;background:#f4f1ea;border-left:3px solid #16161a;border-top:3px solid #16161a;transform:rotate(45deg)}
 .say.bk:before{right:17%}.say.you:before{left:17%}
 .tell{font-size:16px;line-height:1.4}
@@ -68,7 +68,7 @@ h2 em{display:block}
 .cta.alt{background:#fffefa;color:#16161a}
 .cta.dark{background:#16161a}
 .cta.gold{background:#e0a11b;color:#16161a}.cta.blue{background:#1f5fbf}
-.cta[disabled]{background:#d6d1c6;color:#6d685f;box-shadow:0 5px 0 #8e897f;border-color:#8e897f;cursor:default;transform:none}
+.cta[disabled]{background:#d6d1c6;color:#4b463f;box-shadow:0 5px 0 #8e897f;border-color:#8e897f;cursor:default;transform:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .two .cta{padding:13px 6px;font-size:17px}
 .link{background:none;border:0;font:700 14px/1.2 Manrope,system-ui,sans-serif;text-decoration:underline;color:#55514a;padding:8px;margin:-4px auto -8px;cursor:pointer}
@@ -121,7 +121,8 @@ details{border-top:3px solid #16161a;border-bottom:3px solid #16161a;margin-top:
 .card.tight{margin-top:14px;padding:14px 16px 14px}
 .card.tight h3{font-size:30px;margin-bottom:6px}.card.tight p{font-size:15.5px;line-height:1.4}
 .card.tight label{margin:10px 0 4px}.card.tight .check{margin:12px 0 2px}
-.pair{display:grid;grid-template-columns:1fr 1.35fr;gap:10px}.pair label{margin-top:10px}.pair>div{min-width:0}
+.pair{display:grid;grid-template-columns:1fr;gap:0}#done-view:focus{outline:none}
+@media(min-width:480px){.pair{grid-template-columns:1fr 1.35fr;gap:10px}}.pair label{margin-top:10px}.pair>div{min-width:0}
 .next{border:3px solid #16161a;border-radius:14px;background:#fffefa;padding:14px 16px;margin-top:16px}
 .next b{display:block;font:400 24px/1.15 Anton,Impact,sans-serif;text-transform:uppercase;margin-bottom:4px}
 .card{border:3px solid #16161a;border-radius:16px;background:#fffefa;padding:18px 18px 16px;margin-top:22px;box-shadow:0 6px 0 #16161a;scroll-margin-top:14px}
@@ -159,7 +160,7 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
   <div id="top">
     <a class="brand" href="/start/">Profit<b>Lab</b></a>
     <div id="wallet" title="Pretend money">Pretend<span> wallet</span><b id="cash">$400</b></div>
-    <button id="mute" type="button" aria-pressed="false" aria-label="Sound">
+    <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound">
       <svg class="on" viewBox="0 0 24 24" fill="none" stroke="#16161a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="#16161a"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
       <svg class="off" viewBox="0 0 24 24" fill="none" stroke="#16161a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="#16161a"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
     </button>
@@ -177,7 +178,7 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
   <div class="sumrow"><div>First two bets<b class="neg">-$10</b></div><i>+</i><div>His bonus bet<b class="pos">+$57</b></div><i>=</i><div class="tot">Whoever won<b>$47</b></div></div>
   <p class="fine" style="text-align:center;margin-top:8px">For about 10 minutes of work once you're set up.</p>
 
-  <div class="say bk" style="margin:14px 0 0;background:#fffefa"><small>The bookie</small>Pretend money, champ. You'd never pull that off for real.</div>
+  <div class="say bk" style="margin:10px 0 0;background:#fffefa"><small>The bookie</small>Pretend money, champ. Try it for real.</div>
   <div class="card tight" id="signup">
     <div id="form-view">
       <h3>Now do it <em>for real</em></h3>
