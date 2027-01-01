@@ -6,7 +6,8 @@
   const box=e=>e&&(e.tagName==='TEXTAREA'||e.isContentEditable||(e.tagName==='INPUT'&&types.test(e.type)))&&!e.readOnly;
   let full=vv?vv.height:0,width=innerWidth,wait;
   const up=()=>vv&&full-vv.height*vv.scale>110;
-  const set=on=>document.body.classList.toggle('typing',on);
+  // The page hears about it as a 'typing' event, with the height left above the keyboard (0 while that isn't known yet)
+  const set=on=>{document.body.classList.toggle('typing',on);window.dispatchEvent(new CustomEvent('typing',{detail:on&&up()?vv.height:0}))};
   document.addEventListener('focusin',e=>{
     if(!touch.matches||!box(e.target))return;
     clearTimeout(wait);set(true);
