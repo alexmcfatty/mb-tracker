@@ -1072,6 +1072,7 @@ function wins(s){
   for(const i in won)w[won[i][0]]=(w[won[i][0]]||0)+won[i][1];
   return w;
 }
+const ghosts=s=>{const l=open('bonuses')||new Map(),m=s.m.bonuses||{};return Object.keys(s.won||{}).filter(i=>!m[i]&&!l.has(i))};
 const shift=(map,w,sign)=>{for(const x in w){const v=map.get(x),c=Math.round(w[x]*100);if(c&&(v===undefined?sign>0:typeof v==='number'))map.set(x,Math.round((v||0)*100+sign*c)/100)}return map};
 const rest=s=>{const map=open('balances');return map&&shift(map,wins(s),-1)};
 const at=x=>x&&x.updatedAt?new Date(x.updatedAt).getTime()||0:0;
@@ -1115,6 +1116,7 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
       if(cut){close(k,map);changed=true}}
     delete s.seed;
   }
+  if(done)ghosts(s).forEach(i=>delete s.won[i]);   // everything has been fetched and this bonus isn't anywhere: it never reached the server
   const won=wins(s);
   if(bt||bals){
     const was=localStorage.getItem(K.balances);close('balances',shift(bm,won,1));
@@ -1163,7 +1165,7 @@ async function pull(id){
     localStorage.setItem(MODE,id);   // set aside with the other person's bets if they were kept apart
     return apply(id,all,{first:true,done:true});
   }
-  for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:state(id).since}));if(error)fail(error);if(!still(id))return changed;const done=data.length<1000;if((data.length||done&&state(id).seed)&&apply(id,data,{done}))changed=true;if(done)return changed}
+  for(;;){const{data,error}=await limit(supa.rpc('tracker_changes',{p_since:state(id).since}));if(error)fail(error);if(!still(id))return changed;const done=data.length<1000;if((data.length||done&&(state(id).seed||ghosts(state(id)).length))&&apply(id,data,{done}))changed=true;if(done)return changed}
 }
 const skip=new Set();   // items the server can't accept. They stay on this device, and stop nothing else from saving
 async function send(id,rows){
