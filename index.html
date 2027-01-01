@@ -370,7 +370,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <script src="/audit.js?v=1" defer></script>
 <script src="/learn-practice.js?v=2"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
-<script src="/slip-scan.js?v=4" defer></script>
+<script src="/slip-scan.js?v=5" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
@@ -1912,7 +1912,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else{if(window.practiceDot)practiceDot();maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=5';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=6';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }
