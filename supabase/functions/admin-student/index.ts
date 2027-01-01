@@ -41,29 +41,42 @@ function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// The app's look for an email: dark card, white button, ProfitLab logo. Tables and inline styles because mail apps
+// ignore most other styling. Everything passed in except the link must already be safe to put in HTML.
+function emailHtml(title: string, intro: string, button: string, link: string, notes: string[], above = "", below = "") {
+  const font = "font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#0a0b0e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a0b0e" style="background:#0a0b0e"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
+<tr><td style="padding:0 4px 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="https://matchedbtracker.com/icon-192.png?v=3" width="34" height="34" alt="" style="display:block;border-radius:10px"></td><td style="${font}padding-left:10px;font-size:20px;font-weight:800;letter-spacing:-.6px;color:#ffffff">Profit<span style="color:#ff4a3d">Lab</span></td></tr></table></td></tr>
+<tr><td bgcolor="#15171c" style="${font}background:#15171c;border:1px solid #292d35;border-radius:22px;padding:30px 26px">
+<div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.6px;color:#f6f7f9">${title}</div>
+<div style="font-size:16px;line-height:1.6;color:#d9dce1;padding:12px 0 24px">${intro}</div>${above}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#f1f3f6" style="background:#f1f3f6;border-radius:14px"><a href="${esc(link)}" style="${font}display:block;padding:16px 20px;font-size:16px;font-weight:700;color:#0b0c0e;text-decoration:none">${button}</a></td></tr></table>
+${below}${notes.map((n, i) => `<div style="font-size:14px;line-height:1.6;color:#aab0ba;padding-top:${i ? 12 : 24}px">${n}</div>`).join("")}
+</td></tr>
+<tr><td style="${font}padding:20px 6px 0;font-size:13px;line-height:1.6;color:#969ca7">Please do not reply to this email, it is not monitored. Stuck? Message us on Telegram.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+// The box with someone's login in it
+function loginBox(email: string, password: string, label = "Password") {
+  const row = (k: string, v: string) => `<div style="font-size:13px;color:#969ca7;padding-top:12px">${k}</div><div style="font-size:16px;font-weight:700;color:#f6f7f9;word-break:break-all">${v}</div>`;
+  return `<div style="background:#1e2128;border:1px solid #2e323b;border-radius:16px;padding:6px 18px 18px;margin:0 0 24px">${row("Website", '<a href="https://matchedbtracker.com" style="color:#f6f7f9;text-decoration:none">matchedbtracker.com</a>')}${row("Email", esc(email))}${row(label, esc(password))}</div>`;
+}
+
 async function sendPasswordEmail(name: string, email: string, password: string) {
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("WELCOME_FROM");
   if (!resendKey || !from) {
     return { emailSent: false, emailError: "Email is not set up yet (missing RESEND_API_KEY or WELCOME_FROM)" };
   }
-  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#EEF1F5;font-family:Arial,Helvetica,sans-serif;color:#14213D">
-<div style="max-width:560px;margin:0 auto;padding:16px"><div style="background:#ffffff;border-radius:12px;padding:28px;line-height:1.55">
-<h1 style="margin:0 0 8px;font-size:22px">Hi ${esc(name)}, here's your new password</h1>
-<p style="margin:0 0 16px;color:#4A5A75">Your password for the matched betting tracker has been reset.</p>
-<div style="background:#E6F6F4;border:1px solid #0E9F8E;border-radius:10px;padding:14px 18px;margin:0 0 16px">
-<table style="font-size:15px" cellpadding="3">
-<tr><td style="color:#4A5A75">Website</td><td><a href="https://matchedbtracker.com" style="color:#0A7F71">matchedbtracker.com</a></td></tr>
-<tr><td style="color:#4A5A75">Email</td><td><b>${esc(email)}</b></td></tr>
-<tr><td style="color:#4A5A75">New password</td><td><b>${esc(password)}</b></td></tr>
-</table></div>
-<p style="font-size:13px;color:#4A5A75;margin:0">Keep this to yourself. Stuck? Message us on Telegram.</p>
-</div></div></body></html>`;
-  const text = `Hi ${name},\n\nYour password for the matched betting tracker has been reset.\n\nWebsite: matchedbtracker.com\nEmail: ${email}\nNew password: ${password}\n\nKeep this to yourself. Stuck? Message us on Telegram.`;
+  const html = emailHtml("Your new password", `Hi ${esc(name)}, your password for ProfitLab has been reset.`, "Sign in", "https://matchedbtracker.com/?signin=" + encodeURIComponent(email), ["Keep this to yourself."], loginBox(email, password, "New password"));
+  const text = `Hi ${name},\n\nYour password for ProfitLab has been reset.\n\nWebsite: matchedbtracker.com\nEmail: ${email}\nNew password: ${password}\n\nKeep this to yourself. Stuck? Message us on Telegram.`;
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject: "Your new password", html, text }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "Your new password", html, text }),
   });
   if (resp.ok) return { emailSent: true, emailError: null };
   const detail = await resp.json().catch(() => ({}));
@@ -79,11 +92,14 @@ async function sendApprovedEmail(name: string, email: string, setupLink?: string
   const text = setupLink
     ? `Hi ${name},\n\nYou're approved. Open this link to choose your password and start:\n${link}\n\nThe link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password.\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`
     : `Hi ${name},\n\nYou're approved. Sign in with this email and the password you chose:\n${link}\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p>${setupLink ? "You're approved. Choose your password to start." : "You're approved. Sign in with this email and the password you chose."}</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">${setupLink ? "Choose password and start" : "Sign in to start"}</a></p>${setupLink ? "<p style=\"font-size:13px;color:#4A5A75\">The link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password.</p>" : ""}<p style="font-size:12px;color:#4A5A75">Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
+  const html = emailHtml("You're approved", `Hi ${esc(name)}, ${setupLink ? "choose your password to start." : "sign in with this email and the password you chose."}`, setupLink ? "Choose password and start" : "Sign in to start", link, [
+    ...(setupLink ? ["The link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password."] : []),
+    note,
+  ]);
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject: "You're approved", text, html }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "You're approved", text, html }),
   });
   if (resp.ok) return { emailSent: true, emailError: null };
   const detail = await resp.json().catch(() => ({}));
@@ -118,11 +134,14 @@ async function sendUpgradeEmail(name: string, email: string, setupLink?: string)
     ? "Open the link below to choose your password. You will need it to sign in from now on."
     : "Your login is the same as before.";
   const text = `Hi ${name},\n\nYou're upgraded to Premium.\n\n${loginLine} Close the app and open it again, then sign in and you'll see the full tracker (Dashboard, Log Bet, Bonuses, Data and Balances) and your AI coach. Everything you logged in the free walkthrough is kept.\n\nThe videos in the Learn tab and your AI coach take you through the course checkpoints, and we keep an eye on your progress.\n\n${setupLink ? "Choose your password" : "Sign in"}: ${link}\n\nStuck? Message us on Telegram. Please do not reply to this email, it is not monitored.\n\n${note}`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p><b>You're upgraded to Premium.</b></p><p>${loginLine} Close the app and open it again, then sign in and you'll see the full tracker (Dashboard, Log Bet, Bonuses, Data and Balances) and your AI coach. Everything you logged in the free walkthrough is kept.</p><p>The videos in the Learn tab and your AI coach take you through the course checkpoints, and we keep an eye on your progress.</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">${setupLink ? "Choose password" : "Sign in"}</a></p><p style="font-size:12px;color:#4A5A75">Stuck? Message us on Telegram. Please do not reply to this email, it is not monitored.<br>${note}</p></div>`;
+  const html = emailHtml("You're upgraded to Premium", `Hi ${esc(name)}. ${loginLine} Close the app and open it again, then sign in and you'll see the full tracker (Dashboard, Log Bet, Bonuses, Data and Balances) and your AI coach. Everything you logged in the free walkthrough is kept.`, setupLink ? "Choose password" : "Sign in", link, [
+    "The videos in the Learn tab and your AI coach take you through the course checkpoints, and we keep an eye on your progress.",
+    note,
+  ]);
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject: "You're upgraded to Premium", text, html }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "You're upgraded to Premium", text, html }),
   });
   if (resp.ok) return { emailSent: true, emailError: null };
   const detail = await resp.json().catch(() => ({}));

@@ -35,47 +35,60 @@ function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// The app's look for an email: dark card, white button, ProfitLab logo. Tables and inline styles because mail apps
+// ignore most other styling. Everything passed in except the link must already be safe to put in HTML.
+function emailHtml(title: string, intro: string, button: string, link: string, notes: string[], above = "", below = "") {
+  const font = "font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#0a0b0e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a0b0e" style="background:#0a0b0e"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
+<tr><td style="padding:0 4px 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="https://matchedbtracker.com/icon-192.png?v=3" width="34" height="34" alt="" style="display:block;border-radius:10px"></td><td style="${font}padding-left:10px;font-size:20px;font-weight:800;letter-spacing:-.6px;color:#ffffff">Profit<span style="color:#ff4a3d">Lab</span></td></tr></table></td></tr>
+<tr><td bgcolor="#15171c" style="${font}background:#15171c;border:1px solid #292d35;border-radius:22px;padding:30px 26px">
+<div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.6px;color:#f6f7f9">${title}</div>
+<div style="font-size:16px;line-height:1.6;color:#d9dce1;padding:12px 0 24px">${intro}</div>${above}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#f1f3f6" style="background:#f1f3f6;border-radius:14px"><a href="${esc(link)}" style="${font}display:block;padding:16px 20px;font-size:16px;font-weight:700;color:#0b0c0e;text-decoration:none">${button}</a></td></tr></table>
+${below}${notes.map((n, i) => `<div style="font-size:14px;line-height:1.6;color:#aab0ba;padding-top:${i ? 12 : 24}px">${n}</div>`).join("")}
+</td></tr>
+<tr><td style="${font}padding:20px 6px 0;font-size:13px;line-height:1.6;color:#969ca7">Please do not reply to this email, it is not monitored. Stuck? Message us on Telegram.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+// The box with someone's login in it
+function loginBox(email: string, password: string, label = "Password") {
+  const row = (k: string, v: string) => `<div style="font-size:13px;color:#969ca7;padding-top:12px">${k}</div><div style="font-size:16px;font-weight:700;color:#f6f7f9;word-break:break-all">${v}</div>`;
+  return `<div style="background:#1e2128;border:1px solid #2e323b;border-radius:16px;padding:6px 18px 18px;margin:0 0 24px">${row("Website", '<a href="https://matchedbtracker.com" style="color:#f6f7f9;text-decoration:none">matchedbtracker.com</a>')}${row("Email", esc(email))}${row(label, esc(password))}</div>`;
+}
+
 const SUBJECT = "You're in: here's your login";
 
 function freeEmail(name: string, email: string, password: string) {
   const text = `Hi ${name},\n\nYour free access is ready.\n\nWebsite: matchedbtracker.com\nEmail: ${email}\nPassword: ${password}\n\nSign in and the free walkthrough opens. Keep your login to yourself.\n\nWant the full course? Use the Book a call button inside the app. Please do not reply to this email, it is not monitored.\n\n18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D">${esc(text).replace(/\n/g, "<br>")}</div>`;
+  const html = emailHtml("Your free access is ready", `Hi ${esc(name)}, sign in and the free walkthrough opens.`, "Sign in", "https://matchedbtracker.com", [
+    "Keep your login to yourself.",
+    "Want the full course? Use the Book a call button inside the app.",
+    "18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.",
+  ], loginBox(email, password));
   return { subject: "Your free access", text, html };
 }
 
+const STEPS = [
+  `<b style="color:#f6f7f9">Fill out your onboarding form as soon as you can.</b> <a href="https://docs.google.com/forms/d/e/1FAIpQLSckWUEbhKP9lFOHeMySxESzSlczACvr2z0-gHqWihEpyyPveQ/viewform" style="color:#7db8ff">Open the onboarding form</a>. It only takes a few minutes and we need it before your onboarding call.`,
+  `<b style="color:#f6f7f9">Save it as an app on your phone.</b><br><span style="color:#aab0ba">iPhone: open the site in Safari, tap Share, then Add to Home Screen.<br>Android: open it in Chrome, tap the menu, then Install app or Add to home screen.<br>Laptop: in Chrome, click the install icon at the right of the address bar.</span>`,
+  `<b style="color:#f6f7f9">Sign in</b> with the email and password above.`,
+  `<b style="color:#f6f7f9">Watch this video first:</b> <a href="https://www.youtube.com/watch?v=Ly0eq77XRkA" style="color:#7db8ff">How to Use the Tracker</a>. It's also in the Learn tab of the app.`,
+  `<b style="color:#f6f7f9">Download Telegram:</b> <a href="https://telegram.org/apps" style="color:#7db8ff">telegram.org/apps</a>. We'll add you to the group on your onboarding call.`,
+  `<b style="color:#f6f7f9">Say hi to the AI coach</b> in the app. It will help you work out your bankroll and your unit size.`,
+  `<b style="color:#f6f7f9">Your first checkpoint (CP1):</b> open TAB, Bet365 and Neds, and set up Betfair with about $300 to $500 in it. Don't sign up to any other bookies yet. They unlock at later checkpoints.`,
+];
 function welcomeHtml(name: string, email: string, password: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;background:#EEF1F5;font-family:Arial,Helvetica,sans-serif;color:#14213D">
-<div style="max-width:620px;margin:0 auto;padding:16px">
-<div style="background:#ffffff;border-radius:12px;padding:32px;line-height:1.55">
-<h1 style="margin:0 0 8px;font-size:24px">Welcome aboard, ${esc(name)}</h1>
-<p style="margin:0 0 20px;color:#4A5A75">Your matched betting tracker is ready. Here's your login.</p>
-<div style="background:#E6F6F4;border:1px solid #0E9F8E;border-radius:10px;padding:16px 20px;margin:0 0 8px">
-<div style="font-size:12px;letter-spacing:1px;color:#0A7F71;font-weight:bold">YOUR LOGIN</div>
-<table style="margin-top:8px;font-size:15px" cellpadding="3">
-<tr><td style="color:#4A5A75">Website</td><td><a href="https://matchedbtracker.com" style="color:#0A7F71">matchedbtracker.com</a></td></tr>
-<tr><td style="color:#4A5A75">Email</td><td><b>${esc(email)}</b></td></tr>
-<tr><td style="color:#4A5A75">Password</td><td><b>${esc(password)}</b></td></tr>
-</table></div>
-<p style="font-size:13px;color:#4A5A75;margin:0 0 24px">Keep this to yourself. Don't share your login with anyone.</p>
-<p style="margin:0 0 24px"><a href="https://matchedbtracker.com" style="background:#0E9F8E;color:#ffffff;text-decoration:none;padding:14px 26px;border-radius:8px;font-weight:bold;display:inline-block">Open the tracker</a></p>
-<h2 style="font-size:18px;margin:0 0 10px">Your first steps</h2>
-<ol style="padding-left:22px;margin:0 0 24px">
-<li style="margin-bottom:12px"><b>Fill out your onboarding form as soon as you can.</b> <a href="https://docs.google.com/forms/d/e/1FAIpQLSckWUEbhKP9lFOHeMySxESzSlczACvr2z0-gHqWihEpyyPveQ/viewform" style="color:#0A7F71">Open the onboarding form</a>. It only takes a few minutes and we need it before your onboarding call.</li>
-<li style="margin-bottom:12px"><b>Save it as an app on your phone.</b><br><span style="color:#4A5A75">iPhone: open the site in Safari, tap Share, then Add to Home Screen.<br>Android: open it in Chrome, tap the menu, then Install app or Add to home screen.<br>Laptop: in Chrome, click the install icon at the right of the address bar.</span></li>
-<li style="margin-bottom:12px"><b>Sign in</b> with the email and password above.</li>
-<li style="margin-bottom:12px"><b>Watch this video first:</b> <a href="https://www.youtube.com/watch?v=Ly0eq77XRkA" style="color:#0A7F71">How to Use the Tracker</a>. It's also in the Learn tab of the app.</li>
-<li style="margin-bottom:12px"><b>Download Telegram:</b> <a href="https://telegram.org/apps" style="color:#0A7F71">telegram.org/apps</a>. We'll add you to the group on your onboarding call.</li>
-<li style="margin-bottom:12px"><b>Say hi to the AI coach</b> in the app. It will help you work out your bankroll and your unit size.</li>
-<li><b>Your first checkpoint (CP1):</b> open TAB, Bet365 and Neds, and set up Betfair with about $300 to $500 in it. Don't sign up to any other bookies yet. They unlock at later checkpoints.</li>
-</ol>
-<h2 style="font-size:18px;margin:0 0 10px">Good to know</h2>
-<ul style="padding-left:22px;margin:0 0 24px">
-<li>Matched betting isn't fully risk-free and results build over time. Only use money you can afford to lose.</li>
-<li>If betting ever stops feeling in your control, Gambling Help Online is free and open 24/7 on 1800 858 858.</li>
-</ul>
-<p style="margin:0;color:#4A5A75">Stuck on anything? Ask us on your onboarding call or in Telegram.</p>
-</div></div></body></html>`;
+  const steps = `<div style="font-size:18px;font-weight:800;color:#f6f7f9;padding:30px 0 2px">Your first steps</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${STEPS.map((s, i) =>
+    `<tr><td valign="top" width="34" style="padding-top:16px"><div style="width:24px;height:24px;border-radius:12px;background:#2b2f37;color:#ffffff;font-size:13px;line-height:24px;font-weight:800;text-align:center">${i + 1}</div></td><td style="padding-top:16px;font-size:15px;line-height:1.6;color:#d9dce1">${s}</td></tr>`).join("")}</table><div style="font-size:18px;font-weight:800;color:#f6f7f9;padding:30px 0 0">Good to know</div>`;
+  return emailHtml(`Welcome aboard, ${esc(name)}`, "Your ProfitLab tracker is ready. Here's your login.", "Open the tracker", "https://matchedbtracker.com", [
+    "Keep your login to yourself. Don't share it with anyone.",
+    "Matched betting isn't fully risk-free and results build over time. Only use money you can afford to lose.",
+    "If betting ever stops feeling in your control, Gambling Help Online is free and open 24/7 on 1800 858 858.",
+    "Stuck on anything? Ask us on your onboarding call or in Telegram.",
+  ], loginBox(email, password), steps);
 }
 
 function welcomeText(name: string, email: string, password: string) {
@@ -179,7 +192,7 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from,
+          from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`,
           to: [email],
           ...(free ? freeEmail(name, email, password) : {
             subject: SUBJECT,
