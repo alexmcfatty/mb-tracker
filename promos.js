@@ -201,7 +201,7 @@ function student(){
     if(u!==user)return;
     if(!p.error)list=p.data||[];if(!b.error)books=b.data||[];
     const shut=new Set(books.filter(x=>x.status==='closed').map(x=>canon(x.name)));list=list.filter(x=>!shut.has(canon(x.bookie)));   // no signal: keep what is showing
-    btn.hidden=!list.length&&!books.length;drawToday();
+    btn.hidden=!list.length&&!books.length;drawToday();if(typeof queueNext==='function')queueNext();
     // Left alone while someone is reading, so an open bookie doesn't snap shut
     if(modal.classList.contains('open')&&!modal.querySelector('details[open]'))draw();
   }
@@ -238,9 +238,15 @@ function student(){
     const p=list.find(x=>x.id===b.dataset.t);if(!p)return;
     const n=ticks(),by=+b.dataset.by;n[p.id]=Math.max(0,Math.min(times(p),(n[p.id]||0)+by));
     try{localStorage.setItem('mb_today_'+user,JSON.stringify({d:dateKey(),n}))}catch(er){return toast('No room on this device to keep your ticks','warn')}
-    drawToday();
+    drawToday();if(typeof queueNext==='function')queueNext();
     const same=[...tp.querySelectorAll(`[data-t="${p.id}"]`)];(same.find(x=>!x.disabled&&(same.length<2||+x.dataset.by===by))||same.find(x=>!x.disabled)).focus({preventScroll:true});
   };
+  // Read by plan.js for To do: the same list as the card above for today, or for a day still to come this week
+  PromoRoutine.day=off=>{const on=new Date();on.setDate(on.getDate()+(off||0));const now=on.getDay()||7,m=on.getMonth()+1,full=TEACH.includes(now),have=mine(),n=off?{}:ticks();
+    const here=user?list.filter(p=>p.days.includes(now)&&inSeason(p,m)&&(full||p.days.length<6)).sort(byEv):[];
+    return{full,yours:here.filter(p=>have.has(canon(p.bookie))).map(p=>({bookie:p.bookie,promo:p.promo,ev:p.ev,left:Math.max(0,times(p)-(n[p.id]||0))})),rest:here.filter(p=>!have.has(canon(p.bookie))).length}};
+  PromoRoutine.expiry=name=>{const b=books.find(x=>!x.general&&canon(x.name)===canon(name));return b&&b.expiry||''};
+  PromoRoutine.canon=canon;PromoRoutine.open=v=>open(v);
   window.drawTodayPromos=drawToday;   // the Dashboard calls this when it redraws, so a bookie just added counts
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawToday()});   // left open overnight
   const open=v=>{view=v;day=todayNo();find.value='';draw();modal.classList.add('open');$('pr-body').scrollTop=0;$('pr-close').focus({preventScroll:true});load()};

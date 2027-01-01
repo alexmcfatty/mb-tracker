@@ -377,9 +377,10 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 </div>
 <!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
 <script src="/site.js?v=3"></script>
-<script src="/promos.js?v=4" defer></script>
+<script src="/promos.js?v=5" defer></script>
 <script src="/audit.js?v=2" defer></script>
-<script src="/learn-practice.js?v=2"></script>
+<script src="/plan.js?v=1" defer></script>
+<script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=6" defer></script>
 <script>
@@ -2205,7 +2206,7 @@ function renderDashboard(ifChanged){
   if(!COACHVIEW&&!SHAREVIEW)showWaiting(!hasData&&_waiting());
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
-  if(!hasData){document.getElementById('next-btn').hidden=true;return}
+  if(!hasData){renderNext(bets,bonuses,cfg);return}
   const evs=new Map(bets.map(b=>[b,betEV(b)||0])),ev1=b=>evs.get(b),adj=ls(K.adj,[]);
   const nonVoid=bets.filter(b=>b.result!=='Void');
   const totalBets=nonVoid.length;
@@ -2356,22 +2357,28 @@ function renderNext(bets,bonuses,cfg){
   const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
   if(READONLY){pill.hidden=true;return}
   const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
-  const rows=nextSteps(bets,bonuses,cfg),audit=window.SelfAudit?SelfAudit.row(bets):null;   // audit.js: last week's self-audit, or a look at this week
-  if(audit&&audit.due)rows.unshift(audit);
+  const none=!bets.length&&!bonuses.length,course=!!document.getElementById('tab-course');
+  // Nothing logged yet: a short starter plan for a signed-in student, and no button for anyone else
+  if(none&&(!window.Plan||!_syncUser||_waiting()||course||COACHVIEW||(_syncUser.app_metadata||{}).plan==='free')){pill.hidden=true;return}
+  const audit=none?null:window.SelfAudit?SelfAudit.row(bets):null;   // audit.js: last week's self-audit, or a look at this week
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
-  pill.hidden=false;pill.innerHTML='To do'+(rows.length?`<b>${rows.length}</b>`:'');
-  let h='<h3 style="margin-bottom:2px">Do this next</h3>';
-  h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
-  if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
+  let h,n;
+  // plan.js: today's plan, in order. If it ever trips on an odd record, the old list shows instead and the rest of Home still draws
+  try{if(window.Plan){const p=Plan.build(Plan.read(bets,bonuses,cfg));n=p.items.length;h=Plan.html(p,canAct)+'<div class="pl-rest">'}}catch(er){h='';console.error(er)}
+  if(!h){if(none){pill.hidden=true;return}
+    const rows=nextSteps(bets,bonuses,cfg);if(audit&&audit.due)rows.unshift(audit);n=rows.length;
+    h='<h3 style="margin-bottom:2px">Do this next</h3>'+(rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>')+'<div>';
+  }
+  pill.hidden=false;pill.innerHTML='To do'+(n?`<b>${n}</b>`:'');
+  if(!none&&!COACHVIEW&&!cfg.cpDone&&!course)h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
   if(audit&&!audit.due)h+=row(audit);
-  const w=document.getElementById('tab-course')?null:weekSoFar(bets,bonuses);
+  const w=course||none?null:weekSoFar(bets,bonuses);
   if(w)h+=`<div class="nx-row"><div class="nx-txt"><b>Your week so far: <span class="${clr(w.profit)}">${fmt$(w.profit)}</span></b>${weekLine(w)}.</div>${COACHVIEW?'':'<button class="btn btn-s btn-sm" onclick="copyWeek()">Copy for coach</button>'}</div>`;
-  el.innerHTML=h;
+  el.innerHTML=h+'</div>';
 }
 function refreshNext(){
   const bets=peek(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
-  if(bets.length||bonuses.length)renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
-  else document.getElementById('next-btn').hidden=true;
+  renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
 }
 // The bet and bonus lists redraw after every change, so the number follows them. The short wait makes one count out of several redraws.
 // It waits for the screen to show first.
