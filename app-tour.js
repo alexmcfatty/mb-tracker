@@ -59,13 +59,17 @@
       body:'Videos, practice and the AI coach are all on this one tab.'},
     {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:['#learn-cp-row','#learn-video-row'],title:'Watch the videos',
       body:'Tap one to play it, and the cross to close it. Swipe sideways if there are more. You see the videos for your checkpoint (CP), and more open when your coach moves you up.'},
-    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:'#learn-practice-row',title:'Practise with made-up prices',
-      body:'<b>Pick the lay</b> is a short game for practising your choice before you use real money.'},
+    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:'#learn-pp .pp-top',title:'Practise before you use real money',
+      body:'This is a made-up bookie and a made-up betting exchange that works like Betfair. <b>Walkthrough</b> shows you every step of turning a bonus bet into cash. <b>Sim</b> gives you race after race to try yourself, then tells you what you got right and wrong.'},
+    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:'#learn-pp .pp-list button',title:'Stuck on one part? Open just that',
+      body:'Each topic takes a minute or two and ends with a quick question. It gets a tick once you\'ve answered it, so you can see what\'s left.'},
+    {part:'Learn',tab:'agent',open:()=>setLearn('more'),at:'#learn-practice-row',title:'Quick games',
+      body:'Three short games for when you want to check you\'ve got it: is this bet valid, pick the lay, and use the calculator.'},
     {part:'Learn',tab:'agent',open:()=>setLearn('chat'),at:['#agent-input','#agent-send-btn'],title:'Stuck? Ask the AI coach',
-      body:'Type your question and tap <b>Send</b>. It can see the bets you have logged, so you can ask about your own. It can get things wrong, so check with your coach if you are unsure.'},
+      body:'Type your question and tap <b>Send</b>. It can see the bets you have logged, so you can ask about your own. It can also open the right practice for you. It can get things wrong, so check with your coach if you are unsure.'},
 
     {title:'That\'s everything you need',last:true,
-      body:()=>(hasBookie()?'Log your first bet when you\'re ready.':'Next, add your first bookie so you can log a bet.')+' To see this again, open <b>Learn</b> and tap <b>Show me around</b>.'}
+      body:()=>(hasBookie()?'Log your first bet when you\'re ready.':'Next, add your first bookie so you can log a bet.')+' To see this again, open <b>Learn</b> and tap <b>Show me around the app</b>.'}
   ];
   const hasBookie=()=>ls(K.bookies,[]).some(b=>b.active);
 
@@ -82,7 +86,7 @@
 #tour-card .tour-row .btn-p{margin-left:auto}
 body.touring .content{padding-bottom:75vh}body.touring .content .content{padding-bottom:18px}`;
 
-  let i=0,on=false,undo=null,dim,stop,ring,card,watch;
+  let steps=STEPS,i=0,on=false,undo=null,dim,stop,ring,card,watch;
   const seenKey=()=>'mb_tour_seen_'+(_syncUser?_syncUser.id:'');
   const targets=s=>[].concat(s.at||[]).map($).filter(e=>e&&e.offsetParent!==null);
 
@@ -94,7 +98,7 @@ body.touring .content{padding-bottom:75vh}body.touring .content .content{padding
   // The card sits under the highlighted part (along the bottom on a phone). The highlight stops short of the card.
   function place(){
     if(!on)return;
-    const s=STEPS[i],r=box(s),W=document.documentElement.clientWidth,H=window.innerHeight,cw=card.offsetWidth,ch=card.offsetHeight;
+    const s=steps[i],r=box(s),W=document.documentElement.clientWidth,H=window.innerHeight,cw=card.offsetWidth,ch=card.offsetHeight;
     if(!r){
       dim.style.clipPath='none';ring.style.display='none';
       card.style.left=(W-cw)/2+'px';card.style.top=Math.max(12,(H-ch)/2)+'px';return;
@@ -110,19 +114,21 @@ body.touring .content{padding-bottom:75vh}body.touring .content .content{padding
   }
   function go(n){
     if(undo){undo();undo=null;}
-    i=n;const s=STEPS[i];
+    i=n;const s=steps[i],end1=s.last||i===steps.length-1;
     if(s.tab)showTab(s.tab);
     if(s.open)undo=s.open()||null;
     const nav=$('.nav'),page=document.querySelector('body>.content');
     nav.inert=true;page.inert=!s.use;stop.style.display=s.use?'none':'block';
     const body=typeof s.body==='function'?s.body():s.body;
-    card.innerHTML=`<div class="tour-top"><span>${s.part?s.part+' · ':''}${i+1} of ${STEPS.length}</span>${s.last?'':'<button type="button" data-go="end">Skip</button>'}</div>
+    card.innerHTML=`<div class="tour-top"><span>${s.part?s.part+' · ':''}${i+1} of ${steps.length}</span>${end1?'':'<button type="button" data-go="end">Skip</button>'}</div>
       <h3 id="tour-title" tabindex="-1">${s.title}</h3><p>${body}</p>
       <div class="tour-row">${i?'<button type="button" class="btn btn-s" data-go="back">Back</button>':''}
-      <button type="button" class="btn btn-p" data-go="${s.last?'finish':'next'}">${s.last?(hasBookie()?'Log my first bet':'Add my first bookie'):i?'Next':'Show me around'}</button></div>`;
+      <button type="button" class="btn btn-p" data-go="${s.last?'finish':end1?'done':'next'}">${s.last?(hasBookie()?'Log my first bet':'Add my first bookie'):end1?'Done':i||s.part?'Next':'Show me around'}</button></div>`;
     const tab=s.tab&&$(`.nav-tab[data-tab="${s.tab}"]`),tabs=$('.nav-tabs');
     if(tab)tabs.scrollLeft=tab.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-tab.offsetWidth)/2;
     const el=targets(s)[0];
+    const sc=el&&el.closest('#learn-more');   // on a phone this part of Learn scrolls inside the page
+    if(sc)sc.scrollTop+=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-10;
     if(el&&!nav.contains(el))window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-nav.offsetHeight-(s.up?90:22));
     else window.scrollTo(0,0);
     watch.disconnect();targets(s).forEach(e=>watch.observe(e));watch.observe(card);
@@ -133,20 +139,21 @@ body.touring .content{padding-bottom:75vh}body.touring .content .content{padding
     if(!on)return;
     if(undo){undo();undo=null;}
     on=false;watch.disconnect();
-    try{localStorage.setItem(seenKey(),'1');}catch(e){}
+    const all=steps===STEPS;if(all)try{localStorage.setItem(seenKey(),'1');}catch(e){}
     [dim,stop,ring,card].forEach(e=>e.remove());
     document.body.classList.remove('touring');
     $('.nav').inert=false;document.querySelector('body>.content').inert=false;
     document.removeEventListener('keydown',keys);window.removeEventListener('resize',place);window.removeEventListener('scroll',place,true);
-    if(next==='finish'&&!hasBookie()){showTab('settings');acc('bookies');}
+    if(!all){showTab('agent');setLearn('more');}
+    else if(next==='finish'&&!hasBookie()){showTab('settings');acc('bookies');}
     else showTab(next==='finish'?'logbet':'dashboard');
     window.scrollTo(0,0);
   }
   function keys(e){if(e.key==='Escape')end();}
 
-  window.startTour=function(){
+  window.startTour=function(part){
     if(on)return;
-    on=true;
+    on=true;steps=part?STEPS.filter(s=>s.part===part):STEPS;
     if(!$('#tour-css'))document.head.insertAdjacentHTML('beforeend',`<style id="tour-css">${CSS}</style>`);
     const add=id=>{const e=document.createElement('div');e.id=id;document.body.appendChild(e);return e;};
     dim=add('tour-dim');stop=add('tour-stop');ring=add('tour-ring');card=add('tour-card');
