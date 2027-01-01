@@ -381,7 +381,7 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <script src="/audit.js?v=2" defer></script>
 <script src="/learn-practice.js?v=2"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
-<script src="/slip-scan.js?v=6" defer></script>
+<script src="/slip-scan.js?v=7" defer></script>
 <script>
 // If part of the app can't load, say so. It used to be drawn with every button and tab dead. It tries again by itself when the signal is back.
 function loadHelp(t){
@@ -2509,6 +2509,15 @@ function renderLogBet(){
   }else{window._fpDate.setDate(today(),false)}
   renderPendingBets();renderTodayBets();
 }
+// A date box the app filled in with "today" must not still say yesterday when the app is looked at again after midnight.
+// Only a box still holding the old day moves on: a date someone picked is left alone. Nothing already saved is touched.
+let _dayShown=today();
+function freshDates(){
+  const t=today(),was=_dayShown;if(t===was)return;_dayShown=t;
+  const f=document.getElementById('f-date');if(window._fpDate&&f&&f.value===was)window._fpDate.setDate(t,false);
+  document.querySelectorAll('#adj-date,#dm-date,[id^="br-date-"]').forEach(e=>{if(e.value===was)e.value=t});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)freshDates()});window.addEventListener('focus',freshDates);setInterval(freshDates,60000);
 
 const _rbOrder=['Win','Loss','Bonus','Void','Pending'];
 function selR(r){
@@ -3109,7 +3118,9 @@ function resolveLayBonus(id,result){
   if(b){
     if(backOdds)b.backOdds=backOdds;
     if(layOdds)b.layOdds=layOdds;
-    if(layStake)b.layStake=layStake;
+    // an emptied stake box still shows the worked-out lay stake on the card, so that is the stake to keep
+    const stake=layStake||(backOdds>1&&layOdds>1?Math.round(b.bonusAmount*(backOdds-1)/(layOdds-0.10)*100)/100:0);
+    if(stake)b.layStake=stake;
     if(backOdds)b.fixedOdds=backOdds;
     b.settledAt=settledNow(b);b.result=result;b.updatedAt=now();
     // Settle the Betfair balance: a Win means the lay lost, so the liability stays gone.
@@ -3914,17 +3925,18 @@ document.getElementById('csv-modal').addEventListener('click',e=>{if(e.target===
 function parseDate(s){
   if(!s)return null;
   s=s.trim();
+  // Only a day that exists, in a year that makes sense: anything else is refused rather than saved as a wrong or impossible date
+  const real=(y,m,d)=>{y=+y;m=+m;d=+d;const t=new Date(y,m-1,d);return y>=2000&&y<=2100&&t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`:null};
   // ISO
-  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
-  // DD/MM/YYYY or D/M/YYYY
-  const m1=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if(m1){const y=m1[3].length===2?'20'+m1[3]:m1[3];return`${y}-${m1[2].padStart(2,'0')}-${m1[1].padStart(2,'0')}`}
-  // DD-MM-YYYY
-  const m2=s.match(/^(\d{1,2})-(\d{1,2})-(\d{2,4})$/);
-  if(m2){const y=m2[3].length===2?'20'+m2[3]:m2[3];return`${y}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`}
-  // Try native parse as fallback
+  const m0=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m0)return real(m0[1],m0[2],m0[3]);
+  // DD/MM/YYYY, D/M/YY or DD-MM-YYYY, day first, with or without a time after it (Excel adds one)
+  const m1=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2}|\d{4})(?:[ ,T]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?$/i);
+  if(m1)return real(m1[3].length===2?'20'+m1[3]:m1[3],m1[2],m1[1]);
+  // Anything else (30 Dec 2026, 30-Dec-26, 2026-12-30T10:00:00Z) only if it names a year: without one the browser guesses 2001
+  if(!/\d{4}/.test(s)&&!/[a-z]{3,}[ -]\d{2}$/i.test(s))return null;
   const d=new Date(s);
-  if(!isNaN(d))return _localDay(d);
+  if(!isNaN(d))return real(d.getFullYear(),d.getMonth()+1,d.getDate());
   return null;
 }
 
@@ -3939,12 +3951,14 @@ function normResult(s){
 }
 
 function parseTextToCSV(text){
-  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
   if(lines.length<2)return null;
+  // Commas inside "quotes" belong to the cell: "1,250" is one number and "Race 5, Randwick" is one note
+  const cells=(line,delim)=>{const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"'&&!cur.trim()){q=true;cur=''}else if(c===delim){out.push(cur);cur=''}else cur+=c}out.push(cur);return out};
   const delim=lines[0].includes('\t')?'\t':',';
-  const headers=lines[0].split(delim).map(h=>h.replace(/^["']|["']$/g,'').trim());
+  const headers=cells(lines[0],delim).map(h=>h.trim().replace(/^'|'$/g,'').trim());
   const rows=lines.slice(1).map(line=>{
-    const vals=line.split(delim).map(v=>v.replace(/^["']|["']$/g,'').trim());
+    const vals=cells(line,delim).map(v=>v.trim().replace(/^'|'$/g,'').trim());
     const obj={};headers.forEach((h,i)=>obj[h]=vals[i]||'');return obj;
   }).filter(r=>Object.values(r).some(v=>v));
   return{headers,rows};
