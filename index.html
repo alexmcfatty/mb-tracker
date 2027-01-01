@@ -73,6 +73,9 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 .content{max-width:1300px;margin:0 auto;padding:18px 14px}
 .tab-pane{display:none}.tab-pane.active{display:block}
 .card{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px}
+#quick-log{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none;overscroll-behavior-x:contain}#quick-log::-webkit-scrollbar,#quick-log[hidden]{display:none}
+#quick-log button{flex:0 0 auto;max-width:170px;min-height:48px;padding:7px 13px;border:1px solid var(--line,var(--bdr));border-radius:14px;background:var(--soft,transparent);color:var(--tx);font:inherit;font-size:13px;line-height:1.3;text-align:left;cursor:pointer}#quick-log b,#quick-log span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#quick-log span{font-size:12px;color:var(--tx3)}
+#quick-log button[aria-pressed=true]{border-color:var(--tx2);background:var(--soft2,var(--soft))}
 #good-bet{margin:2px 0 12px}#good-bet[hidden]{display:none}.gb-row{display:flex;align-items:center;gap:12px}.gb-row input{flex:0 0 150px;width:150px}#gb-out{flex:1;min-width:0;font-size:13px;line-height:1.4;color:var(--tx2)}
 .section{margin-bottom:18px}
 h2{font-size:15px;font-weight:600;color:var(--tx);margin-bottom:12px}
@@ -483,6 +486,7 @@ applyTabs();
       <button class="btn btn-p btn-sm" id="cat-promo-btn" onclick="setBetCat('promo')">Promo</button>
       <button class="btn btn-s btn-sm" id="cat-nonpromo-btn" onclick="setBetCat('non-promo')">Non-Promo</button>
     </div>
+    <div id="quick-log" role="group" aria-label="Log one like a recent bet" hidden></div>
     <div class="form-grid">
       <div class="fg"><label class="lbl">Date</label><input type="text" id="f-date" placeholder="Select date" readonly style="cursor:pointer"></div>
       <div class="fg"><label class="lbl">Bookie</label>
@@ -2276,7 +2280,7 @@ function setBetCat(c){
   document.getElementById(c==='promo'?'f-promo':'f-nonpromo-type').value='';
   selResult=null;['Win','Loss','Bonus','Void','Pending'].forEach(x=>{const el=document.getElementById('rb-'+x);if(el)el.className='rbtn'});
   renderTodayBets();renderPendingBets();
-  updateKellyDisplay();updateEVPreview();
+  updateKellyDisplay();updateEVPreview();drawQuickLog();
 }
 function _acNorm(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'')}
 function setupAC(inputId,getOpts){
@@ -2325,6 +2329,7 @@ function renderLogBet(){
   setupAC('f-promo',()=>ls(K.promos,[]).map(p=>p.name));
   setupAC('f-nonpromo-type',()=>ls(K.npt,[]).map(t=>t.name));
   _attachLogFieldNav();
+  drawQuickLog();
   const fp=document.getElementById('f-promo');fp.removeEventListener('input',drawGoodBet);fp.removeEventListener('change',drawGoodBet);fp.addEventListener('input',drawGoodBet);fp.addEventListener('change',drawGoodBet);
   drawGoodBet();
   if(!window._fpDate){
@@ -2402,6 +2407,48 @@ function _focusNext(inputId){
   (nxt?document.getElementById(nxt):document.getElementById('rb-Win'))?.focus();
 }
 function _attachLogFieldNav(){/* inline onkeydown handlers in HTML now handle field nav */}
+
+// ── QUICK LOG: fills the Log Bet form and nothing else. The bet is saved only when the student taps a result, as always. ──
+// The bookie and promo pairs used most in the last 60 bets of this kind, newest first when level. Stake is the last one used.
+function recentPairs(cat){
+  const bk=new Map(ls(K.bookies,[]).filter(b=>b.active).map(b=>[b.id,b.alias||b.name])),pr=new Map(ls(K.promos,[]).map(p=>[p.id,p.name])),m=new Map();
+  ls(K.bets,[]).filter(b=>!b.deleted&&b.betCategory===cat).sort((a,b)=>new Date(b.createdAt||b.date||0)-new Date(a.createdAt||a.date||0)).slice(0,60).forEach(b=>{
+    const bookie=bk.get(b.bookieId),type=cat==='promo'?pr.get(b.promoId):b.nonPromoType;if(!bookie||!type)return;
+    const k=b.bookieId+'|'+type;if(m.has(k))m.get(k).n++;else m.set(k,{bookie,type,stake:b.stake,n:1});
+  });
+  return[...m.values()].sort((a,b)=>b.n-a.n).slice(0,6);
+}
+let _quick=[];
+function drawQuickLog(){
+  const el=document.getElementById('quick-log');if(!el)return;
+  _quick=recentPairs(betCat);el.hidden=!_quick.length;
+  const v=id=>document.getElementById(id).value,typ=v(betCat==='promo'?'f-promo':'f-nonpromo-type');
+  el.innerHTML=_quick.map((q,i)=>`<button type="button" onclick="quickLog(${i})" aria-pressed="${q.bookie===v('f-bookie')&&q.type===typ}"><b>${esc(q.bookie)}</b><span>${esc(q.type)}</span></button>`).join('');
+}
+function fillLog(q){
+  document.getElementById('f-bookie').value=q.bookie||'';
+  document.getElementById(betCat==='promo'?'f-promo':'f-nonpromo-type').value=q.type||'';
+  document.getElementById('f-stake').value=q.stake||'';
+  ['f-odds','f-bsp','gb-lay'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});
+  updateKellyDisplay();updateEVPreview();drawQuickLog();
+}
+function quickLog(i){const q=_quick[i];if(!q)return;const x=document.getElementById('quick-log').scrollLeft;fillLog(q);document.getElementById('quick-log').scrollLeft=x;document.getElementById('f-odds').focus()}
+// A promo tapped in the promo list. Works from its words, for example {bookie:'TAB',promo:'18 x money back 2nd or 3rd'}.
+// Anything that doesn't clearly match the student's own lists is left for them to pick.
+const _promoKind=t=>{t=t.toLowerCase();return/cash/.test(t)?'cash':/fail|insurance/.test(t)?'fail':/free hit/.test(t)?'hit':/mega/.test(t)?'mega':/25 ?%/.test(t)?'25':/boost/.test(t)?'boost':/2nd.*3rd/.test(t)?'23':/2nd/.test(t)?'2':''};
+function logPromo({bookie,promo}){
+  const want=_acNorm(bookie),mine=ls(K.bookies,[]).filter(b=>b.active).map(b=>b.alias||b.name).filter(n=>_acNorm(n).includes(want)&&!(want==='tab'&&/touch/i.test(n)));
+  const legs=t=>(t.match(/(\d)[- ]?leg/i)||[])[1]||'',kind=_promoKind(promo),all=ls(K.promos,[]).map(p=>p.name),same=kind?all.filter(n=>_promoKind(n)===kind):[];
+  const type=all.find(n=>_acNorm(n)===_acNorm(promo))||same.find(n=>legs(n)===legs(promo))||(same.length===1?same[0]:'');
+  document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));
+  showTab('logbet');setBetCat('promo');
+  const last=mine.length===1&&recentPairs('promo').find(q=>q.bookie===mine[0]&&q.type===type);
+  fillLog({bookie:mine.length===1?mine[0]:mine.length?bookie:'',type,stake:last&&last.stake});
+  window.scrollTo(0,0);
+  // First empty box. With several accounts at the bookie, its list opens on just those
+  document.getElementById(mine.length!==1?'f-bookie':!type?'f-promo':last?'f-odds':'f-stake').focus();
+  if(!mine.length)toast(bookie+' isn\'t in your bookies yet. Add it in Settings','info');
+}
 
 function toggleNotes(){const w=document.getElementById('notes-wrap');w.style.display=w.style.display==='none'?'block':'none'}
 
@@ -2550,7 +2597,7 @@ function saveBet(){
   document.getElementById('gb-lay').value='';
   if(result!=='Pending'&&result!=='Bonus'){document.getElementById('f-odds').value='';document.getElementById('f-bsp').value='';}
   selResult=null;['Win','Loss','Bonus','Void','Pending'].forEach(x=>{const el=document.getElementById('rb-'+x);if(el)el.className='rbtn'});
-  drawGoodBet();
+  drawGoodBet();drawQuickLog();
   renderTodayBets();renderPendingBets();renderDashboard();
 }
 
