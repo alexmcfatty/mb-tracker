@@ -224,7 +224,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
 /* ── DO THIS NEXT, and phone layouts ── */
-#next-card{margin-bottom:16px;border-left:2px solid var(--red)}
+#next-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:7px}#next-btn[hidden],.nav-tabs:has(.locked)~#next-btn{display:none}#next-btn~#auth-nav{margin-left:8px}#next-btn[hidden]~#auth-nav{margin-left:auto}
+#next-btn b{min-width:18px;padding:2px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:14px;text-align:center}
+#next-close{width:100%;margin-top:14px}#next-modal .modal-box{max-height:85vh;overflow-y:auto}@media(min-width:681px){#next-modal .modal-box{width:440px}}
 .nx-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--bdr2)}
 .nx-row:last-child{border-bottom:none;padding-bottom:0}
 .nx-txt{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--tx3)}.nx-txt b{display:block;color:var(--tx);font-size:14px}
@@ -363,6 +365,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div class="nav-tab" data-tab="agent">Learn</div>
     <div class="nav-tab" data-tab="settings">Settings</div>
   </div>
+  <button type="button" class="btn btn-s btn-xs" id="next-btn" onclick="openNext()" hidden></button>
   <div id="auth-nav"></div>
 </nav>
 
@@ -410,7 +413,6 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
   <!-- Main dashboard — shown when data exists -->
   <div id="dashboard-main">
-    <div class="card" id="next-card" style="display:none"></div>
     <div class="stats-grid" id="stats-grid"></div>
     <div id="luck-line"></div>
     <div class="charts-grid">
@@ -976,6 +978,11 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 
 <div class="toast" id="toast"></div>
 
+<!-- TO DO: opens from the button at the top of every tab -->
+<div class="modal" id="next-modal" onclick="if(event.target===this||event.target.closest('button'))closeNext()" onkeydown="if(event.key==='Escape')closeNext()">
+  <div class="modal-box" role="dialog" aria-label="To do"><div id="next-card"></div><button type="button" class="btn btn-s" id="next-close">Close</button></div>
+</div>
+
 <!-- AUTH MODAL -->
 <div class="modal" id="auth-modal">
   <div class="modal-box">
@@ -1451,7 +1458,7 @@ function renderDashboard(){
   const hasData=bets.length>0||bonuses.length>0;
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
-  if(!hasData)return;
+  if(!hasData){document.getElementById('next-btn').hidden=true;return}
   const nonVoid=bets.filter(b=>b.result!=='Void');
   const totalBets=nonVoid.length;
   const betP=bets.reduce((s,b)=>s+betPnl(b),0);
@@ -1577,16 +1584,26 @@ function nextSteps(bets,bonuses,cfg){
   return out;
 }
 function renderNext(bets,bonuses,cfg){
-  const el=document.getElementById('next-card');if(!el)return;
-  if(READONLY){el.style.display='none';return}
+  const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
+  if(READONLY){pill.hidden=true;return}
   const canAct=!COACHVIEW||document.body.classList.contains('cv-edit');
   const rows=nextSteps(bets,bonuses,cfg);
   const row=r=>`<div class="nx-row"><div class="nx-txt"><b>${esc(r.t)}</b>${esc(r.d)}</div>${canAct?`<button class="btn btn-s btn-sm" onclick="${r.go}">${r.btn}</button>`:''}</div>`;
-  let h='<div class="slabel" style="margin-bottom:2px">Do this next</div>';
+  pill.hidden=false;pill.innerHTML='To do'+(rows.length?`<b>${rows.length}</b>`:'');
+  let h='<h3 style="margin-bottom:2px">Do this next</h3>';
   h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
   if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
-  el.innerHTML=h;el.style.display='block';
+  el.innerHTML=h;
 }
+function refreshNext(){
+  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
+  if(bets.length||bonuses.length)renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
+  else document.getElementById('next-btn').hidden=true;
+}
+// The bet and bonus lists redraw after every change, so the number follows them. The short wait makes one count out of several redraws.
+let _nextT;const queueNext=()=>{clearTimeout(_nextT);_nextT=setTimeout(refreshNext,200)};
+function openNext(){refreshNext();document.getElementById('next-modal').classList.add('open');document.getElementById('next-close').focus()}
+function closeNext(){document.getElementById('next-modal').classList.remove('open')}
 function nextGo(where,cat){
   showTab('logbet');setBetCat(cat);
   const s=document.getElementById('bet-search');if(s&&s.value){s.value='';}
@@ -2094,6 +2111,7 @@ function renderTodayBets(){
 }
 
 function renderPendingBets(){
+  queueNext();
   const el=document.getElementById('pending-bets-list');if(!el)return;
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
   let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
@@ -2264,6 +2282,7 @@ function addDepositMatch(){
 }
 
 function renderBonuses(){
+  queueNext();
   renderOffers();
   updateBonusMethodUI();
   refreshCalcBalanceField();

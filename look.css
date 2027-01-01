@@ -130,7 +130,6 @@ body.light .modal{background:#0b0c0e59}
 .ic-bin{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E")}
 
 /* ── Student app ── */
-#next-card{border-left:1px solid var(--line)}
 .stats-grid{border:0;gap:12px;padding:0}
 .stat,.stat:first-child{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px}
 .stat-lbl{font-size:12.5px;margin-bottom:9px}
@@ -196,3 +195,4 @@ body.light .modal{background:#0b0c0e59}
   .preset-btn{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:359px){#auth-nav .btn,#next-btn{padding-left:10px;padding-right:10px}.nav-brand{font-size:10px!important}#next-btn~#auth-nav{margin-left:2px}}
