@@ -41,6 +41,7 @@ Reply with ONE JSON object and nothing else:
 {
   "readable": true or false,   // false if this is not a bet slip / bet list or is too blurry to read
   "bookie": string or null,    // bookmaker shown on the screen (the app/logo), e.g. TAB, Bet365, Neds, Sportsbet, Pointsbet, Crownbet. One value for the whole image unless it clearly mixes bookies.
+  "left_out": number,          // how many bets you left out because they are collapsed, cut off at the edge, or too blurry. 0 if none
   "bets": [ up to 20 of:
     {
       "bookie": string or null,      // only if this bet's bookie differs from the top-level one
@@ -164,8 +165,9 @@ Deno.serve(async (req) => {
     const kb = await loadKb();
 
     // 5. Ask the model. No caching: the prompt is below the model's minimum cacheable size.
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    const ask = () => fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      signal: AbortSignal.timeout(60_000),
       headers: {
         "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!,
         "anthropic-version": "2023-06-01",
@@ -184,8 +186,15 @@ Deno.serve(async (req) => {
         }],
       }),
     });
+    // One more go if the service is busy for a moment
+    let resp = await ask();
+    if (resp.status === 429 || resp.status >= 500) {
+      await new Promise((r) => setTimeout(r, 2500));
+      resp = await ask();
+    }
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok || data.error) throw new Error("vision_failed");
+    if (data.stop_reason === "max_tokens") return json({ error: "too_many", usage: data.usage }, 422);
     const text = data.content?.find((c: { type: string }) => c.type === "text")?.text || "";
     const raw = parseJson(text);
     if (!raw || raw.readable === false) return json({ error: "unreadable", usage: data.usage }, 422);
@@ -226,10 +235,11 @@ Deno.serve(async (req) => {
         uncertain: Array.isArray(r.uncertain) ? r.uncertain.map((x) => str(x, 20)).filter(Boolean).slice(0, 8) : [],
         note: str(r.note, 200),
       };
-    }).filter((b) => b.odds !== null && b.stake !== null && b.selection); // collapsed or cut-off bets have no odds: skip them
+    }).filter((b) => b.selection && (b.odds !== null || b.stake !== null)); // one of the two may be unreadable: the app asks for it
+    const leftOut = (num(raw.left_out, 0, 50) || 0) + (Array.isArray(raw.bets) ? raw.bets.length : 0) - bets.length;
     if (!bets.length) return json({ error: "unreadable", usage: data.usage }, 422);
 
-    return json({ bets, usage: data.usage, remaining: Math.max(0, DAILY_LIMIT - (used as number)) });
+    return json({ bets, left_out: Math.round(leftOut), usage: data.usage, remaining: Math.max(0, DAILY_LIMIT - (used as number)) });
   } catch (e) {
     // Generic message only: never echo anything that could contain slip contents.
     console.error("read-betslip failed:", (e as Error).message);
