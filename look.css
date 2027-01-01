@@ -153,6 +153,7 @@ body.light .modal{background:#0b0c0e59}
   :is(.nav,.header){flex-wrap:nowrap!important;padding:calc(env(safe-area-inset-top) + 9px) 14px 9px!important}
   :is(.nav-brand,.logo){margin-right:auto!important;font-size:12.5px!important}
   :is(.nav-tabs,.vtabs){position:fixed;z-index:120;left:0;right:0;bottom:0;margin:0!important;gap:0;justify-content:space-around;overflow:visible;padding:7px 4px calc(env(safe-area-inset-bottom) + 7px);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border-top:1px solid var(--line);display:flex}
+  body.typing :is(.nav-tabs,.vtabs){opacity:0;visibility:hidden;pointer-events:none}
   :is(.nav-tab,.vtab){flex:1 1 0;min-width:0;flex-direction:column;gap:4px;padding:6px 0 5px!important;font-size:11px!important;border-radius:14px;justify-content:center;white-space:nowrap}
   :is(.nav-tab,.vtab):before{width:22px;height:22px}
   :is(.nav-tab,.vtab).active,:is(.nav-tab,.vtab):hover{background:none}:is(.nav-tab,.vtab).active{color:var(--tx)}
@@ -179,7 +180,9 @@ body.light .modal{background:#0b0c0e59}
   .bet-cards tr{margin:0 0 9px;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--soft)!important}
   .bet-cards tr:last-child{margin-bottom:0}
   /* The BSP box, Set and Edit share one line under the bet */
-  .bet-cards .bc-set{flex:1 1 calc(100% - 90px)}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
+  .bet-cards .bc-set{flex:1 1 0}
+  /* The BSP box, Set and Edit always start their own line together */
+  .bet-cards tr:not(.bc-edit):has(.bc-set):after{content:"";order:1;flex-basis:100%;margin-bottom:-6px}.bet-cards tr:not(.bc-edit) :is(.bc-set,.bc-act){order:2}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
   .bet-cards .btn[style*="2px solid"]{border-width:1.5px!important}
   /* Learn: the chat or the videos, whichever is picked, gets the whole screen */
   body:has(#tab-agent.active)>.content{padding-top:12px;padding-bottom:0}
