@@ -284,7 +284,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
-<link rel="stylesheet" href="/look.css?v=2"> <!-- raise v when index.html needs the new styles at once -->
+<link rel="stylesheet" href="/look.css?v=3"> <!-- raise v when index.html needs the new styles at once -->
 </head>
 <body>
 
@@ -348,7 +348,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 <!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
 <script src="/site.js?v=1"></script>
-<script src="/keyboard.js?v=1" defer></script>
+<script src="/keyboard.js?v=2" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
@@ -768,7 +768,7 @@ applyTabs();
     </div>
     <div id="agent-foot" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px">
       <span id="agent-hint" style="font-size:10px;color:var(--tx5)">Shift+Enter for new line</span>
-      <span id="agent-seen" style="font-size:12px;color:var(--tx4)">Your coaches can read this chat, so they can help you faster.</span>
+      <span id="agent-seen" style="font-size:12px;color:var(--tx4)">Your coaches can read this chat</span>
       <span id="agent-left" role="status" style="font-size:12px;color:var(--ev)"></span>
       <button onclick="clearAgentHistory()" style="font-size:10px;color:var(--tx5);background:none;border:none;cursor:pointer;padding:0">Clear chat</button>
     </div>
@@ -4514,7 +4514,29 @@ function sizeLearn(){
   if(!w.offsetParent)return;
   w.style.height=_learnPhone()?Math.max(320,document.querySelector('.nav-tabs').getBoundingClientRect().top-w.offsetTop)+'px':'calc(100vh - 120px)';
 }
-window.addEventListener('resize',sizeLearn);
+window.addEventListener('resize',()=>{if(!_chatFit)sizeLearn()});
+// Typing to the coach on a phone: the chat shrinks to the space above the keyboard, with the box right on top of it and the
+// header still showing. Left alone, iOS pushes the whole page up instead. The space is guessed until the keyboard reports it.
+let _chatFit=false,_kbSpace=0;
+function fitChat(e){
+  const w=document.getElementById('learn-wrap'),nav=document.querySelector('.nav'),vv=window.visualViewport,m=document.getElementById('agent-msgs');
+  const on=!!vv&&_learnPhone()&&document.body.classList.contains('typing')&&document.activeElement===document.getElementById('agent-input');
+  if(!on){
+    if(!_chatFit)return;
+    _chatFit=false;document.body.classList.remove('chat-typing');
+    w.style.transform=nav.style.transform='';window.scrollTo(0,0);sizeLearn();m.scrollTop=m.scrollHeight;
+    return;
+  }
+  if(e.type==='typing'&&e.detail)_kbSpace=e.detail;
+  const first=!_chatFit;_chatFit=true;document.body.classList.add('chat-typing');
+  const h=Math.max(200,(_kbSpace||innerHeight*.55)-w.offsetTop)+'px';
+  if(w.style.height!==h||first){w.style.height=h;m.scrollTop=m.scrollHeight}
+  if(window.scrollY)window.scrollTo(0,0);
+  w.style.transform=nav.style.transform=vv.offsetTop>1?`translateY(${vv.offsetTop}px)`:'';   // if iOS still pushed the page, follow it
+}
+window.addEventListener('typing',fitChat);
+window.addEventListener('scroll',e=>{if(_chatFit)fitChat(e)});
+if(window.visualViewport)visualViewport.addEventListener('scroll',e=>{if(_chatFit)fitChat(e)});
 function renderLearnVideos(){
   const row=document.getElementById('learn-video-row');
   if(!row)return;
