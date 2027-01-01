@@ -1345,7 +1345,7 @@ function depositRate(){const cfg={...DEF_SETTINGS,...ls(K.settings,{})};return(c
 // existed use their last change if they have one, otherwise the day they arrived. Deposit match EV still counts on arrival.
 function bonWhen(b){if(!b.result||b.result==='Pending')return b.createdAt;if(b.settledAt)return b.settledAt;return b.updatedAt&&new Date(b.updatedAt)>new Date(b.createdAt)?b.updatedAt:b.createdAt}
 // Call before updatedAt changes. Reopening a bonus and settling it again the same day is a correction, so it keeps its day
-function settledNow(b){return b.settledAt&&_localDay(b.updatedAt)===today()?b.settledAt:now()}
+function settledNow(b){return b.settledAt&&b.reopenedAt&&_localDay(b.reopenedAt)===today()?b.settledAt:now()}
 function depositEV(bonuses,rate){return bonuses.reduce((s,b)=>s+(b.sourceType==='deposit_match'?b.bonusAmount*rate:0),0)}
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
@@ -2945,7 +2945,7 @@ function updateBonusEV(id){
 function editCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot edit','warn');return;}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(!b)return;
-  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=now();
+  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
   ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
 }
