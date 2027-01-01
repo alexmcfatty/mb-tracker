@@ -227,6 +227,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--tx)}
   .stat-lbl,.slabel{letter-spacing:.1em}
 }
 /* ── DO THIS NEXT, and phone layouts ── */
+/* Not during the tour or the free course, which point at every tab */
+body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,body.cv #acc-tabs{display:none}
+.tab-pick{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--bdr2);font-size:14px;color:var(--tx)}.tab-pick:last-child{border-bottom:0}.tab-pick span:first-child{flex:1}
 #next-btn{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:7px}#next-btn[hidden],.nav-tabs:has(.locked)~#next-btn{display:none}#next-btn~#auth-nav{margin-left:8px}#next-btn[hidden]~#auth-nav{margin-left:auto}
 #next-btn b{min-width:18px;padding:2px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:14px;text-align:center}
 #next-close{width:100%;margin-top:14px}#next-modal .modal-box{max-height:85vh;overflow-y:auto}@media(min-width:681px){#next-modal .modal-box{width:440px}}
@@ -764,6 +767,14 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
         <label class="toggle"><input type="checkbox" id="theme-toggle" onchange="setTheme(this.checked)"><span class="ts"></span></label>
         <span style="font-size:13px;color:var(--tx)"><i class="ic ic-sun"></i> Light</span>
       </div>
+    </div>
+  </div>
+
+  <div class="acc-card" id="acc-tabs">
+    <div class="acc-hdr" onclick="toggleAcc('tabs')"><span>Tabs</span><span class="acc-chev">▼</span></div>
+    <div class="acc-body" style="display:none">
+      <p style="font-size:12px;color:var(--tx5);margin-bottom:6px">Turn off the ones you don't use. The rest get bigger. Nothing is deleted, and this only changes this device.</p>
+      <div id="tab-picks"></div>
     </div>
   </div>
 
@@ -4609,6 +4620,18 @@ if(COACHVIEW){
   window.addEventListener('beforeunload',e=>{if(cvDirty())e.preventDefault()});
 }
 
+// Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
+// Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
+const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn'};
+function hiddenTabs(){try{return JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t])}catch(e){return[]}}
+function applyTabs(){
+  const off=hiddenTabs();
+  Object.keys(TAB_PICKS).forEach(t=>document.querySelector(`.nav-tab[data-tab="${t}"]`).classList.toggle('off',off.includes(t)));
+  document.querySelector('.nav-tabs').classList.toggle('few',off.length>1);
+  document.getElementById('tab-picks').innerHTML=Object.entries(TAB_PICKS).map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
+}
+function setTabShown(t,on){localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t).concat(on?[]:t)));applyTabs()}
+applyTabs();
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
 updateAuthUI(null);
