@@ -1039,6 +1039,12 @@ applyTabs();
 
 <div class="toast" id="toast"></div>
 
+<!-- ARE YOU SURE: sure() fills this in -->
+<div class="modal" id="sure-modal" style="z-index:9500" onclick="if(event.target===this)sureAnswer(false)" onkeydown="if(event.key==='Escape')sureAnswer(false)">
+  <div class="modal-box" role="alertdialog" aria-labelledby="sure-msg"><h3 id="sure-msg" style="line-height:1.4;margin-bottom:18px"></h3>
+    <div class="flex gap-2"><button type="button" class="btn btn-p" id="sure-yes" onclick="sureAnswer(true)"></button><button type="button" class="btn btn-s" id="sure-no" onclick="sureAnswer(false)">Cancel</button></div></div>
+</div>
+
 <!-- TO DO: opens from the button at the top of every tab -->
 <div class="modal" id="next-modal" onclick="if(event.target===this||event.target.closest('button'))closeNext()" onkeydown="if(event.key==='Escape')closeNext()">
   <div class="modal-box" role="dialog" aria-label="To do"><div id="next-card"></div><button type="button" class="btn btn-s" id="next-close">Close</button></div>
@@ -1540,6 +1546,7 @@ const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','m
 // or their unsent changes would count as this person's and be saved over their settings.
 let _tabFor=null;
 function _forget(){
+  if(typeof sureAnswer==='function')sureAnswer(false);   // a question about the last account must not be answered in this one
   _dashKey=null;_unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
   _agentHistory=[];_studentProfile='';
 }
@@ -2569,9 +2576,29 @@ function saveEditedBet(id){
   }else toast('Bet updated');
   renderTodayBets();renderPendingBets();
 }
+// Ask first, in the app's own pop-up. Says no the first time; a yes runs the same action again from its start, with the latest data,
+// and this time it says yes. Only for actions that reach this line without waiting for anything.
+// The browser's own box stopped everything while it was open. This one doesn't, so if anything arrives from another device before the
+// answer, nothing is done and they are asked to try again. Otherwise a bet deleted on both would come off the balance twice.
+let _sureYes=false,_sureGo=null,_sureFrom=null,_sureHad=null;
+const _sureData=()=>Object.values(K).map(k=>localStorage.getItem(k));
+function sure(msg,yes,go){
+  if(_sureYes)return true;
+  _sureGo=go;_sureFrom=document.activeElement;_sureHad=_sureData();
+  document.getElementById('sure-msg').textContent=msg;document.getElementById('sure-yes').textContent=yes;
+  document.getElementById('sure-modal').classList.add('open');document.getElementById('sure-no').focus();
+  return false;
+}
+function sureAnswer(ok){
+  const go=_sureGo,had=_sureHad;_sureGo=_sureHad=null;document.getElementById('sure-modal').classList.remove('open');
+  if(_sureFrom&&_sureFrom.isConnected)_sureFrom.focus();
+  if(!ok||!go)return;
+  if(_sureData().some((x,i)=>x!==had[i])){toast('Something just updated. Check it and try again','warn');return}
+  _sureYes=true;try{go()}finally{_sureYes=false}
+}
 function deleteBet(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
-  if(!confirm('Delete this bet?'))return;
+  if(!sure('Delete this bet?','Delete',()=>deleteBet(id)))return;
   const bets=ls(K.bets,[]);const bet=bets.find(b=>b.id===id);if(!bet)return;
   applyBetPnlToBalance(bet,-1);
   bet.deleted=true;bet.updatedAt=now();
@@ -2943,7 +2970,7 @@ function resolveLayBonus(id,result){
   if(!layOdds){toast('Enter lay odds first','warn');return}
   if(!backOdds){toast('Enter back odds first','warn');return}
   const convPct=backOdds?(backOdds-1)*0.90/(layOdds-0.10)*100:0;
-  if(backOdds&&convPct<70){if(!confirm('Conversion is below 70% — log anyway?'))return}
+  if(backOdds&&convPct<70){if(!sure('Conversion is below 70%. Log it anyway?','Log it',()=>resolveLayBonus(id,result)))return}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);
   if(b){
     if(backOdds)b.backOdds=backOdds;
@@ -3102,7 +3129,7 @@ function editCompletedBonus(id){
 }
 function deleteCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
-  if(!confirm('Delete this bonus record?'))return;
+  if(!sure('Delete this bonus record?','Delete',()=>deleteCompletedBonus(id)))return;
   const bonuses2=ls(K.bonuses,[]);const bdr=bonuses2.find(x=>x.id===id);
   if(bdr){undoBonusWin(bdr);bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
   renderBonuses();renderDashboard();toast('Deleted');
@@ -3119,8 +3146,9 @@ function addBonusType(){
   renderSettings();toast('Bonus type added');
 }
 function removeBonusType(i){
-  if(!confirm('Remove?'))return;
-  const t=ls(K.btypes,DEF_BONUS_TYPES);t.splice(i,1);
+  const t=ls(K.btypes,DEF_BONUS_TYPES),was=t[i];
+  if(!sure('Remove '+was+'?','Remove',()=>{if(ls(K.btypes,DEF_BONUS_TYPES)[i]===was)removeBonusType(i)}))return;
+  t.splice(i,1);
   ss(K.btypes,t);renderSettings();toast('Removed');
 }
 // ── SPLIT ─────────────────────────────────────────────────────────────────────
@@ -3706,7 +3734,7 @@ function addAdj(){
   document.getElementById('adj-amount').value='';document.getElementById('adj-notes').value='';
   renderBonuses();toast('Adjustment added');
 }
-function removeAdj(id){if(!confirm('Remove?'))return;ss(K.adj,ls(K.adj,[]).filter(a=>a.id!==id));renderBonuses();toast('Removed')}
+function removeAdj(id){if(!sure('Remove this adjustment?','Remove',()=>removeAdj(id)))return;ss(K.adj,ls(K.adj,[]).filter(a=>a.id!==id));renderBonuses();toast('Removed')}
 function clearAllPending(){
   const pending=activeBonuses().filter(b=>b.result==='Pending'),n=pending.length;
   if(!n){toast('No pending bonuses','info');return}
@@ -3953,21 +3981,21 @@ function renderBkList(){
   </div>`).join('')||`<div style="font-size:12px;color:var(--tx5);padding:6px 0">${q?`No bookies match "${esc(q)}"`:'No bookies yet. Add your first one below.'}</div>`;
 }
 function toggleBookie(id,v){const bk=ls(K.bookies,[]);const b=bk.find(x=>x.id===id);if(b){b.active=v;ss(K.bookies,bk);renderSettings()}}
-function removeBookie(id){if(ls(K.bets,[]).some(b=>b.bookieId===id)){toast('Has bets — deactivate instead','warn');return}if(!confirm('Remove?'))return;ss(K.bookies,ls(K.bookies,[]).filter(b=>b.id!==id));renderSettings();toast('Removed')}
+function removeBookie(id){if(ls(K.bets,[]).some(b=>b.bookieId===id)){toast('Has bets — deactivate instead','warn');return}if(!sure('Remove this bookie?','Remove',()=>removeBookie(id)))return;ss(K.bookies,ls(K.bookies,[]).filter(b=>b.id!==id));renderSettings();toast('Removed')}
 function addBookie(){const n=document.getElementById('new-bk-name').value.trim();if(!n){toast('Enter name','warn');return}const bk=ls(K.bookies,[]);bk.push({id:uid(),name:n,alias:n,active:true});ss(K.bookies,bk);document.getElementById('new-bk-name').value='';renderSettings();toast('Bookie added')}
 function updatePromo(id,v){const pr=ls(K.promos,[]);const p=pr.find(x=>x.id===id);if(p){p.name=v;ss(K.promos,pr)}}
 function updatePromoEV(id,v){const pr=ls(K.promos,[]);const p=pr.find(x=>x.id===id);if(p){p.ev=parseFloat(v)||0;ss(K.promos,pr);toast('EV saved')}}
 function setPromoEvMode(id,mode){const pr=ls(K.promos,[]);const p=pr.find(x=>x.id===id);if(p){p.evMode=mode;ss(K.promos,pr);renderSettings();toast(mode==='formula'?'Using back/BSP formula':'Using fixed EV%')}}
 function removePromo(id){
   const hasBets=ls(K.bets,[]).some(b=>b.promoId===id);
-  const msg=hasBets?'This promo has bets attached — removing it will orphan those bet records. Remove anyway?':'Remove this promo type?';
-  if(!confirm(msg))return;
+  const msg=hasBets?'This promo has bets attached — removing it leaves those bets without a promo. Remove it anyway?':'Remove this promo type?';
+  if(!sure(msg,'Remove',()=>removePromo(id)))return;
   ss(K.promos,ls(K.promos,[]).filter(p=>p.id!==id));renderSettings();toast('Removed');
 }
 function addPromo(){const n=document.getElementById('new-promo-name').value.trim();if(!n){toast('Enter name','warn');return}const pr=ls(K.promos,[]);pr.push({id:uid(),name:n});ss(K.promos,pr);document.getElementById('new-promo-name').value='';renderSettings();toast('Promo added')}
 function addNPT(){const n=document.getElementById('new-npt-name').value.trim();if(!n){toast('Enter name','warn');return}const t=ls(K.npt,[]);t.push({id:uid(),name:n});ss(K.npt,t);document.getElementById('new-npt-name').value='';renderSettings();toast('Type added')}
 function updateNPT(id,v){const t=ls(K.npt,[]);const x=t.find(n=>n.id===id);if(x){x.name=v;ss(K.npt,t);updateNPTDatalist()}}
-function removeNPT(id){if(!confirm('Remove?'))return;ss(K.npt,ls(K.npt,[]).filter(t=>t.id!==id));renderSettings();toast('Removed')}
+function removeNPT(id){if(!sure('Remove this type?','Remove',()=>removeNPT(id)))return;ss(K.npt,ls(K.npt,[]).filter(t=>t.id!==id));renderSettings();toast('Removed')}
 function updateNPTDatalist(){const dl=document.getElementById('nonpromo-list');if(dl)dl.innerHTML=ls(K.npt,[]).map(t=>`<option value="${esc(t.name)}">`).join('')}
 function saveSettings(){
   const cfg=ls(K.settings,DEF_SETTINGS);
@@ -4093,7 +4121,7 @@ function importData(e){
   const file=e.target.files[0];if(!file)return;
   const reader=new FileReader();reader.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.bets)ss(K.bets,d.bets);if(d.bonuses)ss(K.bonuses,d.bonuses);if(d.bookies)ss(K.bookies,d.bookies);if(d.promos)ss(K.promos,d.promos);if(d.npt)ss(K.npt,d.npt);else if(d.bets){const _uids=[...new Set(d.bets.filter(b=>b.nonPromoType).map(b=>b.nonPromoType))];const _nl=_uids.map(id=>({id,name:id.replace(/^npt_/,"").replace(/_/g," ")}));if(_nl.length)ss(K.npt,_nl);else localStorage.removeItem(K.npt);}if(d.adj)ss(K.adj,d.adj);if(d.settings)ss(K.settings,d.settings);toast('Imported — reload to refresh','info')}catch{toast('Invalid file','warn')}};reader.readAsText(file);
 }
-function clearAll(){if(!confirm('Delete ALL data? Cannot be undone.'))return;Object.values(K).forEach(k=>localStorage.removeItem(k));init();location.reload()}
+function clearAll(){if(!sure('Delete ALL data? This cannot be undone.','Delete everything',clearAll))return;Object.values(K).forEach(k=>localStorage.removeItem(k));init();location.reload()}
 
 function showTab(id){const t=document.querySelector(`.nav-tab[data-tab="${id}"]`);if(t)t.click()}
 
@@ -4119,7 +4147,7 @@ function addBankAccount(){
   renderSettings();toast('Bank account added');
 }
 function removeBankAccount(id){
-  if(!confirm('Remove this bank account?'))return;
+  if(!sure('Remove this bank account?','Remove',()=>removeBankAccount(id)))return;
   ss(K.bankAccounts,ls(K.bankAccounts,[]).filter(a=>a.id!==id));
   renderSettings();toast('Removed');
 }
@@ -4165,7 +4193,7 @@ function bankConfirmSet(id){
   _bankInline[id]=null;renderBankBalances();toast('Balance updated');
 }
 function deleteBankTxn(txnId,accId){
-  if(!confirm('Delete this transaction?'))return;
+  if(!sure('Delete this transaction?','Delete',()=>deleteBankTxn(txnId,accId)))return;
   const bals=ls(K.bankBals,{});
   const txns=ls(K.bankTxns,[]);
   const t=txns.find(x=>x.id===txnId);
@@ -4466,7 +4494,7 @@ function balConfirmSet(id){
 }
 
 function deleteTxn(txnId,bookieId){
-  if(!confirm('Delete this transaction?'))return;
+  if(!sure('Delete this transaction?','Delete',()=>deleteTxn(txnId,bookieId)))return;
   // Take out only what this entry did. Betting profit isn't in this list, so adding the rest up again would lose it.
   const txns=ls(K.txns,[]);const t=txns.find(x=>x.id===txnId);if(!t||t.deleted)return;
   const did=t.type==='deposit'?t.amount:(t.type==='withdrawal'||t.type==='withdraw')?-t.amount
@@ -5160,7 +5188,7 @@ async function _updateStudentProfile(){
 }
 
 function clearAgentHistory(){
-  if(!confirm('Clear chat history? (Your coaching profile will be kept so the agent still remembers you)'))return;
+  if(!sure('Clear this chat? The coach still remembers your profile.','Clear',clearAgentHistory))return;
   _agentHistory=[];
   _profileMsgCount=0;
   localStorage.removeItem(AGENT_HIST_LS);
