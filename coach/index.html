@@ -266,7 +266,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=4">
+<link rel="stylesheet" href="/look.css?v=5">
 <script src="/keyboard.js?v=2" defer></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
@@ -285,7 +285,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 
 <div id="main" style="display:none">
   <div class="header">
-    <div class="logo">Coach Dashboard</div>
+    <div class="logo">Coach dashboard</div>
     <div class="vtabs">
       <button class="vtab" id="vtab-empire" onclick="showView('empire')">Empire</button>
       <button class="vtab active" id="vtab-students" onclick="showView('students')">Students</button>
@@ -602,8 +602,8 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
     <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
     <div class="cpbox"><b>Checkpoint</b>
       <span class="cp-badge" id="d-cp">CP 1</span>
-      <button class="btn btn-s btn-xs" onclick="adjCP(-1)">◀ Back</button>
-      <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward ▶</button>
+      <button class="btn btn-s btn-xs" onclick="adjCP(-1)">Back</button>
+      <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward</button>
       <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border:1px solid var(--bdr);color:var(--tx4)">✓ Done</button>
     </div>
     <div id="d-weekly" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
@@ -1003,7 +1003,7 @@ function renderFlags(s){
     const isRes=resolved.has(f.key);
     const btnLabel=isRes?'↩ Undo':'✓ Mark resolved';
     return`<div class="flag-item ${f.sev==='warn'?'warn':f.sev==='ok'?'ok':''} ${isRes?'resolved':''}">
-      <div class="flag-icon">${f.icon}</div>
+      <div class="flag-icon ${f.sev==='ok'?'ok':f.sev==='warn'?'warn':''}" aria-hidden="true">${f.sev==='ok'?'✓':'!'}</div>
       <div class="flag-body">
         <div class="flag-title">${isRes?'<s>':'' }${f.title}${isRes?'</s>':''}</div>
         <div class="flag-desc">${escL(f.desc)}</div>
@@ -1247,7 +1247,7 @@ function setEmpRange(n){_empRange=n;renderEmpire();}
 function empChart(list){
   const pts=_empPts=profitLine(list,_empRange),W=600,H=170,l=linePath(pts,W,H,14),up=pts[pts.length-1].v-pts[0].v;
   const day=t=>t.toLocaleDateString('en-AU',{day:'numeric',month:'short'}),pick=(n,t)=>`<button class="${_empRange===n?'on':''}" onclick="setEmpRange(${n})">${t}</button>`;
-  return`<div class="emp-chg"><b class="${up>=0?'g':'r'}">${up>=0?'▲':'▼'} ${money0(Math.abs(up))}</b> ${_empRange?'in the last '+_empRange+' days':'since the first bet'}</div>
+  return`<div class="emp-chg"><b class="${up>=0?'g':'r'}">${up>=0?'+':'-'}${money0(Math.abs(up))}</b> ${_empRange?'in the last '+_empRange+' days':'since the first bet'}</div>
     <div class="emp-plot" onpointermove="empHover(event)" onpointerdown="empHover(event)" onpointerleave="empHover()">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Total student profit from ${money0(pts[0].v)} on ${day(pts[0].t)} to ${money0(pts[pts.length-1].v)} today">
         <defs><linearGradient id="emp-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g)" stop-opacity=".34"/><stop offset="1" stop-color="var(--g)" stop-opacity="0"/></linearGradient></defs>
@@ -1620,7 +1620,7 @@ function renderWeekly(s){
   if(_reportsErr){el.textContent='';return;}
   const list=_reports[s.userId]||[];
   const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px';
-  const ht=document.createElement('div');ht.style.cssText='font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em';ht.textContent='Reviews';
+  const ht=document.createElement('div');ht.style.cssText='font-size:13px;font-weight:700;color:var(--tx2)';ht.textContent='Reviews';
   head.append(ht);
   const parts=[head],busy=_reviewing.has(s.userId);
   if(!isRemoved(s.userId)){
@@ -1834,9 +1834,9 @@ function _refreshCpDoneBtn(s){
   if(!btn)return;
   const done=s?.settings?.cpDone||false;
   btn.textContent=done?'✓ Done (ON)':'✓ Done';
-  btn.style.borderColor=done?'var(--g)':'var(--bdr)';
-  btn.style.color=done?'var(--g)':'var(--tx4)';
-  btn.style.background=done?'#22c55e15':'transparent';
+  btn.style.borderColor=done?'var(--g)':'var(--line)';
+  btn.style.color=done?'var(--g)':'var(--tx)';
+  btn.style.background=done?'#22c55e15':'var(--soft)';
 }
 async function toggleCpDone(){
   if(!_detail)return;

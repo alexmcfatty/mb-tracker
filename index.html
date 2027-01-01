@@ -51,7 +51,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png?v=3">
-<link rel="stylesheet" href="/site.css?v=2">
+<link rel="stylesheet" href="/site.css?v=3">
 <style>#front{display:none}html.front #front{display:block;min-height:100vh}html.front body>:not(#front){display:none!important}</style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -284,7 +284,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
-<link rel="stylesheet" href="/look.css?v=4"> <!-- raise v when index.html needs the new styles at once -->
+<link rel="stylesheet" href="/look.css?v=5"> <!-- raise v when index.html needs the new styles at once -->
 <link rel="stylesheet" href="/brand.css?v=1">
 <!-- MB TRACKER: the daily site check in coach-alerts looks for these two words on this page. Keep them until it looks for ProfitLab. -->
 </head>
@@ -416,10 +416,10 @@ applyTabs();
     <div id="free-invite" class="card" style="max-width:560px;margin:0 auto 16px;text-align:center"><div style="font-weight:700;margin-bottom:4px">New to matched betting?</div><div style="font-size:12px;color:var(--tx3);margin-bottom:12px">A free step-by-step walkthrough inside our tracker.</div><a class="btn btn-p" href="join/" style="text-decoration:none;display:inline-block">Make your first profit</a></div>
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
       <div style="font-size:32px;margin-bottom:12px" class="ic-tile"><i class="ic ic-target"></i></div>
-      <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Matched Betting Tracker</div>
+      <div style="font-size:20px;font-weight:700;color:var(--tx);margin-bottom:8px">Welcome to ProfitLab</div>
       <div style="font-size:13px;color:var(--tx3);margin-bottom:28px;line-height:1.6">Track your promo bets, bonus bets, and non-promo bets in one place. See your real P&amp;L, extraction rate, and EV over time.</div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:28px;text-align:left">
-        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px"><i class="ic ic-in"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Have existing data?</div>
@@ -427,7 +427,7 @@ applyTabs();
             <label class="btn btn-p btn-sm" style="cursor:pointer;display:inline-block">Import JSON<input type="file" accept=".json" onchange="importData(event)" style="display:none"></label>
           </div>
         </div>
-        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px"><i class="ic ic-set"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Starting fresh?</div>
@@ -435,7 +435,7 @@ applyTabs();
             <button class="btn btn-s btn-sm" onclick="showTab('settings')">Go to Settings</button>
           </div>
         </div>
-        <div style="background:var(--surf);border-radius:8px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div style="background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
           <div style="font-size:18px;min-width:28px"><i class="ic ic-pen"></i></div>
           <div>
             <div style="font-weight:600;color:var(--tx);margin-bottom:3px">Log your first bet</div>
@@ -677,22 +677,22 @@ applyTabs();
     <div class="card"><div class="tw" id="data-monthly"></div></div>
   </div>
   <div class="data-section">
-    <div class="dsec-hdr" onclick="toggleDataSec('bonuses')"><span id="dchev-bonuses" class="dsec-chev">▶</span><h3>Bonus Bets</h3></div>
+    <div class="dsec-hdr" onclick="toggleDataSec('bonuses')"><span id="dchev-bonuses" class="dsec-chev"></span><h3>Bonus Bets</h3></div>
     <div id="data-bonuses-stats"></div>
     <div id="dsec-bonuses" style="display:none"><div class="card"><div class="tw" id="data-bonuses"></div></div></div>
   </div>
   <div class="data-section">
-    <div class="dsec-hdr" onclick="toggleDataSec('promos')"><span id="dchev-promos" class="dsec-chev">▶</span><h3>By Promo Type</h3></div>
+    <div class="dsec-hdr" onclick="toggleDataSec('promos')"><span id="dchev-promos" class="dsec-chev"></span><h3>By Promo Type</h3></div>
     <div id="data-promos-stats"></div>
     <div id="dsec-promos" style="display:none"><div class="card"><div class="tw" id="data-promos"></div></div></div>
   </div>
   <div class="data-section">
-    <div class="dsec-hdr" onclick="toggleDataSec('nonpromos')"><span id="dchev-nonpromos" class="dsec-chev">▶</span><h3>By Non-Promo Type</h3></div>
+    <div class="dsec-hdr" onclick="toggleDataSec('nonpromos')"><span id="dchev-nonpromos" class="dsec-chev"></span><h3>By Non-Promo Type</h3></div>
     <div id="data-nonpromos-stats"></div>
     <div id="dsec-nonpromos" style="display:none"><div class="card"><div class="tw" id="data-nonpromos"></div></div></div>
   </div>
   <div class="data-section">
-    <div class="dsec-hdr" onclick="toggleDataSec('bybookie')"><span id="dchev-bybookie" class="dsec-chev">▶</span><h3>By Bookie</h3></div>
+    <div class="dsec-hdr" onclick="toggleDataSec('bybookie')"><span id="dchev-bybookie" class="dsec-chev"></span><h3>By Bookie</h3></div>
     <div id="data-bybookie-stats"></div>
     <div id="dsec-bybookie" style="display:none"><div class="card"><div class="tw" id="data-bybookie"></div></div></div>
   </div>
@@ -702,7 +702,7 @@ applyTabs();
     <div class="card"><div class="tw" id="data-bookies"></div></div>
   </div>
   <div class="data-section">
-    <div class="dsec-hdr" onclick="toggleDataSec('weekly')"><span id="dchev-weekly" class="dsec-chev">▶</span><h3>Weekly Averages</h3></div>
+    <div class="dsec-hdr" onclick="toggleDataSec('weekly')"><span id="dchev-weekly" class="dsec-chev"></span><h3>Weekly Averages</h3></div>
     <div id="data-weekly-stats"></div>
     <div id="dsec-weekly" style="display:none"><div class="card"><div class="tw" id="data-weekly"></div></div></div>
   </div>
@@ -794,7 +794,7 @@ applyTabs();
 <div class="tab-pane" id="tab-settings">
 
   <div class="acc-card" id="acc-appearance">
-    <div class="acc-hdr" onclick="toggleAcc('appearance')"><span>Appearance</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('appearance')"><span>Appearance</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:13px;color:var(--tx)"><i class="ic ic-moon"></i> Dark</span>
@@ -805,7 +805,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-tabs">
-    <div class="acc-hdr" onclick="toggleAcc('tabs')"><span>Tabs</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('tabs')"><span>Tabs</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <p style="font-size:12px;color:var(--tx5);margin-bottom:6px">Turn off the ones you don't use. The rest get bigger. Nothing is deleted, and this only changes this device.</p>
       <div id="tab-picks"></div>
@@ -813,7 +813,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-bonus-method">
-    <div class="acc-hdr" onclick="toggleAcc('bonus-method')"><span>Bonus Turnover Method</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('bonus-method')"><span>Bonus Turnover Method</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <p style="font-size:12px;color:var(--tx5);margin-bottom:12px">Controls how pending bonuses look in the Bonuses tab.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -825,7 +825,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-bookies">
-    <div class="acc-hdr" onclick="toggleAcc('bookies')"><span>Bookies</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('bookies')"><span>Bookies</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <input type="text" id="bk-search" placeholder="Search bookies…" oninput="renderBkList()" style="width:100%;margin-bottom:8px;box-sizing:border-box">
       <div id="bookies-list"></div>
@@ -837,7 +837,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-bank-accounts">
-    <div class="acc-hdr" onclick="toggleAcc('bank-accounts')"><span>Bank Accounts</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('bank-accounts')"><span>Bank Accounts</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <div id="bank-accounts-list"></div>
       <div class="flex gap-2 fw" style="margin-top:12px">
@@ -848,7 +848,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-promos">
-    <div class="acc-hdr" onclick="toggleAcc('promos')"><span>Promo Types</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('promos')"><span>Promo Types</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <div id="promos-list"></div>
       <div class="flex gap-2 fw" style="margin-top:12px">
@@ -859,7 +859,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-npt">
-    <div class="acc-hdr" onclick="toggleAcc('npt')"><span>Non-Promo Types</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('npt')"><span>Non-Promo Types</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <div id="npt-list"></div>
       <div class="flex gap-2 fw" style="margin-top:12px">
@@ -870,7 +870,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-btypes">
-    <div class="acc-hdr" onclick="toggleAcc('btypes')"><span>Bonus Types</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('btypes')"><span>Bonus Types</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <p style="font-size:11px;color:var(--tx4);margin-bottom:10px">Used on bonus cards to categorise your turnover. Default is Horses.</p>
       <div id="btypes-list"></div>
@@ -882,7 +882,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-data-mgmt">
-    <div class="acc-hdr" onclick="toggleAcc('data-mgmt')"><span>Data</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('data-mgmt')"><span>Data</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
       <div class="flex gap-2 fw">
         <button class="btn btn-p btn-sm" id="share-btn" onclick="shareResults()">Share Results</button>
@@ -902,12 +902,12 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-kelly">
-    <div class="acc-hdr" onclick="toggleAcc('kelly')"><span>Kelly Stake</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('kelly')"><span>Kelly Stake</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none">
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-        <div><label class="lbl" style="font-size:11px">Fixed Bankroll ($)</label><input type="number" id="s-kelly-bank" step="1" placeholder="5000" style="max-width:110px"></div>
-        <div><label class="lbl" style="font-size:11px">Kelly Fraction</label>
-          <select id="s-kelly-fraction" class="inp-sm" style="max-width:110px">
+      <div class="kelly-row">
+        <div><label class="lbl">Fixed Bankroll ($)</label><input type="number" id="s-kelly-bank" step="1" placeholder="5000"></div>
+        <div><label class="lbl">Kelly Fraction</label>
+          <select id="s-kelly-fraction">
             <option value="1">Full Kelly</option>
             <option value="2">1/2 Kelly</option>
             <option value="4">1/4 Kelly</option>
@@ -924,7 +924,7 @@ applyTabs();
   </div>
 
   <div class="acc-card" id="acc-legal">
-    <div class="acc-hdr" onclick="toggleAcc('legal')"><span>Legal &amp; Responsible Gambling</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('legal')"><span>Legal &amp; Responsible Gambling</span><span class="acc-chev"></span></div>
     <div class="acc-body" style="display:none;font-size:12px;line-height:1.55;color:var(--tx3)">
       <p style="margin-bottom:10px"><strong style="color:var(--tx)">18+ only.</strong> You must be 18 or over to use this app and to gamble in Australia.</p>
       <p style="margin-bottom:10px"><strong style="color:var(--tx)">Responsible gambling.</strong> Matched betting still involves real money and real bets. Only use money you can afford to lose, and stop if it stops being under control. Free, confidential help is available 24/7 from Gambling Help Online on 1800 858 858 (gamblinghelponline.org.au). To block yourself from licensed Australian wagering providers, see BetStop (betstop.gov.au).</p>
@@ -953,13 +953,13 @@ applyTabs();
           <option value="bonuses">Bonus Bets</option>
         </select>
       </div>
-      <div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:13px;margin-bottom:14px">
+      <div style="background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px">
         <div class="slabel" style="margin-bottom:8px">Paste from Google Sheets</div>
         <p style="font-size:11px;color:var(--tx4);margin-bottom:10px">In your Google Sheet: select all your data (including header row), press Ctrl+C, then paste below.</p>
         <textarea id="csv-paste" rows="6" placeholder="Paste your Google Sheets data here..." style="font-size:11px;font-family:monospace;resize:vertical"></textarea>
         <button class="btn btn-p btn-sm" onclick="loadPasted()" style="margin-top:8px">Import Pasted Data</button>
       </div>
-      <div style="font-size:10px;color:var(--tx5);margin-bottom:8px">— or upload a file —</div>
+      <div style="font-size:10px;color:var(--tx5);margin-bottom:8px">Or upload a file</div>
       <label class="btn btn-s btn-sm" style="cursor:pointer;display:inline-block">
         Upload file
         <input type="file" accept=".csv,.tsv,.txt" onchange="loadCSV(event)" style="display:none">
@@ -980,7 +980,7 @@ applyTabs();
       </div>
     </div>
     <div id="csv-step3" style="display:none;text-align:center;padding:20px 0">
-      <div style="font-size:32px;margin-bottom:10px">✓</div>
+      <div class="ic-tile" style="color:var(--up);margin-bottom:10px"><i class="ic ic-check" style="color:inherit"></i></div>
       <div id="csv-done-msg" style="font-size:13px;color:var(--up);margin-bottom:16px"></div>
       <button class="btn btn-p" onclick="closeCSVModal()">Done</button>
     </div>
@@ -2845,7 +2845,7 @@ function renderBonuses(){
         <div class="pname">${esc(bkName(b.bookieId))}</div>
         <div class="pamount">${fmt$(b.bonusAmount)}</div>
         <div class="pdate">${fmtDt(b.createdAt)}</div>
-        ${b.sourceType==='deposit_match'?'<div class="ptype">Deposit Match</div>':''}
+        ${b.sourceType==='deposit_match'?'<div class="ptype">Deposit match</div>':''}
         ${b.notes?`<div class="pdate" style="color:var(--tx4)">${esc(b.notes)}</div>`:''}
       </div>
       ${renderPcardActions(b,btOpts)}
@@ -2933,7 +2933,7 @@ function calcInlineLay(id){
   if(!layStake){outEl.innerHTML='';return}
   const liability=Math.round(layStake*(layOdds-1)*100)/100;
   const convPct=backOdds?Math.round((backOdds-1)*0.90/(layOdds-0.10)*1000)/10:null;
-  const convStr=convPct!==null?(convPct<70?' <span style="color:var(--ev)">⚠️ '+convPct+'%</span>':' <span style="color:var(--up)">✓ '+convPct+'%</span>'):'';
+  const convStr=convPct!==null?(convPct<70?' <span style="color:var(--ev)">'+convPct+'%, low</span>':' <span style="color:var(--up)">✓ '+convPct+'%</span>'):'';
   outEl.innerHTML=`Lay <strong>${fmt$(layStake)}</strong> | Liab <strong>${fmt$(liability)}</strong>${convStr}`;
 }
 function resolveLayBonus(id,result){
@@ -3295,7 +3295,7 @@ function toggleDataSec(id){
   const body=document.getElementById('dsec-'+id);
   const chev=document.getElementById('dchev-'+id);
   if(body)body.style.display=_dSec[id]?'none':'';
-  if(chev)chev.textContent=_dSec[id]?'▶':'▼';
+  if(chev)chev.classList.toggle('open',!_dSec[id]);
 }
 function renderData(){
   let bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg=ls(K.settings,DEF_SETTINGS),arrived=bonuses;   // arrived: for deposit match EV
@@ -3356,7 +3356,7 @@ function renderMonthlyData(bets,bonuses,cfg,arrived){
   const totNetPct=tot.turnover?tot.total/tot.turnover*100:0;
   document.getElementById('data-monthly').innerHTML=`
     <table>
-      <thead><tr><th>Month</th><th># Bets</th><th>Turnover</th><th>Avg Odds</th><th>Triggers</th><th>Trig %</th><th>Bonus Face</th><th>Cash P&L</th><th>Bonus P&L</th><th>Net %</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
+      <thead><tr><th>Month</th><th># Bets</th><th>Turnover</th><th>Avg Odds</th><th>Triggers</th><th>Trig %</th><th>Bonus Face</th><th>Cash P&L</th><th>Bonus P&L</th><th>Net %</th><th>EV</th><th class="profit-col">Profit</th></tr></thead>
       <tbody>${rows.map(r=>`<tr>
         <td>${r.lbl}</td><td>${r.bets}</td><td class="mu">${fmt$(r.turnover)}</td><td class="mu">${fmtO(r.avgOdds)}</td>
         <td>${r.triggers}</td><td class="bl">${fmtP(r.trigR)}</td><td class="mu">${fmt$(r.bonFace)}</td>
@@ -3473,7 +3473,7 @@ function renderPromoData(bets,bonuses,cfg){
     <div class="stat"><div class="stat-lbl">Bets</div><div class="stat-val bl">${tot.bets}</div></div>
   </div>`;
   document.getElementById('data-promos').innerHTML=`<table>
-      <thead><tr><th>Promo Type</th><th># Bets</th><th>W/L/B</th><th>Turnover</th><th>Avg Odds</th><th>Bonus Face</th><th>Cash P&L</th><th>Bonus P&L</th><th>Net %</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
+      <thead><tr><th>Promo Type</th><th># Bets</th><th>W/L/B</th><th>Turnover</th><th>Avg Odds</th><th>Bonus Face</th><th>Cash P&L</th><th>Bonus P&L</th><th>Net %</th><th>EV</th><th class="profit-col">Profit</th></tr></thead>
       <tbody>${allRows.map(r=>`<tr>
         <td style="font-weight:600;color:var(--tx)">${esc(r.name)}</td><td>${r.bets}</td>
         <td><span class="g">${r.wins}W</span> <span class="r">${r.losses}L</span> <span class="bl">${r.triggers}B</span></td>
@@ -3569,7 +3569,7 @@ function renderWeeklyAvg(bets,bonuses,cfg,arrived){
     <div class="stat"><div class="stat-lbl">Avg Bets/Week</div><div class="stat-val bl">${avgBets.toFixed(1)}</div></div>
   </div>`;
   el.innerHTML=`<table>
-      <thead><tr><th>Week</th><th># Bets</th><th>Cash P&L</th><th>Bonus P&L</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
+      <thead><tr><th>Week</th><th># Bets</th><th>Cash P&L</th><th>Bonus P&L</th><th>EV</th><th class="profit-col">Profit</th></tr></thead>
       <tbody>${wRows.map(r=>`<tr>
         <td>${r.lbl}</td><td>${r.bets}</td>
         <td class="${clr(r.cashP)}">${fmt$(r.cashP)}</td>
@@ -3674,7 +3674,7 @@ function renderBookieData(bets,bonuses,cfg,arrived){
   </div>`;
   el.innerHTML=`<input type="text" placeholder="Search bookie..." oninput="filterBookieTable(this.value)" style="width:100%;margin-bottom:10px;padding:6px 10px;font-size:12px;border:1px solid var(--bdr);border-radius:6px;background:var(--bg);color:var(--tx)">
   <table>
-    <thead><tr><th>Bookie</th><th># Bets</th><th>W/L</th><th>Last Used</th><th>Turnover</th><th>Cash P&L</th><th>Bonus P&L</th><th>EV</th><th class="profit-col">PROFIT</th></tr></thead>
+    <thead><tr><th>Bookie</th><th># Bets</th><th>W/L</th><th>Last Used</th><th>Turnover</th><th>Cash P&L</th><th>Bonus P&L</th><th>EV</th><th class="profit-col">Profit</th></tr></thead>
     <tbody>${rows.map(r=>`<tr data-bk="${esc(r.bk.toLowerCase())}">
       <td style="font-weight:600;color:var(--tx)">${esc(r.bk)}</td><td>${r.bets}</td>
       <td><span class="g">${r.wins}W</span> / <span class="r">${r.losses}L</span></td>
@@ -4187,7 +4187,7 @@ function renderBankBalances(){
   const total=Math.round(accounts.reduce((s,a)=>s+(bals[a.id]||0),0)*100)/100;
 
   el.innerHTML=`<div class="acc-card open" id="acc-bank">
-    <div class="acc-hdr" onclick="toggleAcc('bank')"><span>Bank Accounts</span><span class="acc-chev">▼</span></div>
+    <div class="acc-hdr" onclick="toggleAcc('bank')"><span>Bank Accounts</span><span class="acc-chev"></span></div>
     <div class="acc-body">
       <div style="display:flex;flex-direction:column;gap:10px">
         ${accounts.map(a=>{
@@ -4585,8 +4585,8 @@ function renderLearnVideos(){
     const ready=!!v.src;
     return `<div ${ready?`onclick="openVideoModal('${v.id}')"`:''} style="flex-shrink:0;width:150px;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;overflow:hidden;${ready?'cursor:pointer':'opacity:.45;cursor:default'};transition:border-color .15s;position:relative"
       ${ready?`onmouseover="this.style.borderColor='#2f86ff'" onmouseout="this.style.borderColor='var(--bdr)'"`:''}>
-      <div style="background:var(--bg);height:80px;display:flex;align-items:center;justify-content:center;font-size:28px">${ready?'▶️':'🔒'}</div>
-      ${ready?'':'<div style="position:absolute;top:6px;right:6px;background:var(--bdr);color:var(--tx3);font-size:8px;font-weight:700;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:.05em">Soon</div>'}
+      <div style="background:var(--bg);height:80px;display:flex;align-items:center;justify-content:center;font-size:28px"></div>
+      ${ready?'':'<div style="position:absolute;top:6px;right:6px;background:var(--bdr);color:var(--tx3);font-size:8px;font-weight:700;padding:3px 8px;border-radius:99px">Soon</div>'}
       <div style="padding:8px 10px">
         <div style="font-size:11px;font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:3px">${v.title}</div>
         <div style="font-size:10px;color:var(--tx5);line-height:1.3">${v.desc}</div>
