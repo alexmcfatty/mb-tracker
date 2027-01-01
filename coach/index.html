@@ -371,7 +371,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="pay-main"></div>
     </div>
     <div id="view-stats" style="display:none">
-      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button></div>
+      <div class="seg"><button class="on" onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
       <div class="lbar">
         <select id="stscope" aria-label="Who counts" onchange="document.getElementById('bkscope').value=this.value;renderStats()">
           <option value="all">All student accounts</option>
@@ -384,7 +384,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       <div id="stbody"></div>
     </div>
     <div id="view-bookies" style="display:none">
-      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookies and promos</button></div>
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button class="on" onclick="showView('bookies')">Bookies and promos</button><button onclick="showView('routine')">Weekly promos</button></div>
       <div class="lbar">
         <select id="bkscope" aria-label="Who counts" onchange="document.getElementById('stscope').value=this.value;renderBookieStats()">
           <option value="all">All student accounts</option>
@@ -394,6 +394,10 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
       </div>
       <details class="how"><summary>What counts here</summary>Bets and bonuses from the date above. Clear the date to count everything. Only settled bets count towards profit. Different spellings and initials of a bookie are added together (hover a name to see them). Promos go by the name each student gave them, so different spellings show separately.</details>
       <div id="bkbody"></div>
+    </div>
+    <div id="view-routine" style="display:none">
+      <div class="seg"><button onclick="showView('stats')">Students and leads</button><button onclick="showView('bookies')">Bookies and promos</button><button class="on" onclick="showView('routine')">Weekly promos</button></div>
+      <div id="pr-coach"></div>
     </div>
   </div>
 </div>
@@ -2333,7 +2337,7 @@ function toggleTheme(){
   try{localStorage.setItem('coach_theme',light?'light':'dark');}catch(e){}
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
-const VIEWS=['empire','students','leads','pipeline','payments','stats','bookies'];
+const VIEWS=['empire','students','leads','pipeline','payments','stats','bookies','routine'];
 let _view='';
 function showView(v){
   markFilters();
@@ -2342,9 +2346,9 @@ function showView(v){
   if(v==='empire'&&_view!==v){if(document.getElementById('empire').innerHTML){startCount();if(_countAt)countStep();}else _countNext=true;}
   _view=v;
   VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
-  // Bookies and promos is the second half of Stats
-  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'?'stats':v)));
-  const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats}[v];
+  // Bookies and promos, and Weekly promos, sit under Stats
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'||v==='routine'?'stats':v)));
+  const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats,routine:()=>loadRoutine()}[v];
   if(load)load();
 }
 function fillLeadSelects(){
@@ -3008,5 +3012,6 @@ document.getElementById('pipemodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 <script src="/coach/payments.js"></script>
+<script src="/promos.js?v=1"></script>
 </body>
 </html>
