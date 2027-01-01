@@ -352,7 +352,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
 <script src="/site.js?v=2"></script>
 <script src="/keyboard.js?v=2" defer></script>
-<script src="/promos.js?v=1" defer></script>
+<script src="/promos.js?v=2" defer></script>
 <script src="/audit.js?v=1" defer></script>
 <script src="/learn-practice.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -2034,6 +2034,7 @@ function groupBy(list,key){const g=new Map();list.forEach(x=>{const k=key(x);if(
 // Reading a date is slow and most bets share theirs with others, so each different one is read once
 function oncePer(f){const m=new Map();return x=>{if(!m.has(x))m.set(x,f(x));return m.get(x)}}
 function renderDashboard(ifChanged){
+  if(window.drawTodayPromos)drawTodayPromos();
   const from=_dashFrom();
   if(ifChanged===true&&_dashKey&&from.every((x,i)=>x===_dashKey[i]))return;
   _dashKey=null;
