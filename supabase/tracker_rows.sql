@@ -86,12 +86,17 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
   ) x
 $$;
 
+-- A time that can't be read counts as no time, instead of refusing the whole save
+create or replace function public.tracker_time(t text)
+returns timestamptz language plpgsql immutable set search_path = '' as $$
+begin return t::timestamptz; exception when others then return null; end $$;
+
 -- Takes a full file apart into items
 create or replace function public.tracker_items(p_data jsonb)
 returns table (kind text, id text, data jsonb, pos double precision, at timestamptz)
 language sql stable set search_path = '' as $$
   select k.key, e.v->>'id', e.v, e.n::double precision,
-         case when e.v->>'updatedAt' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d' then (e.v->>'updatedAt')::timestamptz end
+         case when e.v->>'updatedAt' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d' then public.tracker_time(e.v->>'updatedAt') end
     from jsonb_each(p_data) k, jsonb_array_elements(case when jsonb_typeof(k.value)='array' then k.value else '[]' end) with ordinality e(v,n)
     where k.key in ('bets','bonuses','bookies','promos','npt','adj','txns','bankAccounts','bankTxns') and e.v->>'id' <> ''
   union all
@@ -170,36 +175,52 @@ end $$;
 
 -- Something other than tracker_save wrote a moved account's full file: a coach's edit, a restore, or an old copy of the app
 -- still open somewhere. Its changes are put into the rows, and the file is then written from the rows, so the two never differ.
---   A coach or the database itself: every difference counts, including things taken out.
---   The student's own old app: it may be out of date, so new items and later changes count and nothing is ever taken out.
+--   A coach, a restore or the database itself: every difference counts, including things taken out.
+--   An old app saving its own account: it may be out of date, so nothing is ever taken out, and for each thing it changed
+--     bets, bonuses, deposits: the later change wins, as the app has always done
+--     lists with no times on them (bookies, promos...): it counts, unless it is only an older version this account already replaced
+--     settings and balances: it counts, as the app has always done
+--   Whatever doesn't count is kept in tracker_history as lost.
 create or replace function public.tracker_file_written()
 returns trigger language plpgsql security definer set search_path = '' set enable_nestloop = off as $$
-declare s bigint; top double precision; own boolean; n int;
+declare s bigint; top double precision; own boolean; coach boolean; n int;
 begin
   if current_setting('tracker.from_rows',true) = 'on' then return new; end if;
   if not exists (select 1 from public.tracker_accounts a where a.user_id = new.user_id and a.mode = 'new') then return new; end if;
+  perform 1 from public.user_data d where d.user_id = new.user_id for update;   -- the same order as tracker_save, so they can't block each other
   select a.seq into s from public.tracker_accounts a where a.user_id = new.user_id and a.mode = 'new' for update;
   if not found then return new; end if;
-  own := coalesce(auth.uid() = new.user_id, false);
+  -- 'app': written straight from a signed-in app. 'db': by a function such as restore, so it isn't an out of date app even
+  -- when a coach restores their own account
+  own := tg_argv[0] = 'app' and coalesce(auth.uid() = new.user_id, false); coach := own and public.is_coach();
   -- An empty file is never a real change
   if new.data is null or jsonb_typeof(new.data) <> 'object' or new.data = '{}'::jsonb then
     new.data := public.tracker_file(new.user_id, case when tg_op = 'UPDATE' then old.data end); return new; end if;
   select coalesce(max(r.pos),0) into top from public.tracker_rows r where r.user_id = new.user_id;
   with i as (select distinct on (x.kind, x.id) x.* from public.tracker_items(new.data) x order by x.kind, x.id, x.pos),
-  c as (
-    select i.kind, i.id, i.data, coalesce(r.pos, top + i.pos) pos, false gone, case when own then coalesce(least(i.at,now()), now()) else now() end at
+  d as (   -- everything that differs, and whether this version of it has been here before
+    select i.kind, i.id, i.data, i.at, i.pos, r.id is null as fresh, r.pos rpos, r.changed_at, r.data ? 'updatedAt' as timed,
+           exists (select 1 from public.tracker_history h where h.user_id = new.user_id and h.kind = i.kind and h.id = i.id and h.data = i.data) as seen
       from i left join public.tracker_rows r on r.user_id = new.user_id and r.kind = i.kind and r.id = i.id
-      where (r.id is null or r.deleted or r.data is distinct from i.data)
-        and (not own or r.id is null
-             or (i.kind in ('settings','balances','bankBals','btypes','agentProfile'))
-             or coalesce(i.at,'-infinity') > coalesce(r.changed_at,'-infinity'))
-        and not (own and i.kind = 'settings' and i.id in ('checkpoint','cpDone'))
+      where r.id is null or r.deleted or r.data is distinct from i.data
+  ), e as (
+    select d.*, case
+        when not own or d.fresh then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
+        when d.kind = 'settings' and d.id in ('checkpoint','cpDone') then coach
+        when d.kind in ('settings','balances','bankBals','btypes','agentProfile') then true
+        when d.at is null and not coalesce(d.timed,false) then not d.seen
+        else coalesce(d.at,'-infinity') > coalesce(d.changed_at,'-infinity') end as counts from d
+  ), c as (
+    select e.kind, e.id, e.data, coalesce(e.rpos, top + e.pos) pos, false gone, case when own then coalesce(least(e.at,now()), now()) else now() end at
+      from e where e.counts
     union all
     select r.kind, r.id, r.data, r.pos, true, now() from public.tracker_rows r
       where not own and r.user_id = new.user_id and not r.deleted and not exists (select 1 from i where i.kind = r.kind and i.id = r.id)
   ), h as (
     insert into public.tracker_history (user_id,kind,id,data,deleted,changed_at,seq,why)
       select r.user_id,r.kind,r.id,r.data,r.deleted,r.changed_at,r.seq,'replaced' from public.tracker_rows r join c on c.kind = r.kind and c.id = r.id where r.user_id = new.user_id
+      union all
+      select new.user_id,e.kind,e.id,e.data,false,e.at,null,'lost' from e where not e.counts and not e.seen
   )
   insert into public.tracker_rows as t (user_id,kind,id,data,pos,deleted,changed_at,seq)
     select new.user_id, c.kind, c.id, c.data, c.pos, c.gone, c.at, s + row_number() over (order by c.pos, c.kind, c.id) from c
@@ -210,7 +231,11 @@ begin
   return new;
 end $$;
 drop trigger if exists tracker_file_written on public.user_data;
-create trigger tracker_file_written before insert or update of data on public.user_data for each row execute function public.tracker_file_written();
+drop trigger if exists tracker_file_written_app on public.user_data;
+create trigger tracker_file_written before insert or update of data on public.user_data for each row
+  when (current_user <> 'authenticated') execute function public.tracker_file_written('db');
+create trigger tracker_file_written_app before insert or update of data on public.user_data for each row
+  when (current_user = 'authenticated') execute function public.tracker_file_written('app');
 
 -- Everything changed since a device last looked, oldest first, up to 1000 at a time. 0 means everything.
 create or replace function public.tracker_changes(p_since bigint, p_user uuid default null)
@@ -302,7 +327,7 @@ begin
 end $$;
 
 revoke all on function public.tracker_save(jsonb,uuid), public.tracker_changes(bigint,uuid), public.tracker_blob(uuid),
-  public.tracker_copy_from_old(uuid), public.tracker_copy_matches(uuid), public.tracker_items(jsonb), public.tracker_file(uuid,jsonb),
+  public.tracker_copy_from_old(uuid), public.tracker_copy_matches(uuid), public.tracker_items(jsonb), public.tracker_time(text), public.tracker_file(uuid,jsonb),
   public.tracker_file_written(), public.tracker_move(uuid), public.tracker_move_back(uuid) from public, anon, authenticated;
 grant execute on function public.tracker_save(jsonb,uuid), public.tracker_changes(bigint,uuid), public.tracker_blob(uuid) to authenticated;
 
