@@ -991,6 +991,19 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   </div>
 </div>
 
+<!-- DELETE A BONUS: used but not logged, or a mistake -->
+<div class="modal" id="del-bonus-modal" onclick="if(event.target===this)closeDelBonus()" onkeydown="if(event.key==='Escape')closeDelBonus()">
+  <div class="modal-box" role="dialog" aria-labelledby="del-bonus-h">
+    <h3 id="del-bonus-h">Why are you removing this bonus?</h3>
+    <div id="del-bonus-info" style="font-size:13px;color:var(--tx3);margin-bottom:14px"></div>
+    <button type="button" class="btn btn-p" id="del-bonus-used" style="width:100%" onclick="dropBonus(true)">I used it but won't log it</button>
+    <div style="font-size:12px;color:var(--tx3);margin:6px 0 16px">Still counts in your EV. Nothing is added to your profit.</div>
+    <button type="button" class="btn btn-d" id="del-bonus-wrong" style="width:100%" onclick="dropBonus(false)">It was added by mistake</button>
+    <div style="font-size:12px;color:var(--tx3);margin:6px 0 16px">Removed completely, like it was never there.</div>
+    <button type="button" class="btn btn-s" style="width:100%" id="del-bonus-keep" onclick="closeDelBonus()">Keep it</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- TO DO: opens from the button at the top of every tab -->
@@ -2019,7 +2032,7 @@ function luckOf(bets,bonuses,extR){
   const done=bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void'&&b.fixedOdds>1&&b.stake>0);
   const face=f=>bonuses.filter(f).reduce((s,b)=>s+(+b.bonusAmount||0),0);
   const r=(extR||0)/100;
-  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+face(b=>b.result==='Pending')*r;
+  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+face(b=>b.result==='Pending'||b.result==='Cleared')*r;   // no result to go on, so worth what a bonus usually is: neither good nor bad luck
   const ev=done.reduce((s,b)=>s+(betEV(b)||0),0)+face(b=>b.sourceType==='deposit_match')*r;
   const sd=Math.sqrt(done.reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
   return{n:done.length,diff:got-ev,sd};
@@ -2033,7 +2046,7 @@ function renderLuck(bets,bonuses,extR){
   const why=diff<0
     ?(z<=1?'That is an ordinary run of luck.':z<=2?'That is a bad run, but still within what luck can do.':'That is more than luck usually explains, so go through your recent bets with your coach.')
     :(z<=1?'That is an ordinary run of luck.':'Some of that is good luck, so don\'t raise your stakes because of it.');
-  const held=bonuses.some(b=>b.result==='Pending')?', counting the bonus bets you haven\'t used yet':'';
+  const has=x=>bonuses.some(b=>b.result===x),held=has('Pending')?', counting the bonus bets you haven\'t used'+(has('Cleared')?' or logged':' yet'):has('Cleared')?', counting the bonus bets you didn\'t log':'';
   el.innerHTML=lead+' '+on+held+'. '+why;
 }
 function getMonthlyRows(bets,bonuses,n){
@@ -2713,13 +2726,12 @@ function renderBonuses(){
   // The search box filters this list too; the totals under it always cover every bonus
   const hist=_bq?completed.filter(b=>[bkName(b.bookieId),(b.bonusType||''),(b.notes||'')].join(' ').toLowerCase().includes(_bq)):completed;
   const histNote=_bq?`<div style="padding:8px 0;font-size:12px;color:var(--tx3)">${hist.length} of ${completed.length} match your search. The totals below cover every bonus.</div>`:'';
-  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}${b.createdAt&&_localDay(bonWhen(b))!==_localDay(b.createdAt)?`<div style="font-size:11px;color:var(--tx4)">result ${fmtDt(bonWhen(b))}</div>`:''}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.result)}</td><td class="${clr(p)}">${fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
+  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}${b.createdAt&&_localDay(bonWhen(b))!==_localDay(b.createdAt)?`<div style="font-size:11px;color:var(--tx4)">result ${fmtDt(bonWhen(b))}</div>`:''}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.notLogged?'Not logged':b.result)}</td><td class="${clr(p)}">${b.notLogged?'-':fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
   const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
-  const winR=completed.length?wins.length/completed.length*100:0;
   // Same sum as the dashboard: all profit over all face value, so a laid bonus that loses still counts
-  const conv=completed.filter(b=>b.result!=='Cleared');const convFace=conv.reduce((s,b)=>s+b.bonusAmount,0);
+  const conv=completed.filter(b=>b.result!=='Cleared');const winR=conv.length?wins.length/conv.length*100:0;const convFace=conv.reduce((s,b)=>s+b.bonusAmount,0);
   const extR=convFace?conv.reduce((s,b)=>s+bonusPnl(b),0)/convFace*100:0;
   document.getElementById('bonus-totals').innerHTML=`<div class="totals"><div class="totrow"><span>Total face value</span><span>${fmt$(face)}</span></div><div class="totrow"><span>Total profit extracted</span><span class="${clr(pnl)}">${fmt$(pnl)}</span></div><div class="totrow"><span>Win rate</span><span class="bl">${fmtP(winR)}</span></div><div class="totrow"><span>Extraction rate</span><span class="bl">${fmtP(extR)}</span></div></div>`;
   // Set adj-date default
@@ -2754,7 +2766,7 @@ function renderPcardActions(b,btOpts){
         <button class="btn btn-s btn-sm" onclick="resolveLayBonus('${ej(bid)}','Win')">Win</button>
         <button class="btn btn-d btn-sm" onclick="resolveLayBonus('${ej(bid)}','Loss')">Loss</button>
         <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
-        <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
+        <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}')">Delete</button>
       </div>
     </div>`;
   } else {
@@ -2766,7 +2778,7 @@ function renderPcardActions(b,btOpts){
       <button id="pb-win-${esc(bid)}" class="btn btn-s btn-sm" onclick="resolveBonus('${ej(bid)}','Win')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-bsp-${ej(bid)}')?.focus()}else if(event.key==='ArrowRight'){event.preventDefault();document.getElementById('pb-loss-${ej(bid)}')?.focus()}">Win</button>
       <button id="pb-loss-${esc(bid)}" class="btn btn-d btn-sm" onclick="resolveBonus('${ej(bid)}','Loss')" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();document.getElementById('pb-win-${ej(bid)}')?.focus()}">Loss</button>
       <button class="btn btn-purple btn-sm" onclick="openSplit('${ej(bid)}')">Split</button>
-      <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}','${ej(ba)}')">Delete</button>
+      <button class="btn btn-d btn-sm" onclick="deleteBonus('${ej(bid)}')">Delete</button>
     </div>`;
   }
 }
@@ -2907,24 +2919,27 @@ function calcBonus(){
     warn.innerHTML=`Liability ${fmt$(liability)} exceeds Betfair balance ${fmt$(balance)}.<br>Biggest bonus that fits: <strong>${fmt$(maxBonus)}</strong>`;
   }else{warn.style.display='none';}
 }
-function deleteBonus(id,amount){
+// Two different things get deleted: a bonus that was used but is too much bother to log, and one that never existed.
+// The first stays on record as "Not logged" (result Cleared): its EV counts, and it adds nothing to profit, balances or BTO%.
+let _delBonus=null;
+function deleteBonus(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
-  const ans=prompt(`Enter BSP to calculate EV loss (bonus: ${fmt$(amount)})\nLeave blank to just delete with no EV impact:`);
-  if(ans===null)return;   // Cancel means don't delete
-  const bsp=parseFloat(ans);
-  if(!confirm('Delete this bonus?'))return;
-  const bonuses=ls(K.bonuses,[]);const bd=bonuses.find(x=>x.id===id);
-  if(bd){bd.deleted=true;bd.updatedAt=now();ss(K.bonuses,bonuses);}
-  if(bsp>0){
-    const evLoss=-parseFloat(amount)*(1-1/bsp);
-    const adj=ls(K.adj,[]);
-    adj.push({id:uid(),date:today(),amount:evLoss,note:`Forfeited bonus (BSP ${bsp})`});
-    ss(K.adj,adj);
-    toast(`Deleted — EV loss ${fmt$(evLoss)} recorded`,'info');
-  }else{
-    toast('Bonus deleted');
-  }
-  renderBonuses();renderDashboard();
+  const b=activeBonuses().find(x=>x.id===id);if(b)askDelBonus([id],'Why are you removing this bonus?',`${bkName(b.bookieId)} · ${fmt$(b.bonusAmount)}`);
+}
+function askDelBonus(ids,why,info){
+  _delBonus=ids;const many=ids.length>1,set=(i,t)=>{document.getElementById(i).textContent=t};
+  set('del-bonus-h',why);set('del-bonus-info',info);set('del-bonus-used',`I used ${many?'them':'it'} but won't log ${many?'them':'it'}`);
+  set('del-bonus-wrong',many?'They were added by mistake':'It was added by mistake');set('del-bonus-keep',many?'Keep them':'Keep it');
+  document.getElementById('del-bonus-modal').classList.add('open');document.getElementById('del-bonus-used').focus();
+}
+function closeDelBonus(){document.getElementById('del-bonus-modal').classList.remove('open');_delBonus=null}
+function dropBonus(used){
+  const bonuses=ls(K.bonuses,[]),them=bonuses.filter(b=>(_delBonus||[]).includes(b.id)&&!b.deleted&&b.result==='Pending'),n=them.length;closeDelBonus();
+  if(!n)return;
+  if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
+  const t=now();them.forEach(b=>{if(used){b.settledAt=settledNow(b);b.result='Cleared';b.notLogged=true}else b.deleted=true;b.updatedAt=t});
+  ss(K.bonuses,bonuses);
+  toast(used?'Marked as not logged. EV still counts':n>1?n+' bonuses deleted':'Bonus deleted');renderBonuses();renderDashboard();
 }
 
 function bonusFieldKey(e,id,field){
@@ -2946,7 +2961,7 @@ function updateBonusEV(id){
 function editCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot edit','warn');return;}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(!b)return;
-  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();
+  b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();delete b.notLogged;
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
   ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
 }
@@ -3232,12 +3247,12 @@ function renderBonusData(bonuses,cfg){
   const btoComp=completed.filter(b=>b.result!=='Cleared');
   const face=btoComp.reduce((s,b)=>s+b.bonusAmount,0);
   const pnl=btoComp.reduce((s,b)=>s+bonusPnl(b),0)+dmPnl;
-  const winR=completed.length?wonB.length/completed.length*100:0;
+  const winR=btoComp.length?wonB.length/btoComp.length*100:0;
   const allFace=face+dmCompleted.filter(b=>b.result!=='Cleared').reduce((s,b)=>s+b.bonusAmount,0);   // pnl counts deposit matches, so the face must too
   const extR=allFace>0?pnl/allFace*100:cfg.extractionRate;
-  const types=[...new Set(completed.map(b=>b.bonusType||'Horses'))].sort();
+  const types=[...new Set(btoComp.map(b=>b.bonusType||'Horses'))].sort();
   const typeRows=types.map(t=>{
-    const tb=completed.filter(b=>(b.bonusType||'Horses')===t);
+    const tb=btoComp.filter(b=>(b.bonusType||'Horses')===t);
     const tf=tb.reduce((s,b)=>s+b.bonusAmount,0);
     const tp=tb.reduce((s,b)=>s+bonusPnl(b),0);
     const tw=tb.filter(b=>b.result==='Win').length;
@@ -3282,7 +3297,7 @@ function renderPromoData(bets,bonuses,cfg){
   }).filter(Boolean);
 
   // Global bonus stats (all completed bonuses combined, excluding deposit matches)
-  const allCompleted=bonuses.filter(b=>b.result!=='Pending');
+  const allCompleted=bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared');
   const allWonB=allCompleted.filter(b=>b.result==='Win'&&b.fixedOdds);
   const globalBonFace=allCompleted.reduce((s,b)=>s+b.bonusAmount,0);
   const globalBonP=allCompleted.reduce((s,b)=>s+bonusPnl(b),0);
@@ -3555,12 +3570,10 @@ function addAdj(){
 }
 function removeAdj(id){if(!confirm('Remove?'))return;ss(K.adj,ls(K.adj,[]).filter(a=>a.id!==id));renderBonuses();toast('Removed')}
 function clearAllPending(){
-  const bonuses=ls(K.bonuses,[]);
-  const pending=bonuses.filter(b=>b.result==='Pending'&&!b.deleted);
-  if(!pending.length){toast('No pending bonuses','info');return}
-  if(!confirm(`Remove ${pending.length} pending bonus${pending.length>1?'es':''}?`))return;
-  const t=now();pending.forEach(b=>{b.deleted=true;b.updatedAt=t;});
-  ss(K.bonuses,bonuses);renderBonuses();toast(`${pending.length} pending cleared`);
+  const pending=activeBonuses().filter(b=>b.result==='Pending'),n=pending.length;
+  if(!n){toast('No pending bonuses','info');return}
+  if(n===1)return deleteBonus(pending[0].id);
+  askDelBonus(pending.map(b=>b.id),`Why are you removing all ${n} pending bonuses?`,`${n} bonuses · ${fmt$(pending.reduce((s,b)=>s+b.bonusAmount,0))}`);
 }
 function renderAdjList(){
   const adjs=ls(K.adj,[]).slice().reverse();
@@ -4467,7 +4480,7 @@ function setTheme(light){
 // ── SIGN IN REQUIRED TO LOG ─────────────────────────────────────────────
 // Wraps the actions a person takes to add or change records. Sync, merge and loading are not touched.
 ['saveBet','saveEditedBet','deleteBet','saveBatchBets','settleBet','saveBSP','addDepositMatch','resolveBonus',
- 'resolveLayBonus','resolveNoLay','saveLayDetails','deleteBonus','editCompletedBonus','deleteCompletedBonus','saveBonusType',
+ 'resolveLayBonus','resolveNoLay','saveLayDetails','deleteBonus','dropBonus','editCompletedBonus','deleteCompletedBonus','saveBonusType',
  'confirmCustomSplit','confirmEqualSplit','addAdj','removeAdj','clearAllPending','runCSVImport','importData',
  'balConfirmTxn','balConfirmSet','deleteTxn'].forEach(name=>{
   const original=window[name];
@@ -4620,7 +4633,7 @@ if(COACHVIEW){
     window[name]=function(...args){if(allowed())return original.apply(this,args);toast(msg,'warn');cvRender();};
   });
   guard(['saveBet','saveEditedBet','deleteBet','saveBatchBets','settleBet','saveBSP','addDepositMatch','resolveBonus',
- 'resolveLayBonus','resolveNoLay','saveCalcBfBalance','saveLayDetails','deleteBonus','editCompletedBonus','deleteCompletedBonus',
+ 'resolveLayBonus','resolveNoLay','saveCalcBfBalance','saveLayDetails','deleteBonus','dropBonus','editCompletedBonus','deleteCompletedBonus',
  'saveBonusType','addBonusType','removeBonusType','confirmCustomSplit','confirmEqualSplit','setBonusTurnoverMethod','addAdj','removeAdj',
  'clearAllPending','updateAlias','toggleBookie','removeBookie','addBookie','updatePromo','updatePromoEV','setPromoEvMode','removePromo',
  'addPromo','addNPT','updateNPT','removeNPT','saveSettings','addBankAccount','removeBankAccount','toggleBankAccount','bankConfirmTxn',
