@@ -128,7 +128,7 @@ const $=id=>document.getElementById(id);
 function applyTheme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Dark mode':'Light mode';}
 try{applyTheme(localStorage.getItem('mb_theme')==='light');}catch(e){}
 // The Instagram page is light, so someone coming from it keeps the same look unless they have picked one.
-try{if(!localStorage.getItem('mb_theme')&&/via start$/.test(new URLSearchParams(location.search).get('src')||''))applyTheme(true);}catch(e){}
+try{if(!localStorage.getItem('mb_theme')&&/via (start|play)$/.test(new URLSearchParams(location.search).get('src')||''))applyTheme(true);}catch(e){}
 $('theme').addEventListener('click',()=>{const light=!document.body.classList.contains('light');applyTheme(light);try{localStorage.setItem('mb_theme',light?'light':'dark');}catch(e){}});
 // Anonymous counters (no name, email or ID): how many open the page, and how many start typing
 // Where they came from: the ?src= tag on the link, or else the app or site they opened it from
