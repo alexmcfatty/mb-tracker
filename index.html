@@ -1060,15 +1060,29 @@ function seeded(storageKeys){
   }
   if(any){s.since=0;put(s)}
 }
+// BALANCES AND BONUS WINNINGS. A won bonus keeps the amount it added to its bookie's balance (balAdj). If the balance and the
+// bonus were saved as two separate facts, two devices changing the same bonus could leave them disagreeing. So the saved row
+// for a balance leaves those amounts out, and every copy of the account adds up "the rest + the winnings on its bonuses".
+// The full file in user_data still has the whole balance, as the app does (tracker_blob and tracker_items do the same sum).
+function wins(s){
+  const list=open('bonuses'),m=s.m.bonuses||{};
+  // Bonuses this device should have are missing, so they will be fetched again. Until then, what they came to last time
+  if(!list||Object.keys(m).some(i=>m[i][0]!==''&&!list.has(i)))return s.wins||{};
+  const w={};list.forEach(b=>{if(b.bookieId&&typeof b.balAdj==='number')w[b.bookieId]=(w[b.bookieId]||0)+b.balAdj});
+  return w;
+}
+const shift=(map,w,sign)=>{for(const x in w){const v=map.get(x),c=Math.round(w[x]*100);if(c&&(v===undefined?sign>0:typeof v==='number'))map.set(x,Math.round((v||0)*100+sign*c)/100)}return map};
+const rest=s=>{const map=open('balances');return map&&shift(map,wins(s),-1)};
 const at=x=>x&&x.updatedAt?new Date(x.updatedAt).getTime()||0:0;
 
 // Puts rows from the server into this device's copy. Runs start to finish without waiting, so nothing typed can slip in between.
 function apply(id,rows,{answer=false,first=false,done=false}={}){
   const s=state(id),by={};let changed=false;
+  const bals=rest(s),bm=bals||new Map();let bt=false;   // taken before any bonus below changes
   rows.forEach(r=>(by[r.kind]=by[r.kind]||[]).push(r));
   for(const k of Object.keys(by)){
     if(!K[k])continue;
-    const map=open(k)||new Map(),m=s.m[k]=s.m[k]||{};let touched=false;
+    const map=k==='balances'?bm:open(k)||new Map(),m=s.m[k]=s.m[k]||{};let touched=false;
     if(LISTS.includes(k))by[k].sort((a,b)=>a.pos-b.pos);
     for(const r of by[k]){
       const known=m[r.id],here=map.get(r.id),hh=here===undefined?'':hash(here),hr=r.deleted?'':hash(r.data);
@@ -1083,14 +1097,14 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
       if(hh!==hr){if(r.deleted)map.delete(r.id);else map.set(r.id,r.data);touched=true}
       m[r.id]=[hr,r.seq,r.pos];
     }
-    if(touched){close(k,map);changed=true}
+    if(touched){if(k==='balances')bt=true;else close(k,map);changed=true}
   }
   if(first){
     // Starting values made by the app on a new device give way to the account's own. Anything the student logged stays, to be sent
     for(const k of [...LISTS,...FIELDS,...WHOLE])if(!LOGGED.has(k)&&!_unsent.has(K[k])){
-      const map=open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
+      const map=k==='balances'?bm:open(k),m=s.m[k]||{};if(!map||!Object.keys(m).length)continue;
       let cut=false;for(const i of [...map.keys()])if(!m[i]||m[i][0]===''){map.delete(i);cut=true}
-      if(cut){close(k,map);changed=true}
+      if(cut){if(k==='balances')bt=true;else close(k,map);changed=true}
     }
   }
   if(done&&s.seed){
@@ -1098,6 +1112,11 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
       let cut=false;for(const i of [...map.keys()])if((!m[i]||m[i][0]==='')&&s.seed[k][i]===hash(map.get(i))){map.delete(i);cut=true}
       if(cut){close(k,map);changed=true}}
     delete s.seed;
+  }
+  s.wins=wins(s);
+  if(bt||bals){
+    const was=localStorage.getItem(K.balances);close('balances',shift(bm,s.wins,1));
+    if(hash(raw('balances'))===hash(was===null?null:JSON.parse(was)))was===null||localStorage.setItem(K.balances,was);else changed=true;
   }
   if(!answer)rows.forEach(r=>{if(r.seq>s.since)s.since=r.seq});
   if(first)s.full=true;
@@ -1108,7 +1127,7 @@ function apply(id,rows,{answer=false,first=false,done=false}={}){
 function pending(id){
   const s=state(id),out=[],mine=touched();let refetch=false;
   for(const k of [...LISTS,...FIELDS,...WHOLE]){
-    const map=open(k),m=s.m[k]||{};
+    const map=k==='balances'?rest(s):open(k),m=s.m[k]||{};
     if(!map){if(Object.values(m).some(x=>x[0]!==''))refetch=true;continue}   // this device lost its copy: fetch it, never treat it as deleted
     let top=0;for(const i in m)if(m[i][2]>top)top=m[i][2];
     for(const [i,v] of map){const h=hash(v),was=m[i];if(was&&was[0]===h)continue;out.push({kind:k,id:i,data:v,pos:was?was[2]:++top,deleted:false,base:was?was[1]:0,at:at(v)?new Date(at(v)).toISOString():new Date().toISOString(),h})}
