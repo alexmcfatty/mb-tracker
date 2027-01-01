@@ -41,7 +41,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 <script>
 if(!FRONT){document.title='ProfitLab';
   // Start reaching the places the tracker loads from straight away, rather than when each one is first needed
-  ['https://cdnjs.cloudflare.com','https://cdn.jsdelivr.net','https://fonts.googleapis.com','https://fonts.gstatic.com|','https://ncqdxovhzjvdoruoookj.supabase.co|'].forEach(u=>{const l=document.createElement('link');l.rel='preconnect';if(u.endsWith('|'))l.crossOrigin='';l.href=u.replace('|','');document.head.appendChild(l)});
+  ['https://cdnjs.cloudflare.com|','https://cdn.jsdelivr.net|','https://fonts.googleapis.com','https://fonts.gstatic.com|','https://ncqdxovhzjvdoruoookj.supabase.co|'].forEach(u=>{const l=document.createElement('link');l.rel='preconnect';if(u.endsWith('|'))l.crossOrigin='';l.href=u.replace('|','');document.head.appendChild(l)});
 }
 </script>
 <meta name="description" content="Learn matched betting in Australia with a free step-by-step course, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
@@ -389,9 +389,9 @@ function loadHelp(t){
 }
 const _loadSlow=FRONT?0:setTimeout(()=>loadHelp('Still loading'),10000);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6" crossorigin="anonymous"></script>
 <script>
 // Our own copies, for when those sites don't answer
 [['Chart','chart-4.4.1'],['supabase','supabase-2.121.0'],['flatpickr','flatpickr-4.6.13']].forEach(([n,f])=>{if(!window[n])document.write('<script src="/lib/'+f+'.js"><\/script>')});
