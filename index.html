@@ -1112,6 +1112,21 @@ function wins(s){
   for(const i in won)w[won[i][0]]=(w[won[i][0]]||0)+won[i][1];
   return w;
 }
+// A page opened before winnings went into balances fetches a won bonus without adding it to the balance. So the first thing a
+// newer page does is add it: the bonus is as the server has it, but s.won doesn't have its amount. Otherwise the balance would
+// look changed here, and be saved without the winnings. A win logged here differs from the server's copy until it is recorded.
+function catchUp(s){
+  const list=open('bonuses'),map=open('balances');if(!list||!map)return false;
+  const m=s.m.bonuses||{},won=s.won=s.won||{},add={};let any=false;
+  list.forEach((b,i)=>{
+    const is=b.bookieId&&typeof b.balAdj==='number'&&b.balAdj?[b.bookieId,b.balAdj]:null,was=won[i];
+    if((is||'')+''===(was||'')+''||!(m[i]&&m[i][0]===hash(b)))return;
+    if(is)add[is[0]]=(add[is[0]]||0)+is[1];if(was)add[was[0]]=(add[was[0]]||0)-was[1];
+    if(is)won[i]=is;else delete won[i];any=true;
+  });
+  if(any){close('balances',shift(map,add,1));put(s)}
+  return any;
+}
 const ghosts=s=>{const l=open('bonuses')||new Map(),m=s.m.bonuses||{};return Object.keys(s.won||{}).filter(i=>!m[i]&&!l.has(i))};
 const shift=(map,w,sign)=>{for(const x in w){const v=map.get(x),c=Math.round(w[x]*100);if(c&&(v===undefined?sign>0:typeof v==='number'))map.set(x,Math.round((v||0)*100+sign*c)/100)}return map};
 const rest=s=>{const map=open('balances');return map&&shift(map,wins(s),-1)};
@@ -1220,7 +1235,7 @@ async function send(id,rows){
   return apply(id,data.map(r=>({...r,sent:h.get(r.kind+'|'+r.id)})),{answer:true});
 }
 async function round(id){
-  let changed=await pull(id);
+  let changed=catchUp(state(id));if(await pull(id))changed=true;
   for(let i=0;i<20;i++){
     if(!still(id))return changed;
     const{out,refetch}=pending(id);
