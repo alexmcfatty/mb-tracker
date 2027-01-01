@@ -1055,8 +1055,8 @@ function seeded(storageKeys){
   let s;try{s=JSON.parse(localStorage.getItem(STATE))}catch{}
   if(!s||!s.m||localStorage.getItem(OWNER_KEY)!==s.user||!on(s.user))return;
   let any=false;
-  for(const k of [...LISTS,...FIELDS,...WHOLE])if(storageKeys.includes(K[k])&&s.m[k]){
-    delete s.m[k];(s.seed=s.seed||{})[k]=Object.fromEntries([...(open(k)||new Map())].map(([i,v])=>[i,hash(v)]));any=true;
+  for(const k of [...LISTS,...FIELDS,...WHOLE])if(storageKeys.includes(K[k])&&(s.m[k]||s.seed&&s.seed[k])){   // noted before means lost again, with new starting values
+    delete s.m[k];s.seed=s.seed||{};s.seed[k]=Object.assign(s.seed[k]||{},Object.fromEntries([...(open(k)||new Map())].map(([i,v])=>[i,hash(v)])));any=true;
   }
   if(any){s.since=0;put(s)}
 }

@@ -41,7 +41,7 @@ create table if not exists public.tracker_history (
   deleted    boolean not null,
   changed_at timestamptz,
   seq        bigint,
-  why        text not null,                          -- replaced | lost: an older change arrived after a newer one
+  why        text not null,                          -- replaced | replaced by old app | lost: an older change arrived after a newer one
   at         timestamptz not null default now()
 );
 create index if not exists tracker_history_idx on public.tracker_history (user_id, kind, id, n desc);
@@ -178,7 +178,8 @@ end $$;
 --   A coach, a restore or the database itself: every difference counts, including things taken out.
 --   An old app saving its own account: it may be out of date, so nothing is ever taken out, and for each thing it changed
 --     bets, bonuses, deposits: the later change wins, as the app has always done
---     lists with no times on them (bookies, promos...): it counts, unless it is only an older version this account already replaced
+--     lists with no times on them (bookies, promos...): it counts, unless it is only an older version that a moved device or a coach has
+--       replaced since. A version the old app replaced itself doesn't count as older, so switching something off and on again works
 --     settings and balances: it counts, as the app has always done
 --   Whatever doesn't count is kept in tracker_history as lost.
 create or replace function public.tracker_file_written()
@@ -200,7 +201,8 @@ begin
   with i as (select distinct on (x.kind, x.id) x.* from public.tracker_items(new.data) x order by x.kind, x.id, x.pos),
   d as (   -- everything that differs, and whether this version of it has been here before
     select i.kind, i.id, i.data, i.at, i.pos, r.id is null as fresh, r.pos rpos, r.changed_at, r.data ? 'updatedAt' as timed,
-           exists (select 1 from public.tracker_history h where h.user_id = new.user_id and h.kind = i.kind and h.id = i.id and h.data = i.data) as seen
+           exists (select 1 from public.tracker_history h where h.user_id = new.user_id and h.kind = i.kind and h.id = i.id and h.data = i.data) as seen,
+           exists (select 1 from public.tracker_history h where h.user_id = new.user_id and h.kind = i.kind and h.id = i.id and h.data = i.data and h.why = 'replaced') as stale
       from i left join public.tracker_rows r on r.user_id = new.user_id and r.kind = i.kind and r.id = i.id
       where r.id is null or r.deleted or r.data is distinct from i.data
   ), e as (
@@ -208,7 +210,7 @@ begin
         when not own or d.fresh then not (own and not coach and d.kind = 'settings' and d.id in ('checkpoint','cpDone'))
         when d.kind = 'settings' and d.id in ('checkpoint','cpDone') then coach
         when d.kind in ('settings','balances','bankBals','btypes','agentProfile') then true
-        when d.at is null and not coalesce(d.timed,false) then not d.seen
+        when d.at is null and not coalesce(d.timed,false) then not d.stale
         else coalesce(d.at,'-infinity') > coalesce(d.changed_at,'-infinity') end as counts from d
   ), c as (
     select e.kind, e.id, e.data, coalesce(e.rpos, top + e.pos) pos, false gone, case when own then coalesce(least(e.at,now()), now()) else now() end at
@@ -218,7 +220,7 @@ begin
       where not own and r.user_id = new.user_id and not r.deleted and not exists (select 1 from i where i.kind = r.kind and i.id = r.id)
   ), h as (
     insert into public.tracker_history (user_id,kind,id,data,deleted,changed_at,seq,why)
-      select r.user_id,r.kind,r.id,r.data,r.deleted,r.changed_at,r.seq,'replaced' from public.tracker_rows r join c on c.kind = r.kind and c.id = r.id where r.user_id = new.user_id
+      select r.user_id,r.kind,r.id,r.data,r.deleted,r.changed_at,r.seq,case when own then 'replaced by old app' else 'replaced' end from public.tracker_rows r join c on c.kind = r.kind and c.id = r.id where r.user_id = new.user_id
       union all
       select new.user_id,e.kind,e.id,e.data,false,e.at,null,'lost' from e where not e.counts and not e.seen
   )
@@ -311,6 +313,8 @@ begin
   n := public.tracker_copy_from_old(p_user);
   if not public.tracker_copy_matches(p_user) then raise exception 'the copy is not exact, so nothing was moved'; end if;
   update public.tracker_accounts a set mode = 'new' where a.user_id = p_user;
+  -- Nothing in the file changes. This tells any app that is open to load again, so it switches over straight away
+  update public.user_data d set updated_at = now() where d.user_id = p_user;
   return 'moved, ' || n || ' items copied';
 end $$;
 
