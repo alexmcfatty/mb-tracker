@@ -59,7 +59,7 @@ function pickType(b,names){
 // What they chose last time for the same kind of bet
 const pickKey=b=>[b.cat==='promo'?'p':'n',b.photo.kind?b.photo.kind.name:'',b.cat==='promo'?((promoKind(b.promo)||{}).k||squash(b.promo).slice(0,30)):(b.country||''),b.code||'',b.cat==='promo'?'':b.market||''].join('|');
 function guessType(b){
-  const names=(b.cat==='promo'?ls(K.promos,[]):ls(K.npt,[])).map(x=>x.name).filter(Boolean);
+  const names=typeNames(b);
   const last=b.cat==='promo'&&!b.promo?'':ls(PICKS,{})[pickKey(b)];
   if(last&&names.includes(last))return last;
   return b.cat==='promo'?pickPromo(b,names.map(name=>({name}))):b.cat==='non-promo'?pickType(b,names):'';
@@ -113,31 +113,51 @@ function setKind(p,kind){p.kind=kind;const a=accounts(kind);p.acct=a.length===1?
 
 // ── What a bet still needs ──
 const skipped=b=>b.skip||!b.photo.kind;
+const typeNames=b=>(b.cat==='promo'?ls(K.promos,[]):ls(K.npt,[])).map(x=>x.name).filter(Boolean);
+// A promo, type or account can be renamed or removed on another device while the list is open, so each is looked up again
 function needs(b){
-  const n=[];
-  if(!b.photo.acct)n.push('account');
+  const n=[],typed=typeNames(b).includes(b.type);
+  if(!accounts(b.photo.kind).some(a=>a.id===b.photo.acct))n.push('account');
   if(!b.cat)n.push('promo or not');
-  if(b.cat==='promo'&&!b.type)n.push('promo type');
-  if(b.cat==='non-promo'&&!b.type)n.push('type');
+  if(b.cat==='promo'&&!typed)n.push('promo type');
+  if(b.cat==='non-promo'&&!typed)n.push('type');
   if(!(b.stake>0))n.push('stake');
   if(!(b.odds>1))n.push('odds');
-  if(!b.date||b.noDate)n.push('date');
+  if((!b.date||b.noDate)&&b.cat!=='bonus')n.push('date');
   return n.concat(b.unsure.map(x=>'check '+x.replace('bet_type','promo or not')));
+}
+// The unused bonus a bonus bet is spending: same account, same amount, no odds on it yet. When several fit, the oldest
+// (Alex's rule), and the next bonus bet in the list takes the next oldest. With none left, the bet is only labelled.
+const unused=(b,x)=>!x.deleted&&x.result==='Pending'&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&!x.backOdds&&!x.fixedOdds;
+function bonusFor(b){
+  const ahead=bets.filter(x=>x.id<b.id&&x.cat==='bonus'&&!skipped(x)&&x.photo.acct===b.photo.acct&&+x.stake===+b.stake&&(x.touched?x.on:!spent(x))).length;
+  return ls(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
+}
+// The same bonus bet photographed again: its odds are already on a bonus
+const spent=b=>ls(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&(!x.notes||!b.sel||squash(x.notes).includes(squash(b.sel))));
+function bonusName(x){
+  const from=x.parentBetId&&ls(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(ls(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
+  return['Got '+new Date(x.createdAt).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}),x.sourceType==='deposit_match'?'Deposit match':promo,x.notes||(from&&from.notes)].filter(Boolean).join(' · ').slice(0,90);
 }
 const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
 const alike=(a,b)=>+a.stake===+b.stake&&+a.odds===+b.odds;
 function twin(b){
-  if(!b.photo.acct||b.cat==='bonus')return'';
+  if(!b.photo.acct)return'';
+  if(b.cat==='bonus')return spent(b)?'Looks already logged':'';
   const early=bets.find(x=>x.id<b.id&&x.on&&!skipped(x)&&x.photo!==b.photo&&x.photo.acct===b.photo.acct&&alike(x,b)&&squash(x.sel)===squash(b.sel)&&x.race===b.race);
   if(early)return'Already in this list, from another photo';
   const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&(!x.notes||!b.sel||squash(x.notes).includes(squash(b.sel))));
   return was?'Looks already logged':'';
 }
-// A bonus bet is used from Bonuses, so it is shown here but never saved from here
-function wanted(b){return!skipped(b)&&b.cat!=='bonus'&&(b.touched?b.on:!twin(b))}
+// A bonus bet with no unused bonus to go on is only labelled
+const labelOnly=b=>b.cat==='bonus'&&!!b.photo.acct&&b.stake>0&&!bonusFor(b);
+function wanted(b){return!skipped(b)&&!labelOnly(b)&&(b.touched?b.on:!twin(b))}
 const ready=b=>wanted(b)&&!needs(b).length;
 // A non-promo result can't be settled without its BSP, so it waits in Pending Bets
-const final=b=>b.cat==='non-promo'&&!(b.bsp>1)?'Pending':b.result;
+// A picked Hong Kong type takes its BSP when it is settled, never here
+const hkLater=b=>b.cat==='non-promo'&&typeof isHk==='function'&&!!isHk('non-promo',b.type);
+const bspOf=b=>b.cat==='non-promo'&&!hkLater(b)&&b.bsp>1?+b.bsp:null;
+const final=b=>b.cat==='non-promo'&&!bspOf(b)?'Pending':b.result;
 // Read back later to find the race, so a single is always: number. runner · full track name and race · Place
 const notes=b=>b.legs>1?[b.sel,'Multi'].filter(Boolean).join(' · '):[(b.no?b.no+'. ':'')+b.sel,b.track?[b.track,b.race&&'R'+b.race].filter(Boolean).join(' '):b.event,b.market==='place'?'Place':''].filter(Boolean).join(' · ');
 
@@ -149,28 +169,30 @@ const setDay=(p,v)=>bets.filter(b=>b.photo===p&&b.undated).forEach(b=>{b.date=v;
 const opts=(list,v,blank)=>(blank&&!list.includes(v)?`<option value="">${blank}</option>`:'')+list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const nice=d=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})};
 function typesFor(b){
-  const names=(b.cat==='promo'?ls(K.promos,[]):ls(K.npt,[])).map(x=>x.name).filter(Boolean);
+  const names=typeNames(b);
   if(b.cat!=='promo')return names;
   const k=(promoKind(b.promo)||{}).k,hit=names.filter(n=>k&&(promoKind(n)||{}).k===k);return[...hit,...names.filter(n=>!hit.includes(n))];
 }
 function card(b){
   const need=needs(b),dup=twin(b),on=wanted(b),isOpen=open===b.id,tag=(t,c)=>`<span class="${c||''}">${esc(t)}</span>`;
   const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code]!==b.type?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
-  const say=b.cat==='bonus'?'Log this one in Bonuses':dup?dup:!on?'Left out':need.length?'Needs '+and(need):'';
+  const say=dup?dup:labelOnly(b)?'No unused $'+b.stake+' bonus at this account':!on?'Left out':need.length?'Needs '+and(need):'';
   const f=(label,html,bad)=>`<label class="sl-f${bad?' bad':''}"><span>${label}</span>${html}</label>`,bad=x=>need.some(n=>n===x||n==='check '+x);
   const seg=(k,list)=>`<div class="sl-seg" role="group">${list.map(([v,t])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${b[k]===v}">${t}</button>`).join('')}</div>`;
-  const bonus=b.cat==='bonus'?'<p class="sl-p">Bonus bets are logged in Bonuses, on the bonus you used. If this was your own money, change it here.</p>':'';
+  const mine=b.cat==='bonus'&&b.photo.acct&&bonusFor(b);
+  const bonus=b.cat!=='bonus'?'':labelOnly(b)?'<p class="sl-p">Add the bonus in Bonuses first, then put these odds on it. If this was your own money, change it here.</p>'
+    :mine?`<p class="sl-p">Saving puts these odds on your $${esc(b.stake)} bonus (${esc(bonusName(mine))}). Settle it in Bonuses.</p>`:'';
   return`<div class="sl-bet${on?'':' off'}${on&&need.length?' need':''}" data-id="${b.id}"><div class="sl-top">
-    ${b.cat==='bonus'?'<span class="sl-gap"></span>':`<button type="button" class="sl-tick" role="checkbox" aria-checked="${on}" aria-label="Save ${esc(b.sel||'this bet')}" data-act="tick">${on?'✓':''}</button>`}
+    ${labelOnly(b)?'<span class="sl-gap"></span>':`<button type="button" class="sl-tick" role="checkbox" aria-checked="${on}" aria-label="Save ${esc(b.sel||'this bet')}" data-act="tick">${on?'✓':''}</button>`}
     <button type="button" class="sl-main" data-act="open" aria-expanded="${isOpen}"><b>${esc(b.sel||b.event||'Bet')}</b><em>${esc([b.track,b.race&&'R'+b.race].filter(Boolean).join(' ')||b.event)}</em><div class="sl-tags">${tags}</div>${say?`<i>${esc(say)}</i>`:''}</button>
     <div class="sl-num"><b>$${esc(b.stake==null?'?':b.stake)}</b>@ ${esc(b.odds==null?'?':b.odds)}</div></div>
     ${isOpen?`<div class="sl-edit">${b.promo?`<p class="sl-p">Slip says: ${esc(b.promo)}</p>`:''}${b.note?`<p class="sl-p">${esc(b.note)}</p>`:''}
       ${seg('cat',Object.entries(CAT))}
       ${b.cat&&b.cat!=='bonus'?f(b.cat==='promo'?'Promo type':'Type',`<select data-k="type">${opts(typesFor(b),b.type,'Choose')}</select>`,bad('promo type')||bad('type')):''}${bonus}
       <div class="sl-row">${f('Stake',`<input type="number" inputmode="decimal" step="0.01" data-k="stake" value="${esc(b.stake??'')}">`,bad('stake'))}${f('Odds',`<input type="number" inputmode="decimal" step="0.01" data-k="odds" value="${esc(b.odds??'')}">`,bad('odds'))}</div>
-      <div class="sl-row">${f('Date',`<input type="date" data-k="date" value="${esc(b.date)}">`,bad('date'))}${b.cat==='non-promo'?f('BSP (optional)',`<input type="number" inputmode="decimal" step="0.01" data-k="bsp" value="${esc(b.bsp??'')}">`):''}</div>
+      <div class="sl-row">${f('Date',`<input type="date" data-k="date" value="${esc(b.date)}">`,bad('date'))}${b.cat==='non-promo'&&!hkLater(b)?f('BSP (optional)',`<input type="number" inputmode="decimal" step="0.01" data-k="bsp" value="${esc(b.bsp??'')}">`):''}</div>
       ${b.cat==='bonus'?'':seg('result',['Pending','Win','Loss',...(b.cat==='promo'?['Bonus']:[]),'Void'].map(x=>[x,x]))}
-      ${b.cat==='non-promo'&&b.result!=='Pending'&&!(b.bsp>1)?'<p class="sl-p">With no BSP this saves as Pending. Settle it once you have the BSP.</p>':''}
+      ${b.cat==='non-promo'&&b.result!=='Pending'&&!bspOf(b)?'<p class="sl-p">This saves as Pending. Settle it once you have the BSP.</p>':''}
       ${b.unsure.length?'<button type="button" class="btn btn-s btn-sm" data-act="sure">I\'ve checked it</button>':''}</div>`:''}</div>`;
 }
 function group(p){
@@ -208,30 +230,34 @@ function save(){
   if(!_syncUser){toast('Sign in to log bets','warn');openAuthModal();return}
   if(typeof COACHVIEW!=='undefined'&&COACHVIEW)return;
   if(!navigator.onLine){toast('No internet, nothing saved','warn');return}
-  const go=bets.filter(ready);if(!go.length)return;
-  for(const b of go){const bad=badNumbers(b.stake,b.odds,b.bsp>0?b.bsp:null,true);if(bad){open=b.id;draw();toast((b.sel||'A bet')+': '+bad,'warn');return}}
+  const go=bets.filter(ready);if(!go.length){redraw();toast('Something just changed. Check the list again','warn');return}
+  for(const b of go){const bad=badNumbers(b.stake,b.odds,b.cat==='non-promo'&&!hkLater(b)&&b.bsp>0?b.bsp:null,true);if(bad){open=b.id;draw();toast((b.sel||'A bet')+': '+bad,'warn');return}}
+  const spend=go.filter(b=>b.cat==='bonus').map(b=>[b,bonusFor(b).id]);
   const at=now(),promos=ls(K.promos,[]),picks=ls(PICKS,{}),made=[];
   // Everything from here to the last ss() runs in one go, so a bet arriving from another device can't be written over
   const list=ls(K.bets,[]);
-  go.forEach(b=>{
+  go.filter(b=>b.cat!=='bonus').forEach(b=>{
     const promo=b.cat==='promo';
-    const bet={id:uid(),date:b.date,bookieId:b.photo.acct,promoId:promo?promos.find(p=>p.name===b.type).id:null,nonPromoType:promo?null:b.type,betCategory:b.cat,stake:+b.stake,fixedOdds:+b.odds,bsp:b.bsp>1?+b.bsp:null,result:final(b),notes:notes(b),createdAt:at,updatedAt:at};
+    const bet={id:uid(),date:b.date,bookieId:b.photo.acct,promoId:promo?promos.find(p=>p.name===b.type).id:null,nonPromoType:promo?null:b.type,betCategory:b.cat,stake:+b.stake,fixedOdds:+b.odds,bsp:bspOf(b),result:final(b),notes:notes(b),createdAt:at,updatedAt:at};
     list.push(bet);made.push(bet);
     if(b.type!==b.guess&&(!promo||b.promo))picks[pickKey(b)]=b.type;
   });
-  ss(K.bets,list);
+  if(made.length)ss(K.bets,list);
   made.forEach(bet=>applyBetPnlToBalance(bet,1));
   const back=made.filter(bet=>bet.result==='Bonus');
-  if(back.length){
+  if(back.length||spend.length){
     const bonuses=ls(K.bonuses,[]);
     back.forEach(bet=>bonuses.push({id:uid(),parentBetId:bet.id,bookieId:bet.bookieId,bonusAmount:bet.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:at,updatedAt:at}));
+    // Odds already on a bonus are never written over
+    const lay=getBonusTurnoverMethod()==='lay';
+    spend.forEach(([b,id])=>{const x=bonuses.find(o=>o.id===id&&unused(b,o));if(!x)return;x[lay?'backOdds':'fixedOdds']=+b.odds;if(!x.notes)x.notes=notes(b);x.updatedAt=at});
     ss(K.bonuses,bonuses);
   }
   const keys=Object.keys(picks);if(keys.length>80)keys.slice(0,keys.length-80).forEach(k=>delete picks[k]);
   localStorage.setItem(PICKS,JSON.stringify(picks));
   bets=bets.filter(b=>!go.includes(b));open=null;
   photos=photos.filter(p=>p.state!=='done'||bets.some(b=>b.photo===p)||(URL.revokeObjectURL(p.url),false));
-  renderTodayBets();renderPendingBets();renderDashboard();if(back.length)renderBonuses();
+  renderTodayBets();renderPendingBets();renderDashboard();if(back.length||spend.length)renderBonuses();
   const left=bets.filter(b=>wanted(b)).length,busy=photos.some(p=>p.state!=='done');
   toast(go.length+' bet'+(go.length===1?'':'s')+' saved'+(left?'. '+left+' still to check':''));
   if(!left&&!busy)close();else draw();
