@@ -133,6 +133,13 @@ canvas{max-height:220px}
 .pchk label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--tx);text-transform:none;letter-spacing:0;margin:0;cursor:pointer}
 .pchk input{width:16px;height:16px;margin:0;accent-color:#22c55e}
 .lform input[type=number]{background:var(--inp);border:1px solid var(--bdr);border-radius:6px;padding:8px 10px;color:var(--tx);font-size:12px;font-family:inherit;width:100%;margin-bottom:10px}
+/* Where people come from, on Leads */
+.fn{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px;font-size:13px;color:var(--tx3)}.fn b{color:var(--tx)}
+.fn-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}.fn-h select{width:auto;font-size:13px}
+.fn-bars div{display:grid;grid-template-columns:128px 1fr 44px;gap:10px;align-items:center;padding:4px 0}.fn-bars i{height:9px;border-radius:9px;background:var(--soft2);overflow:hidden}.fn-bars u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff7a55,#f0282f)}.fn-bars b{text-align:right}
+.fn details{margin-top:10px}.fn summary{cursor:pointer;font-weight:700;color:var(--tx2);padding:6px 0}.fn-t{overflow-x:auto}.fn-t table{min-width:760px;font-size:12px}.fn-t td,.fn-t th{padding:7px 8px;text-align:right;white-space:normal}.fn-t :is(td,th):first-child{text-align:left}
+@media(max-width:680px){#view-leads .fn-t tr{display:table-row}.fn-t table{min-width:0}.fn-t :is(td,th):is(:nth-child(3),:nth-child(4),:nth-child(6),:nth-child(7),:nth-child(9)){display:none}} /* phones: the five columns that matter */
+.fn-n{font-size:12px;color:var(--tx4);margin:10px 0;line-height:1.5}.fn-s{display:flex;gap:12px;align-items:center;cursor:pointer;padding:10px 0}.fn-s small{display:block;font-size:12px;color:var(--tx4);margin-top:2px}.fq{white-space:normal;max-width:320px;font-size:12px;margin-top:4px;color:var(--tx2)}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -338,7 +345,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
         <select id="lfsource" onchange="renderLeads()"><option value="">All sources</option></select>
       </div>
       <div id="lloading" style="text-align:center;padding:30px;color:var(--tx4);display:none">Loading…</div>
-      <div id="joinfunnel" style="margin:0 0 12px;font-size:12px;color:var(--tx3)"></div>
+      <div id="joinfunnel"></div>
       <div class="lwrap cards"><table><thead><tr>
         <th>Lead date</th><th>Name</th><th>Contact</th><th>Source</th><th>Status</th><th>Sales call</th><th>Notes</th>
       </tr></thead><tbody id="lbody"></tbody></table></div>
@@ -1414,15 +1421,17 @@ function todayItems(){
     if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
       [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Contacted',`markContacted('${s.userId}')`,1),open],lb.coach_email);
   });
-  // Leads: people on the free walkthrough, then everyone else still open
+  // Leads: people on the free course, then everyone else still open
   _leads.filter(l=>l.status!=='Joined'&&l.status!=='Not interested').forEach(l=>{
     const st=l.source==='Free sign-up'?freeStage(l):null,edited=_daysOld(l.updated_at||l.created_at);
     const open=b('Open',`openLead('${l.id}')`);
     if(l.source==='Free sign-up'&&l.status==='New'&&!st)return; // waiting for approval, or progress still loading
     if(st&&l.status==='New'){
+      const q=st.p.ask;
+      if(q&&_daysOld(q.at)<=7)add(1,'ask:'+l.id+':'+q.at,l.name,'Stuck in the free course. Asked: “'+q.t+'”',[b('Copy email',`copyEmail('${l.id}')`,1),open]);
       const seen=_daysOld(st.p.lastActive||l.created_at);
-      if(st.n===4&&seen<=45)add(2,'free:'+l.id+':4',l.name,'Finished the free walkthrough. Good time to offer a call.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
-      else if(st.n<4&&seen>=2&&seen<=30)add(4,'free:'+l.id+':'+st.n,l.name,'Free walkthrough: '+st.label.toLowerCase()+(st.p.lastActive?', last active ':', signed up ')+_quiet(seen)+'.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
+      if(st.n===4&&seen<=45)add(2,'free:'+l.id+':4',l.name,'Finished the free course. Good time to offer a call.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
+      else if(st.n<4&&seen>=2&&seen<=30)add(4,'free:'+l.id+':'+st.n,l.name,'Free course: '+st.label.toLowerCase()+(st.p.lastActive?', last active ':', signed up ')+_quiet(seen)+'.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
       return;
     }
     if(edited>=3&&edited<=60)add(5,'lead:'+l.id+':'+l.status,l.name,(l.status==='New'?'New lead, not followed up':l.status)+'. Last updated '+_quiet(edited)+'.',[{...open,main:1}]);
@@ -2009,7 +2018,7 @@ async function copyPayMsg(){
 // been asked and who has been thanked live in coach_settings. Student records are only read here.
 const REF_RE=/\bref-([0-9a-f]{5})\b/i;
 const REFER_ASK="Hey {name}, you've passed {mark} in profit, that's a bloody good effort.\n\nQuick one, is there a mate who'd be good at this? Someone organised who'd actually stick to the steps. If they join, [they get {off} off and ]we'll send you {reward} to say thanks.\n\nEasiest way is to check they're keen, then put the three of us in a chat and I'll take it from there. No stress if nobody comes to mind.";
-const REFER_MATE="Hey mate, I've been learning matched betting with Alex and Lenny. They coach you one on one, and I reckon you'd be good at it.\n\nIt's not free money. You need to be 18+, stay organised, and have some money you could afford to lose. If you join through me [you get {off} off, and ]I get {reward}[ too], just so you know.\n\nWant me to put you in a chat with them? Or have a look at the free walkthrough first: {link}";
+const REFER_MATE="Hey mate, I've been learning matched betting with Alex and Lenny. They coach you one on one, and I reckon you'd be good at it.\n\nIt's not free money. You need to be 18+, stay organised, and have some money you could afford to lose. If you join through me [you get {off} off, and ]I get {reward}[ too], just so you know.\n\nWant me to put you in a chat with them? Or have a look at the free course first: {link}";
 let _refer={on:false},_referLog={asked:{},thanked:{}};
 function readRefer(rows){
   const v=k=>((rows||[]).find(r=>r.key===k)||{}).value||{},g=v('referral_log');
@@ -2020,7 +2029,7 @@ const refLink=s=>'https://matchedbtracker.com/join/?src='+refCode(s);
 const refDollars=n=>'$'+Number(n||0).toLocaleString('en-AU');
 function refSender(l){const m=REF_RE.exec(l.notes||'');return m?_students.find(s=>refCode(s)==='ref-'+m[1].toLowerCase())||null:null;}
 const refNote=l=>{const s=_refer.on&&refSender(l);return s?`<div style="font-size:11px;color:var(--tx4)">sent by ${escL(s.displayName)}${l.status!=='Joined'&&_refer.off?' · gets '+refDollars(_refer.off)+' off':''}</div>`:'';};
-// Anyone past the free walkthrough can have a link. Today only suggests asking current students, never someone who has left.
+// Anyone past the free course can have a link. Today only suggests asking current students, never someone who has left.
 const refAny=s=>!_free.has(s.userId)&&!labelOf(s.userId).is_test;
 const refCan=s=>refAny(s)&&!isRemoved(s.userId)&&labelOf(s.userId).status==='Active';
 // The biggest round number they have actually passed, so someone on $6,000 isn't congratulated for $1,000
@@ -2117,14 +2126,14 @@ const codeTag=(kind,id)=>`<span style="font-weight:400;font-size:10px;color:var(
 const _days=d=>d?Math.max(0,Math.floor((Date.now()-new Date(d))/86400000)):null;
 // Only tags shaped like our own links are repeated. Anything else is shown as its platform.
 function botTag(l){
-  const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase():'';
+  const m=/Heard of us:\s*([^.\n]+)/i.exec(l.notes||''),tag=m?m[1].trim().toLowerCase().replace(/ via .*/,''):'';
   return l.source==='Free sign-up'&&/^(tiktok|tt|instagram|insta|ig|facebook|fb)([-_](bio|[a-z]{0,3}\d{1,5}))?$/.test(tag)?tag:leadChannel(l);
 }
 function botLeadStage(l){
   if(l.status!=='New')return l.status;
   if(l.source!=='Free sign-up')return'New';
   if(!/Approved/.test(l.notes||''))return'Waiting for approval';
-  const st=freeStage(l);return st?st.label:'Approved';
+  const st=freeStage(l);return st?st.stage||st.label:'Approved';
 }
 function botIssues(s){
   const res=resolvedFor(s),out=[];
@@ -2205,6 +2214,7 @@ async function copyBots(){
 const ALERT_LABELS=[
   ['new_signup','New sign-up waiting for approval'],
   ['waiting','A sign-up has waited more than 6 hours'],
+  ['course_help','Someone on the free course asks a question or opens your booking page'],
   ['way_out','A student bets way outside criteria ($10+ odds)'],
   ['bonus_low','A bonus bet is backed under $7 odds'],
   ['out_range','Any bet outside $1.70 to $4.50 (can be noisy)'],
@@ -2247,7 +2257,7 @@ function renderAlerts(){
     h+=`<div style="margin-bottom:12px"><span class="g" style="font-weight:700">\u2713 Connected</span> <button class="btn btn-s btn-xs" onclick="testAlerts()">Send test</button> <button class="btn btn-s btn-xs" onclick="connectAlerts()">Reconnect</button></div>`;
   }
   if(st.connected){
-    h+=ALERT_LABELS.filter(([k])=>k!=='trouble'||'trouble' in st.on).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
+    h+=ALERT_LABELS.filter(([k])=>!/^(trouble|course_help)$/.test(k)||k in st.on).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
     h+=`<div style="margin-top:14px"><button class="btn btn-s btn-xs" onclick="previewAlerts()">Preview what would send now</button><pre id="alerts-preview" style="white-space:pre-wrap;font-size:11px;color:var(--tx3);margin:8px 0 0"></pre></div>`;
   }
   el.innerHTML=h;
@@ -2321,7 +2331,7 @@ async function submitAddStudent(){
 
 // ── LEADS ──────────────────────────────────────────────────────────────────
 const LEAD_STATUSES=['New','Call booked','Call done','Joined','Not interested'];
-const LEAD_SOURCES=['Instagram','TikTok','Facebook','Referral','Free sign-up','Other'];
+const LEAD_SOURCES=['Instagram','TikTok','Facebook','Google','Referral','Free sign-up','Other'];
 let _leads=[],_leadEditId=null,_leadsLoaded=false;
 // Web sign-ups all carry the source "Free sign-up", which the approval steps rely on. The platform they came from is
 // in the notes ("Heard of us: tiktok-v12"), so work the channel out from there.
@@ -2332,6 +2342,7 @@ function leadChannel(l){
   if(/^(tiktok|tt)(?![a-z])/.test(tag))return 'TikTok';
   if(/^(instagram|insta|ig)(?![a-z])/.test(tag))return 'Instagram';
   if(/^(facebook|fb)(?![a-z])/.test(tag))return 'Facebook';
+  if(/^(google|bing)(?![a-z])/.test(tag))return 'Google';
   if(/^(referral|refer|ref|friend)(?![a-z])/.test(tag))return 'Referral';
   return tag?'Other':'Free sign-up';
 }
@@ -2385,41 +2396,83 @@ async function loadLeads(){
   await loadFreeProgress();renderLeads();
   loadJoinFunnel();
 }
-// Sign-up page drop-off, last 7 days: opened the page -> started the form -> sent it
+// ── WHERE PEOPLE COME FROM, AND WHERE THEY STOP ────────────────────────────
+// The first three columns are anonymous page counts from join_funnel(). The rest are people on the Leads page.
+let _fnDays=7,_fnRows=null,_instant=null;
 async function loadJoinFunnel(){
   const el=document.getElementById('joinfunnel');if(!el)return;
-  const since=new Date(Date.now()-7*86400000).toISOString();
-  const n=async ev=>{const{count,error}=await supa.from('join_events').select('id',{count:'exact',head:true}).eq('event',ev).gte('created_at',since);return error?null:(count||0);};
-  const[views,starts]=await Promise.all([n('view'),n('start')]);
-  if(views===null){el.innerHTML='Sign-up page counts need supabase/join_events.sql run once in the Supabase SQL editor.';return;}
-  const sent=_leads.filter(l=>l.source==='Free sign-up'&&l.created_at&&l.created_at>=since).length;
-  const pc=(a,b)=>b?' ('+Math.round(a/b*100)+'%)':'';
-  el.innerHTML='<b style="color:var(--tx)">Sign-up page, last 7 days:</b> '+views+' opened \u2192 '+starts+' started the form'+pc(starts,views)+' \u2192 '+sent+' sent'+pc(sent,starts)+'. <span style="color:var(--tx5)">Page opens include refreshes and your own visits.</span>';
+  const[f,s]=await Promise.all([supa.rpc('join_funnel',{days:_fnDays}),supa.from('coach_settings').select('value').eq('key','free_instant').maybeSingle()]);
+  _fnRows=f.error?null:(f.data||[]);
+  _instant=s.error?null:!!(s.data&&s.data.value&&s.data.value.on);
+  renderJoinFunnel();
+}
+function setFnDays(n){_fnDays=n;loadJoinFunnel();}
+const srcChannel=t=>{t=String(t||'').replace(/ via .*/,'');return t?leadChannel({source:'Free sign-up',notes:'Heard of us: '+t}):'No link tag';};
+function renderJoinFunnel(){
+  const el=document.getElementById('joinfunnel');if(!el)return;
+  const since=Date.now()-_fnDays*86400000,rows={},row=k=>rows[k]=rows[k]||{land:0,view:0,start:0,sent:0,inn:0,bets:0,fin:0,call:0,join:0};
+  (_fnRows||[]).forEach(r=>{const x=row(srcChannel(r.source));if(r.event in x)x[r.event]+=Number(r.n)||0;});
+  _leads.filter(l=>l.source==='Free sign-up'&&l.created_at&&new Date(l.created_at)>=since).forEach(l=>{
+    const c=leadChannel(l),x=row(c==='Free sign-up'?'No link tag':c),p=_freeProg[(l.email||'').trim().toLowerCase()];
+    x.sent++;if(p&&p.opened)x.inn++;if(p&&p.done.includes('deposits'))x.bets++;if(p&&p.done.includes('bonus1')&&p.done.includes('bonus2'))x.fin++;
+    if((p&&p.call)||l.sales_call||l.status==='Call booked')x.call++;if(l.status==='Joined')x.join++;
+  });
+  const cols=[['land','Visited'],['view','Opened sign-up'],['start','Started form'],['sent','Signed up'],['inn','Got in'],['bets','First bets done'],['fin','Finished'],['call','Went to book a call'],['join','Joined']];
+  const list=Object.entries(rows).sort((a,b)=>b[1].land+b[1].view+b[1].sent*9-a[1].land-a[1].view-a[1].sent*9);
+  const all=list.reduce((t,[,x])=>{cols.forEach(([k])=>t[k]=(t[k]||0)+x[k]);return t;},{}),top=Math.max(1,...cols.map(([k])=>all[k]||0));
+  const waiting=_leads.filter(l=>l.source==='Free sign-up'&&l.email&&l.status==='New'&&!/Approved/.test(l.notes||'')).length;
+  el.innerHTML=`<div class="fn">
+    <div class="fn-h"><b>Where people come from, and where they stop</b><select aria-label="How far back" onchange="setFnDays(+this.value)">${[[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].map(([n,l])=>`<option value="${n}" ${n===_fnDays?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${_fnRows===null?'<p class="fn-n">Visit counts didn\'t load. If this is the first time, run supabase/free_funnel.sql in Supabase.</p>':''}
+    <div class="fn-bars">${cols.map(([k,l])=>`<div><span>${l}</span><i><u style="width:${Math.round((all[k]||0)/top*100)}%"></u></i><b>${all[k]||0}</b></div>`).join('')}</div>
+    ${list.length?`<details><summary>Split by where they came from</summary><div class="fn-t"><table><thead><tr><th>From</th>${cols.map(([,l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${list.map(([n,x])=>`<tr><td>${escL(n)}</td>${cols.map(([k])=>`<td>${x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}
+    <p class="fn-n">The first three count visits, so your own count too. The rest count people who signed up in this time. Visits by link started 1 January 2027.</p>
+    ${_instant===null?'':`<label class="fn-s"><input type="checkbox" ${_instant?'checked':''} onchange="setInstant(this)"><span><b>Let people straight into the free course</b><small>${_instant?'On. They get the link by email as soon as they sign up.':'Off. Nobody gets in until you press Approve.'}</small></span></label>`}
+    ${waiting>1?`<button class="btn btn-p btn-sm" onclick="approveAll()">Approve all ${waiting} waiting</button>`:''}</div>`;
+}
+async function setInstant(box){
+  const on=box.checked;box.disabled=true;
+  if(await saveEmpire('free_instant',{on}))_instant=on;
+  renderJoinFunnel();
+}
+async function approveAll(){
+  const list=_leads.filter(l=>l.source==='Free sign-up'&&l.email&&l.status==='New'&&!/Approved/.test(l.notes||''));
+  if(!await ask('Approve '+list.length+' people? Each gets an email with a link to start.','Approve all'))return;
+  let ok=0;const bad=[];
+  for(const l of list){
+    const r=await adminCall({action:'approve',email:l.email});
+    if(r.error){bad.push(l.name);continue;}
+    await markLeadAccess(l.email);
+    if(r.data&&r.data.emailSent)ok++;else bad.push(l.name);
+  }
+  renderJoinFunnel();
+  toast(ok+' approved and emailed'+(bad.length?'. Check these yourself: '+bad.join(', '):''),bad.length?'err':'ok');
 }
 
-// ── FREE WALKTHROUGH PROGRESS ─────────────────────────────────────────────
-// How far each free sign-up has got, worked out from the results they have logged.
-let _freeProg={}; // email (lower case) -> {opened,done:[step ids],profit,lastActive}
+// ── FREE COURSE PROGRESS ──────────────────────────────────────────────────
+// How far each free sign-up has got: the results they logged, and the step they are on (free_progress).
+let _freeProg={}; // email (lower case) -> {opened,done:[step ids],step,call,ask,profit,lastActive}
 async function loadFreeProgress(){
-  const{data:rows,error}=await supa.from('free_users').select('user_id,email');
+  const{data:rows,error}=await supa.from('free_users').select('user_id,email').order('created_at',{ascending:false}).limit(1000);
   if(error){console.warn('Free progress:',error.message);return;}
-  const list=(rows||[]).filter(r=>r.email);
-  const ids=list.map(r=>r.user_id);
-  let saved=[];
-  if(ids.length){
-    const r=await supa.from('user_data').select('user_id,data,updated_at').in('user_id',ids);
-    if(r.error){console.warn('Free progress:',r.error.message);return;}
-    saved=r.data||[];
+  const waiting=new Set(_leads.filter(l=>l.source==='Free sign-up'&&!/Approved/.test(l.notes||'')).map(l=>(l.email||'').trim().toLowerCase()));
+  const list=(rows||[]).filter(r=>r.email&&!waiting.has(r.email.toLowerCase())),ids=list.map(r=>r.user_id),saved={},prog={};
+  for(let i=0;i<ids.length;i+=100){
+    const part=ids.slice(i,i+100);
+    const[a,b]=await Promise.all([supa.from('user_data').select('user_id,adj:data->adj,updated_at').in('user_id',part),supa.from('free_progress').select('user_id,step,state,updated_at').in('user_id',part)]);
+    if(a.error){console.warn('Free progress:',a.error.message);return;}
+    (a.data||[]).forEach(x=>saved[x.user_id]=x);(b.data||[]).forEach(x=>prog[x.user_id]=x);
   }
   _freeProg={};
   list.forEach(r=>{
-    const row=saved.find(x=>x.user_id===r.user_id);
-    const logged=((row&&row.data&&row.data.adj)||[]).filter(a=>a.source==='free-course'&&a.delta);
-    _freeProg[r.email.toLowerCase()]={opened:!!row,done:[...new Set(logged.map(a=>a.step))],
-      profit:logged.reduce((t,a)=>t+(Number(a.amount)||0),0),lastActive:row?row.updated_at:null};
+    const row=saved[r.user_id],p=prog[r.user_id],st=(p&&p.state)||{};
+    const logged=((row&&row.adj)||[]).filter(a=>a.source==='free-course'&&a.delta);
+    const last=[row&&row.updated_at,p&&p.updated_at].filter(Boolean).sort((x,y)=>new Date(x)-new Date(y)).pop()||null;
+    _freeProg[r.email.toLowerCase()]={opened:!!(row||p),done:[...new Set(logged.map(a=>a.step))],step:p?String(p.step):'',call:st.call||null,
+      ask:st.ask&&st.ask.t?{t:String(st.ask.t).slice(0,600),at:st.ask.at}:null,profit:logged.reduce((t,a)=>t+(Number(a.amount)||0),0),lastActive:last};
   });
-  // Signing in without logging anything saves no data, so ask for the real last sign-in for those
-  await Promise.all(list.filter(r=>!_freeProg[r.email.toLowerCase()].opened).map(async r=>{
+  // Nothing saved for them yet, so ask for the real last sign-in. Newest 40 only, so a busy day doesn't flood it.
+  await Promise.all(list.filter(r=>!_freeProg[r.email.toLowerCase()].opened).slice(0,40).map(async r=>{
     const p=_freeProg[r.email.toLowerCase()];
     try{
       const a=await adminCall({action:'status',user_id:r.user_id});
@@ -2429,17 +2482,26 @@ async function loadFreeProgress(){
     }catch(e){p.unknown=true;}
   }));
 }
+// Plain words for the exact screen they are on
+const FREE_STEPS={hello:'Just opened it',plan:'Reading the plan',had:'Asked if they have had these bookies before',cash400:'At "you need $400"','open-a':'Opening the first bookie account','open-b':'Opening the second bookie account',
+  'offer-a':'Checking the first offer','offer-b':'Checking the second offer',put:'Putting the money in',see:'Waiting for the bonus to show up',money:'Moving money for the next bet',find:'Finding a match',prices:'Typing in prices',same:'About to place bets',bet1:'Placing bet 1',bet2:'Placing bet 2',wait:'Waiting for a match to finish',won:'Just logged a result',cash:'Taking the money out',finish:'On the last page'};
+function freeStep(s){
+  const[p,k]=String(s||'').split(':'),t=FREE_STEPS[k||p];
+  return t?(k?{deposits:'First bets: ',bonus1:'Bonus bet: ',bonus2:'Bonus bet: '}[p]||'':'')+t:'';
+}
 // stage, and the message to send if they have gone quiet there
 function freeStage(l){
+  if(!/Approved/.test(l.notes||''))return null; // can't get in yet
   const p=_freeProg[(l.email||'').trim().toLowerCase()];
   if(!p)return null;
-  const has=id=>p.done.includes(id);
-  if(has('bonus1')&&has('bonus2'))return{label:'Finished',n:4,p,msg:'you finished the walkthrough, nice work. Want to jump on a quick call about what comes next?'};
-  if(has('bonus1')||has('bonus2'))return{label:'1 bonus done',n:3,p,msg:'you are one bonus down. Need a hand finding a match for the second one?'};
-  if(has('deposits'))return{label:'Deposits done',n:2,p,msg:'your deposits are done. Have your bonus bets shown up? Happy to help with the next step.'};
-  if(p.opened)return{label:'Signed in, not started',n:1,p,msg:'saw you got in. Anything stopping you from starting? Happy to answer questions.'};
-  if(p.unknown)return{label:'Nothing logged yet',n:0,p,msg:'how are you going with the walkthrough? Happy to help you get started.'};
-  return{label:'Not signed in yet',n:0,p,msg:'your account is ready. Sign in at matchedbtracker.com with the email you signed up with.'};
+  const has=id=>p.done.includes(id),stage=freeStep(p.step),k=p.step.split(':').pop();
+  if(has('bonus1')&&has('bonus2'))return{label:'Finished',stage:'Finished',n:4,p,msg:'you finished the course, nice work. Want to jump on a quick call about what comes next?'};
+  if(has('bonus1')||has('bonus2'))return{label:'1 bonus done',stage,n:3,p,msg:'you are one bonus down. Need a hand finding a match for the second one?'};
+  if(has('deposits'))return{label:'Deposits done',stage,n:2,p,msg:'your first bets are done. Have your bonus bets shown up? Happy to help with the next step.'};
+  const where={had:'have you used either of those bookies before? Tell me which ones and I\'ll tell you where you can start.',cash400:'no rush on the course. Any questions about the money side before you start?',find:'finding the first match is the trickiest bit. Want a hand picking one?',prices:'finding the first match is the trickiest bit. Want a hand picking one?','offer-a':'can you see the offer in the app? If it looks different, tell me what it says before you put any money in.','offer-b':'can you see the offer in the app? If it looks different, tell me what it says before you put any money in.',wait:'how did your first match go? Tap who won and it\'ll show you what\'s next.'}[k];
+  if(p.opened)return{label:'Signed in, not started',stage,n:1,p,msg:where||'saw you got in. Anything stopping you from starting? Happy to answer questions.'};
+  if(p.unknown)return{label:'Nothing logged yet',n:0,p,msg:'how are you going with the course? Happy to help you get started.'};
+  return{label:'Not signed in yet',n:0,p,msg:'your free course is ready. If you can\'t find the email, get a new link at matchedbtracker.com/reset'};
 }
 function freeStageHtml(l){
   const st=freeStage(l);
@@ -2447,8 +2509,13 @@ function freeStageHtml(l){
   const days=st.p.lastActive?Math.floor((Date.now()-new Date(st.p.lastActive))/86400000):null;
   const seen=days===null?'':days<=0?'active today':days===1?'active yesterday':'quiet '+days+' days';
   const bar=[1,2,3,4].map(i=>`<i style="display:inline-block;width:14px;height:6px;border-radius:6px;margin-right:3px;background:${i<=st.n?'var(--g)':'var(--soft2)'}"></i>`).join('');
-  return`<div class="free-st" style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${st.label}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
+  return`<div class="free-st" style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${escL(st.stage||st.label)}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
+${st.p.call?'<br><b class="g">Opened your booking page</b>':''}${st.p.ask?`<div class="fq"><b>Asked:</b> ${escL(st.p.ask.t)}</div>`:''}
     <br><button class="btn btn-s btn-xs" onclick="event.stopPropagation();copyNudge('${l.id}')">Copy message</button></div>`;
+}
+async function copyEmail(id){
+  const l=_leads.find(x=>x.id===id);if(!l)return;
+  try{await navigator.clipboard.writeText(l.email);toast('Email address copied','ok');}catch(e){await ask('Copy their email','Copy','copy',l.email);}
 }
 async function copyNudge(id){
   const l=_leads.find(x=>x.id===id),st=l&&freeStage(l);if(!st)return;
