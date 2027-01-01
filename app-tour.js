@@ -71,8 +71,8 @@
 
   const CSS=`#tour-dim{position:fixed;inset:0;z-index:8000;background:#000000b8}
 #tour-stop{position:fixed;inset:0;z-index:8001}
-#tour-ring{position:fixed;z-index:8002;border:2px solid var(--red);pointer-events:none}
-#tour-card{position:fixed;z-index:8003;width:380px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:var(--surf);border:1px solid var(--bdr);border-top:3px solid var(--red);padding:18px;color:var(--tx)}
+#tour-ring{position:fixed;z-index:8002;border:2px solid var(--red);border-radius:14px;pointer-events:none}
+#tour-card{position:fixed;z-index:8003;width:380px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:var(--surf);border-radius:22px;box-shadow:var(--pop);padding:20px;color:var(--tx)}
 #tour-card h3{font-size:17px;font-weight:700;line-height:1.3;margin:0 0 8px}
 #tour-card h3:focus{outline:none}
 #tour-card p{font-size:14px;line-height:1.55;color:var(--tx2);margin:0 0 16px}#tour-card p b{color:var(--tx)}
@@ -99,8 +99,9 @@ body.touring .content{padding-bottom:75vh}body.touring .content .content{padding
       dim.style.clipPath='none';ring.style.display='none';
       card.style.left=(W-cw)/2+'px';card.style.top=Math.max(12,(H-ch)/2)+'px';return;
     }
-    const top=phone()?H-ch-12:Math.min(r.b+18,H-ch-12);
-    const l=Math.max(2,r.l-6),t=Math.max(2,r.t-6),R=Math.min(W-2,r.r+6),b=Math.max(t+20,Math.min(r.b+6,top-8));
+    // On a phone the tabs are along the bottom, so the card goes above anything down there
+    const low=phone()&&r.t>H*.7,top=low?r.t-ch-18:phone()?H-ch-12:Math.min(r.b+18,H-ch-12);
+    const l=Math.max(2,r.l-6),t=Math.max(2,r.t-6),R=Math.min(W-2,r.r+6),b=low?Math.min(H-2,r.b+6):Math.max(t+20,Math.min(r.b+6,top-8));
     card.style.top=Math.max(12,top)+'px';
     card.style.left=(phone()?(W-cw)/2:Math.max(12,Math.min(r.l,W-cw-12)))+'px';
     ring.style.cssText=`display:block;left:${l}px;top:${t}px;width:${R-l}px;height:${b-t}px`;

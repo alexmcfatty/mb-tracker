@@ -111,8 +111,25 @@ body.light .modal{background:#0b0c0e59}
 #vtab-leads{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='8' r='4'/%3E%3Cpath d='M3 21c0-4 3-6 7-6 1.500 0 3 .300 4 1M19 14v6M16 17h6'/%3E%3C/svg%3E")}
 #vtab-pipeline{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l2 2 3-3M3 13l2 2 3-3M3 20l2 2 3-3M12 6h9M12 13h9M12 20h9'/%3E%3C/svg%3E")}
 
+/* ── Icons ── */
+.ic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.27em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.btn .ic:first-child:not(:only-child){margin-right:4px}.ic-chev{width:.9em;height:.9em;vertical-align:-.1em;transition:transform .15s}.ic-chev.open{transform:rotate(90deg)}
+.ic-tile .ic{width:44px;height:44px;color:var(--red)}
+.ic-eye{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/%3E%3C/svg%3E")}
+.ic-target{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01'/%3E%3C/svg%3E")}
+.ic-in{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M4 20h16'/%3E%3C/svg%3E")}
+.ic-set{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/%3E%3C/svg%3E")}
+.ic-pen{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'/%3E%3C/svg%3E")}
+.ic-check{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6'/%3E%3C/svg%3E")}
+.ic-calc{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01'/%3E%3C/svg%3E")}
+.ic-moon{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z'/%3E%3C/svg%3E")}
+.ic-sun{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M19 5l-1 1M6 18l-1 1'/%3E%3C/svg%3E")}
+.ic-coin{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15 9c-.500-1-1.500-1.500-3-1.500-3 0-3.500 3.500 0 4.200s3 4.300 0 4.300c-1.500 0-2.700-.700-3-1.800M12 6v1.500M12 16v2'/%3E%3C/svg%3E")}
+.ic-cam{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 10a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z'/%3E%3C/svg%3E")}
+.ic-chev{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")}
+.ic-bin{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E")}
+
 /* ── Student app ── */
-#next-card{border-left:1px solid var(--line)}
 .stats-grid{border:0;gap:12px;padding:0}
 .stat,.stat:first-child{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px}
 .stat-lbl{font-size:12.5px;margin-bottom:9px}
@@ -129,6 +146,7 @@ body.light .modal{background:#0b0c0e59}
 .data-section h3{text-transform:none;letter-spacing:0;font-size:16px;font-weight:700;color:var(--tx)}
 .profit-col{border-left-width:1px}
 
+.ed-w{display:none}
 @media(max-width:680px){
   /* Tabs become a bar along the bottom, in reach of a thumb */
   :is(.nav,.header){flex-wrap:nowrap!important;padding:calc(env(safe-area-inset-top) + 9px) 14px 9px!important}
@@ -140,7 +158,7 @@ body.light .modal{background:#0b0c0e59}
   /* Free accounts have one more tab */
   .nav-tab.locked:not([data-tab=dashboard]):after{display:none}.nav-tab[data-free]{flex-grow:1.35}
   /* "Dashboard" is too wide for one of seven */
-  .nav-tab[data-tab=dashboard]{font-size:0!important}.nav-tab[data-tab=dashboard]:after{content:'Home'!important;font-size:11px!important}
+  .nav-tab[data-tab=dashboard]{font-size:0!important;gap:0}.nav-tab[data-tab=dashboard]:before{margin-bottom:4px}.nav-tab[data-tab=dashboard]:after{content:'Home'!important;font-size:11px!important}
   body>.content,#main>.content{padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
   .toast{left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 82px);max-width:none;transform:translateY(20px)}
   .btn-xs,.btn-sm{min-height:40px;padding:9px 14px;font-size:13px}
@@ -153,21 +171,28 @@ body.light .modal{background:#0b0c0e59}
   .modal-box{position:relative}
   @keyframes sheet-in{from{transform:translateY(60%);opacity:.4}}
   /* Student app */
-  .stats-grid{gap:10px;margin-bottom:14px}.stat{padding:14px}.stat-lbl{font-size:12px!important;margin-bottom:7px}.stat-val{font-size:18px}
+  .stats-grid{gap:10px;margin-bottom:14px}:is(.stat,.stat:first-child){padding:14px}.stat-lbl{font-size:12px!important;margin-bottom:7px}.stat-val{font-size:18px}
   #stats-grid .stat:first-child{grid-column:1/-1}#stats-grid .stat:first-child .stat-val{font-size:30px}
   .rbtns{grid-template-columns:repeat(6,1fr)}.rbtn{grid-column:span 2;min-height:46px}.rbtn:nth-child(4),.rbtn:nth-child(5){grid-column:span 3}
   .bet-cards tr{margin:0 0 9px;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--soft)!important}
   .bet-cards tr:last-child{margin-bottom:0}
   /* The BSP box, Set and Edit share one line under the bet */
-  .bet-cards .bc-set{flex:1 1 150px}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
+  .bet-cards .bc-set{flex:1 1 calc(100% - 90px)}.bet-cards .bc-set .inp-sm{flex:1;width:60px!important;min-width:0}
   .bet-cards .btn[style*="2px solid"]{border-width:1.5px!important}
   #tab-balances .content>div:first-child{flex-direction:column-reverse}#total-outlay-box{align-items:flex-start!important}
   #tab-balances>.content{padding-left:0;padding-right:0}#tab-balances .btn-xs{padding:9px 12px}
   #bal-search{max-width:none!important;flex:1 0 100%}
   #tab-agent>div{height:calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top))!important}
-  .bet-cards input[type=date]{width:150px!important}
+  /* Editing a bet: a proper form, one labelled box above the next */
+  .bet-cards tr.bc-edit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;padding:15px 14px;border-color:color-mix(in srgb,var(--ev) 45%,transparent)}
+  .bc-edit td{grid-column:span 2;width:auto!important}.bc-edit td:first-child{display:none}.bc-edit td:is([data-l=Date],[data-l=Bookie]){grid-column:span 3}.bc-edit td:is([data-l=Type],.bc-wide,.bc-act){grid-column:1/-1}
+  .bet-cards .bc-edit td[data-l]:before{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+  .bet-cards .bc-edit .inp-sm{width:100%!important;min-height:46px!important;font-size:16px}
+  .bc-edit .bc-wide>div{display:grid;grid-template-columns:repeat(6,1fr)}.bc-edit .bc-wide .btn{grid-column:span 2;padding:10px 4px}.bc-edit .bc-wide .btn:nth-child(n+4){grid-column:span 3}.ed-w{display:inline!important}
+  .bc-edit .bc-act>div{gap:9px!important}.bet-cards .bc-edit .bc-act .btn{min-height:46px;font-size:14px}.bc-edit .bc-act .btn:not(.btn-d){flex:1}
   body.cv .nav{top:46px}#cv-bar :is(select,button){min-height:34px!important;font-size:13px!important}
   .modal .btn-p{flex-grow:1}
   .preset-btn{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:359px){#auth-nav .btn,#next-btn{padding-left:10px;padding-right:10px}.nav-brand{font-size:10px!important}#next-btn~#auth-nav{margin-left:2px}}
