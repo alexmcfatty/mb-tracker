@@ -2578,18 +2578,22 @@ function saveEditedBet(id){
 }
 // Ask first, in the app's own pop-up. Says no the first time; a yes runs the same action again from its start, with the latest data,
 // and this time it says yes. Only for actions that reach this line without waiting for anything.
-let _sureYes=false,_sureGo=null,_sureFrom=null;
+// The browser's own box stopped everything while it was open. This one doesn't, so if anything arrives from another device before the
+// answer, nothing is done and they are asked to try again. Otherwise a bet deleted on both would come off the balance twice.
+let _sureYes=false,_sureGo=null,_sureFrom=null,_sureHad=null;
+const _sureData=()=>Object.values(K).map(k=>localStorage.getItem(k));
 function sure(msg,yes,go){
   if(_sureYes)return true;
-  _sureGo=go;_sureFrom=document.activeElement;
+  _sureGo=go;_sureFrom=document.activeElement;_sureHad=_sureData();
   document.getElementById('sure-msg').textContent=msg;document.getElementById('sure-yes').textContent=yes;
   document.getElementById('sure-modal').classList.add('open');document.getElementById('sure-no').focus();
   return false;
 }
 function sureAnswer(ok){
-  const go=_sureGo;_sureGo=null;document.getElementById('sure-modal').classList.remove('open');
+  const go=_sureGo,had=_sureHad;_sureGo=_sureHad=null;document.getElementById('sure-modal').classList.remove('open');
   if(_sureFrom&&_sureFrom.isConnected)_sureFrom.focus();
   if(!ok||!go)return;
+  if(_sureData().some((x,i)=>x!==had[i])){toast('Something just updated. Check it and try again','warn');return}
   _sureYes=true;try{go()}finally{_sureYes=false}
 }
 function deleteBet(id){
