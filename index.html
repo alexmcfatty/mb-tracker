@@ -429,16 +429,16 @@ else if(!FRONT)loadHelp('ProfitLab didn\'t finish loading');
 <script>
 // Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
 // Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
-// Odds is only there for coaches, and starts hidden until switched on here (mb_odds_on).
+// Odds: coaches have it switched off until they turn it on here (mb_odds_on). Students see it once it is opened to them (mb_odds_ok is '2').
 const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn',odds:'Odds'};
 const _tabEl=t=>document.querySelector(`.nav-tab[data-tab="${t}"]`);
 function hiddenTabs(){
   let off=[];try{off=JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t]&&t!=='odds')}catch(e){}
-  return localStorage.getItem('mb_odds_on')==='1'?off:off.concat('odds');
+  const on=localStorage.getItem('mb_odds_on');return on==='1'||on!=='0'&&localStorage.getItem('mb_odds_ok')==='2'?off:off.concat('odds');
 }
 // This runs straight after the tabs so the bar is drawn right the first time, and never shifts under a thumb as the app opens.
 // mb_odds_ok remembers the last coach check for that first drawing only. The server still checks on every opening and every call.
-if(localStorage.getItem('mb_odds_ok')==='1')_tabEl('odds').style.display='';
+if(localStorage.getItem('mb_odds_ok'))_tabEl('odds').style.display='';
 function applyTabs(){
   const off=hiddenTabs(),picks=Object.entries(TAB_PICKS).filter(([t])=>_tabEl(t).style.display!=='none');
   Object.keys(TAB_PICKS).forEach(t=>_tabEl(t).classList.toggle('off',off.includes(t)));
@@ -2005,14 +2005,23 @@ supa.auth.onAuthStateChange(async(event,session)=>{
     setupRealtimeSync();
   }
 });
-// ── ODDS TAB (odds.js) ── Coaches only: the tab shows once the server says this account is a coach, and the odds-feed
-// function checks again on every call. It reads odds and never saves anything to the tracker.
+// ── ODDS TAB (odds.js) ── Coaches get all of it. Students get two simple pages once it is opened to them (odds_open).
+// The server decides which, and checks again on every call. It reads odds and never saves anything to the tracker.
 supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{
   const tab=document.querySelector('.nav-tab[data-tab="odds"]');
-  let ok=false;
+  let ok=false,student=false;
   // No answer (a dropped signal) keeps what is showing, so the buttons don't jump. Only a real answer or signing out changes it.
-  if(session&&!COACHVIEW&&!READONLY){try{const{data,error}=await supa.rpc('is_coach');ok=error?tab.style.display!=='none':data===true}catch(e){ok=tab.style.display!=='none'}}
-  if(ok)localStorage.setItem('mb_odds_ok','1');else localStorage.removeItem('mb_odds_ok');
+  if(session&&!COACHVIEW&&!READONLY){
+    ok=tab.style.display!=='none';student=localStorage.getItem('mb_odds_ok')==='2';
+    try{
+      const c=await supa.rpc('is_coach');
+      if(!c.error){
+        if(c.data===true){ok=true;student=false}
+        else{const o=await supa.rpc('odds_open');ok=student=o.data===true}
+      }
+    }catch(e){}
+  }
+  if(ok)localStorage.setItem('mb_odds_ok',student?'2':'1');else localStorage.removeItem('mb_odds_ok');
   tab.style.display=ok?'':'none';applyTabs();
   if(!ok&&tab.classList.contains('active'))showTab('dashboard');
 },0)});
@@ -2021,11 +2030,23 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=20';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=21';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
   }
+  if(localStorage.getItem('mb_odds_ok')==='2')return startOdds(el,{ // a student: one shared copy of the prices, nothing else
+    student:true,
+    key:'mb_odds_student',
+    note:'Prices can be a few minutes old, so check both at the bookie before you bet. 18+. Free help any time: 1800 858 858.',
+    bookies:()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.name),
+    kelly:()=>null,
+    log:oddsToLogBet,
+    say:m=>toast(m,'info'),
+    load:sport=>studentOdds({sport}),
+    players:(sport,events)=>studentOdds({sport,events}),
+    worth:()=>depositRate()*100
+  });
   startOdds(el,{
     full:true, // the new layout on the free plan too. Take this line out to go back
     key:'mb_odds_prefs', // on this device only, not part of the synced data
@@ -2041,8 +2062,14 @@ function renderOdds(){
     feed:askOddsFeed // plan check and the Starter plan's extras
   });
 }
-async function askOddsFeed(body){
-  const{data,error}=await supa.functions.invoke('odds-feed',{body});
+let _oddsNote='';
+async function studentOdds(body){
+  const d=await askOddsFeed(body,'odds-student');
+  if(d.note&&d.note!==_oddsNote)toast(d.note,'info');_oddsNote=d.note||'';
+  return startOdds.oddsFromArbifold(d);
+}
+async function askOddsFeed(body,fn='odds-feed'){
+  const{data,error}=await supa.functions.invoke(fn,{body});
   if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
   return data;
 }

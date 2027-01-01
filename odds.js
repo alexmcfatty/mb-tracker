@@ -546,7 +546,10 @@ root.startOdds=function(el,host){
   const save=()=>{if(host.key)try{localStorage.setItem(host.key,JSON.stringify(S))}catch(e){}};
   let css=document.getElementById('od-css');if(!css){css=document.createElement('style');css.id='od-css';document.head.appendChild(css)}css.textContent=CSS;
   el.innerHTML='<div id="od-root"></div>';const box=el.firstChild;
-  const say=m=>host.say&&host.say(m),db=host.store||store;
+  // What a student sees (host.student): two pages, no edges, multis, settings or credits. Prices come from one shared copy on the server.
+  const stu=!!host.student;
+  if(stu){S.page=S.page==='games'?'games':'promos';S.off=[];S.hid=[];S.list=[];S.q='';S.auto=0;if(!S.seen){S.seen=1;S.every=true;S.pBook='mine';S.pMine=1}}
+  const say=m=>host.say&&host.say(m),db=host.store||(stu?{get:k=>store.get('s_'+k),set:(k,v)=>store.set('s_'+k,v)}:store);
   const voice=document.createElement('div');voice.setAttribute('role','status');voice.className='od-sr';el.appendChild(voice);
   const say2=t=>{if(voice.textContent!==t)voice.textContent=t}; // for screen readers: the headline, not the whole list
 
@@ -576,7 +579,7 @@ root.startOdds=function(el,host){
   const upcoming=()=>data?data.events.filter(g=>Date.parse(g.start)>now()&&Object.values(g.markets).some(ls=>ls.some(l=>softs(l).length))):[];
   const realAge=x=>host.demo?1:x.at?(now()-Date.parse(x.at))/60000:0; // minutes since the feed last read it, right now
   const mins=m=>m>=90?Math.round(m/60)+' hours':Math.round(m)+' min';
-  const freshProps=id=>{const p=props[id];return!!(p&&p.d&&Date.now()-p.t<(pro()?10:60)*60000&&(!pro()||p.full))};
+  const freshProps=id=>{const p=props[id];return!!(p&&p.d&&Date.now()-p.t<(pro()||stu?10:60)*60000&&(!pro()||p.full))};
   const canPlayers=()=>!!host.players&&HAS_PLAYERS.has(S.sport);
   const books=()=>{const s=new Set([...Object.keys(TILE).filter(b=>!SHARP[b]),...(S.f.book==='mine'?[]:[S.f.book])]);if(data)for(const g of data.events)for(const k in g.markets)for(const l of g.markets[k])softs(l).forEach(b=>s.add(b));return[...s].sort((a,b)=>bookName(a).localeCompare(bookName(b)))};
   const bookOpts=cur=>{const b=books(),m=b.filter(mine),o=b.filter(x=>!m.includes(x)),f=a=>a.map(x=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(bookName(x))}</option>`).join('');return m.length?`<optgroup label="In your tracker">${f(m)}</optgroup><optgroup label="Others">${f(o)}</optgroup>`:f(o)};
@@ -604,7 +607,7 @@ root.startOdds=function(el,host){
   const tags=l=>(l.rough?'<span class="od-tag">Fair price is a guess</span>':'')+(l.old>WARN_MIN?`<span class="od-tag w">Price ${mins(l.old)} old</span>`:'')+(l.odd?`<span class="od-tag w">${ic('warn')}Far above others, check it</span>`:'');
   const cost=()=>data?Math.max(1,Math.ceil(data.events.reduce((a,g)=>a+Object.keys(g.markets).length,0)/10)):3;
   function head(){
-    return '<div class="od-head"><nav class="od-nav'+(rich()?' five':'')+'" aria-label="Odds pages">'+pages().map(([v,t])=>`<button type="button" data-act="page" data-v="${v}"${v===page()?' aria-current="page"':''}>${t}</button>`).join('')+`</nav><button type="button" class="od-sq" data-act="page" data-v="settings" aria-label="Odds settings"${page()==='settings'?' aria-current="page"':''}>${ic('set')}</button></div>`+
+    return '<div class="od-head"><nav class="od-nav'+(rich()&&!stu?' five':'')+'" aria-label="Odds pages">'+pages().map(([v,t])=>`<button type="button" data-act="page" data-v="${v}"${v===page()?' aria-current="page"':''}>${t}</button>`).join('')+`</nav>${stu?'':`<button type="button" class="od-sq" data-act="page" data-v="settings" aria-label="Odds settings"${page()==='settings'?' aria-current="page"':''}>${ic('set')}</button>`}</div>`+
       (S.page==='settings'||page()==='plan'?'':(sports.length>1?'<div class="od-chips'+(page()==='find'?' od-sp':'')+'" role="group" aria-label="Sport">'+(canWide()?chip('every','','All sports',wide()):'')+sports.map(([v,t])=>chip('sport',v,t,v===S.sport&&!wide())).join('')+'</div>':'')+
       (page()==='find'?'':`<div class="od-age"><span>${wideNow?'Checking '+esc(wideNow)+'…':busy?'Getting odds…':data?ageText():''}</span>${host.fixed?'':`<button type="button" class="od-link" data-act="refresh"${busy||wideNow?' disabled':''}>${ic('fresh')}Refresh</button>`}</div>`))+
       `<div id="od-note">${err&&data?alert(esc(err)+' Showing the last prices.'):S.page==='settings'||page()==='plan'?'':oldData()}</div>`;
@@ -614,7 +617,7 @@ root.startOdds=function(el,host){
   function playersCta(games,words){
     const need=games.filter(g=>!freshProps(g.id));if(!canPlayers()||!need.length)return'';
     if(scan)return`<div class="od-card od-cta"><b>Getting player prices, ${scan.done} of ${scan.of} games</b><div class="od-sk" style="height:10px;border-radius:9px"></div></div>`;
-    return`<div class="od-card od-cta row"><div><b>${pro()&&words==='Add player prices'?'Add player and half prices':words}</b><p class="od-mut" style="margin-top:3px">${need.length===1?esc(title(need[0])):'Next '+need.length+' games'}, about ${need.length*(pro()?3:1)} credit${need.length*(pro()?3:1)===1?'':'s'}${left==null?'':' of '+left}</p></div><button type="button" class="od-btn main" data-act="scan" data-v="${esc(need.map(g=>g.id).join(','))}">Get them</button></div>`;
+    return`<div class="od-card od-cta row"><div><b>${pro()&&words==='Add player prices'?'Add player and half prices':words}</b><p class="od-mut" style="margin-top:3px">${need.length===1?esc(title(need[0])):'Next '+need.length+' games'}${stu?'':`, about ${need.length*(pro()?3:1)} credit${need.length*(pro()?3:1)===1?'':'s'}${left==null?'':' of '+left}`}</p></div><button type="button" class="od-btn main" data-act="scan" data-v="${esc(need.map(g=>g.id).join(','))}">Get them</button></div>`;
   }
 
   // ── Multis ──
@@ -795,13 +798,13 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(!data)return waiting();
     let d='';const list=upcoming();
     const cell=(g,mk,ln,nm)=>{const x=ln&&ln.sides.find(y=>mk==='totals'?y.name===nm:y.name===nm),t=x?best(x,data.at):{p:0};if(!x||!t.p)return'<span class="od-cell"><small>-</small></span>';
-      const i=ln.sides.indexOf(x),bm=benchmark(ln,weights(),data.at),on=bm&&ev(t.p,bm.probs[i])*100>=S.minEv,l=mk==='spreads'?sg(x.own):mk==='totals'?(nm==='Over'?'O ':'U ')+ln.line:bookName(t.b);
+      const i=ln.sides.indexOf(x),bm=benchmark(ln,weights(),data.at),on=!stu&&bm&&ev(t.p,bm.probs[i])*100>=S.minEv,l=mk==='spreads'?sg(x.own):mk==='totals'?(nm==='Over'?'O ':'U ')+ln.line:bookName(t.b);
       return`<button type="button" class="od-cell${on?' on':''}" data-act="game" data-v="${esc(g.id)}" data-m="${mk}" aria-label="${esc(nm)} ${esc(l)} ${t.p.toFixed(2)} at ${esc(bookName(t.b))}"><b>${t.p.toFixed(2)}</b><small>${esc(l)}</small></button>`};
     const cards=list.map(g=>{const m={};for(const k in MARKETS){const ls_=(g.markets[k]||[]).filter(count);if(ls_.length)m[k]=mainLine(ls_,data.at)}
       const h=day(g.start)===d?'':`<h2 class="od-h">${d=day(g.start)}</h2>`,n=new Set(Object.values(g.markets).flatMap(ls_=>ls_.flatMap(softs))).size;
       return h+`<section class="od-card"><div class="od-bd"><button type="button" class="od-gt" data-act="game" data-v="${esc(g.id)}" aria-label="Open ${esc(title(g))}"><span>${time(g.start)}, ${n} bookie${n===1?'':'s'}</span>${ic('go')}</button><span></span><span class="h">Win</span><span class="h">Line</span><span class="h">Total</span>
         ${[[g.away,'Over'],[g.home,'Under']].map(([t,o])=>`<span class="t">${city(t)?`<small>${esc(city(t))}</small>`:''}${esc(nick(t))}</span>${cell(g,'h2h',m.h2h,t)}${cell(g,'spreads',m.spreads,t)}${cell(g,'totals',m.totals,o)}`).join('')}</div></section>`}).join('');
-    return cards?`<div class="od-list wide">${cards}</div><p class="od-foot">Each price is the best you can get. Green means it beats fair by ${S.minEv}% or more. Tap one to see every bookie.</p>`:empty('No games with prices right now','The sport may be out of season, or bookies haven\'t opened it yet.');
+    return cards?`<div class="od-list wide">${cards}</div><p class="od-foot">Each price is the best you can get. ${stu?'':`Green means it beats fair by ${S.minEv}% or more. `}Tap one to see every bookie.</p>`:empty('No games with prices right now','The sport may be out of season, or bookies haven\'t opened it yet.');
   }
   const gamesPage=()=>`<div class="od-card od-form" style="margin-bottom:16px">${bookSel()}</div><div id="od-res">${gamesRes()}</div>`;
   const game=()=>data&&data.events.find(x=>x.id===detail.id);
@@ -835,11 +838,11 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const hd=`<div class="od-r hd${c2}"><span></span>${o.map(i=>`<span>${esc(mk==='h2h'||mk==='spreads'?nick(ln.sides[i].name)+(mk==='spreads'?' '+sg(ln.sides[i].own):''):label(ln.sides[i]))}</span>`).join('')}</div>`;
     const fr=ln.sides.map((y,i)=>fairOf(ln,i,fo(),t)),src=fr.find(Boolean);
     return`<div class="od-split"><div class="od-stick">${step}<div class="od-two${o.length<2?' one':''}">`+o.map(i=>{const y=ln.sides[i],p=tops[i],f=fr[i],e=f&&p.p?ev(p.p,f.p):null,lid=legId(g,x&&x.as||mk,ln,y,x&&x.stat,x&&x.player),on=slip.includes(lid);
-        return`<div class="od-side"><small>${esc(label(y))}</small><span class="od-big">${p.p?p.p.toFixed(2):'-'}</span><span class="od-who">${p.p?tile(p.b).replace('od-tile','od-tile sm')+esc(bookName(p.b)):'No price'}</span>${e==null?'':`<span class="od-tag ${e>0?'g':''}" style="justify-self:start">${pct(e)} ${rich()&&page()==='promos'?'as a cash bet':'edge'}${f.rough?', rough':''}</span>`}${rich()&&f?`<small>Good at ${(Math.ceil(100/f.p-1e-6)/100).toFixed(2)} or better</small>`:''}
-          ${p.p?`<button type="button" class="od-btn" data-act="leg" data-v="${esc(lid)}" aria-pressed="${on}">${ic(on?'tick':'plus')}${on?'In multi':'Add to multi'}</button>`:''}</div>`}).join('')+`</div><p class="od-foot">${src?'Fair price from '+esc(from(src.used))+', with the bookie margin taken out.':'No fair price for this line.'}</p></div><div>
+        return`<div class="od-side"><small>${esc(label(y))}</small><span class="od-big">${p.p?p.p.toFixed(2):'-'}</span><span class="od-who">${p.p?tile(p.b).replace('od-tile','od-tile sm')+esc(bookName(p.b)):'No price'}</span>${e==null||stu?'':`<span class="od-tag ${e>0?'g':''}" style="justify-self:start">${pct(e)} ${rich()&&page()==='promos'?'as a cash bet':'edge'}${f.rough?', rough':''}</span>`}${rich()&&!stu&&f?`<small>Good at ${(Math.ceil(100/f.p-1e-6)/100).toFixed(2)} or better</small>`:''}
+          ${p.p&&!stu?`<button type="button" class="od-btn" data-act="leg" data-v="${esc(lid)}" aria-pressed="${on}">${ic(on?'tick':'plus')}${on?'In multi':'Add to multi'}</button>`:''}</div>`}).join('')+`</div><p class="od-foot">${stu?'The green price in the list is the best one.':src?'Fair price from '+esc(from(src.used))+', with the bookie margin taken out.':'No fair price for this line.'}</p></div><div>
       <h3 class="od-h" ><span>Bookies</span></h3><div class="od-card od-rows">${hd}${(all?bk:bk.slice(0,8)).map(row).join('')||'<p class="od-mut">None of your chosen bookies price this.</p>'}${bk.length>8?`<button type="button" class="od-btn" style="margin-top:10px" data-act="all">${all?'Show fewer':'Show all '+bk.length}</button>`:''}</div>
       ${rich()?otherLines(g,lines,mk,id,t,ln):''}
-      ${sharps.length||src?`<h3 class="od-h"><span>Sharp prices</span></h3><div class="od-card od-rows">${hd}${sharps.map(row).join('')}${src?`<div class="od-r fair${c2}"><span class="od-tile" style="background:var(--ev);color:#fff">F</span><span>Fair price</span>${o.map(i=>`<span class="od-num">${fr[i]?(1/fr[i].p).toFixed(2):'-'}</span>`).join('')}</div>`:''}</div>`:''}</div></div>`;
+      ${!stu&&(sharps.length||src)?`<h3 class="od-h"><span>Sharp prices</span></h3><div class="od-card od-rows">${hd}${sharps.map(row).join('')}${src?`<div class="od-r fair${c2}"><span class="od-tile" style="background:var(--ev);color:#fff">F</span><span>Fair price</span>${o.map(i=>`<span class="od-num">${fr[i]?(1/fr[i].p).toFixed(2):'-'}</span>`).join('')}</div>`:''}</div>`:''}</div></div>`;
   }
 
   // Everyone who isn't on the line being looked at, so nobody is missed
@@ -933,16 +936,17 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // ── Players ──
   function playersList(g){
     const p=props[g.id];if(scan&&!(p&&p.d))return bones();
+    if(stu&&!err&&!(p&&p.d)){setTimeout(()=>{if(!scan&&!(props[g.id]||{}).d)getPlayers([g.id])});return bones()}
     if(!p||!p.d)return(err?alert(esc(err)):'')+playersCta([g],'Get player prices');
     const has=Object.keys(PLAYERS).filter(k=>p.d[k]&&Object.values(p.d[k]).some(l=>l.some(count)));
-    const again=`<div class="od-age"><span>Player prices from ${time(p.at)}</span>${host.fixed?'':`<button type="button" class="od-link" data-act="scan" data-v="${esc(g.id)}"${scan?' disabled':''}>${ic('fresh')}Refresh, ${pro()?'3 credits':'1 credit'}</button>`}</div>`;
+    const again=`<div class="od-age"><span>Player prices from ${time(p.at)}</span>${host.fixed?'':`<button type="button" class="od-link" data-act="scan" data-v="${esc(g.id)}"${scan?' disabled':''}>${ic('fresh')}Refresh${stu?'':pro()?', 3 credits':', 1 credit'}</button>`}</div>`;
     if(!has.length)return again+empty('No player prices yet','Bookies usually add them in the day before the game.');
     if(!has.includes(stat))stat=has[0];
     const over=x=>{const sd=x.ln.sides.find(y=>y.name==='Over');return sd&&best(sd,p.at).p||999};
     const list=Object.entries(p.d[stat]).map(([name,ls_])=>{const lines=ls_.filter(count);if(!lines.length)return null;
       let top=null;for(const l of lines)l.sides.forEach((x,i)=>{const f=fairOf(l,i,fo(),p.at),t=best(x,p.at);if(f&&t.p&&t.p<=S.maxOdds){const e=ev(t.p,f.p);if(!top||e>top.e)top={e,t:x.name+' '+l.line,r:f.rough}}});
       return{name,ln:mainLine(lines,p.at),top}}).filter(Boolean).sort((a,b)=>b.ln.line-a.ln.line||over(a)-over(b)||a.name.localeCompare(b.name));
-    return'<div class="od-chips" role="group" aria-label="Stat">'+has.map(k=>chip('stat',k,PLAYERS[k],k===stat)).join('')+'</div>'+again+'<div class="od-list wide">'+list.map(x=>`<button type="button" class="od-card od-tap od-pl" data-act="player" data-v="${esc(x.name)}"><span class="od-val"><b style="font-size:15px">${esc(x.name)}</b><small>${x.ln.line} ${unit(stat)}</small>${x.top&&x.top.e*100>=S.minEv?`<span class="od-tags"><span class="od-tag g">${pct(x.top.e)} on ${x.top.t}${x.top.r?', rough':''}</span></span>`:''}</span>${['Over','Under'].map(n=>{const sd=x.ln.sides.find(y=>y.name===n),t=sd&&best(sd,p.at);return t&&t.p?`<span class="od-cell"><b>${t.p.toFixed(2)}</b><small>${n}</small></span>`:''}).join('')}</button>`).join('')+'</div>';
+    return'<div class="od-chips" role="group" aria-label="Stat">'+has.map(k=>chip('stat',k,PLAYERS[k],k===stat)).join('')+'</div>'+again+'<div class="od-list wide">'+list.map(x=>`<button type="button" class="od-card od-tap od-pl" data-act="player" data-v="${esc(x.name)}"><span class="od-val"><b style="font-size:15px">${esc(x.name)}</b><small>${x.ln.line} ${unit(stat)}</small>${!stu&&x.top&&x.top.e*100>=S.minEv?`<span class="od-tags"><span class="od-tag g">${pct(x.top.e)} on ${x.top.t}${x.top.r?', rough':''}</span></span>`:''}</span>${['Over','Under'].map(n=>{const sd=x.ln.sides.find(y=>y.name===n),t=sd&&best(sd,p.at);return t&&t.p?`<span class="od-cell"><b>${t.p.toFixed(2)}</b><small>${n}</small></span>`:''}).join('')}</button>`).join('')+'</div>';
   }
   function playerPage(){
     const g=game(),p=props[detail.id],lines=p&&p.d&&p.d[detail.stat]&&p.d[detail.stat][detail.player];
@@ -965,7 +969,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // It stops once credits run low, and never does this on the free plan.
   function fillUp(hand){
     if(wide())return loadWide(false,hand);
-    if(!pro()||!data||scan||busy||!canPlayers()||left!=null&&left<300||!box.offsetParent)return;
+    if(!(pro()||stu&&page()==='promos')||!data||scan||busy||!canPlayers()||left!=null&&left<300||!box.offsetParent)return;
     const need=upcoming().slice(0,6).filter(g=>!freshProps(g.id)||hand&&Date.now()-props[g.id].t>60000).map(g=>g.id);if(need.length)return getPlayers(need);
   }
 
@@ -985,9 +989,9 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const lowMsg=()=>`Only ${left} free credits left this month. Using them up would start your one-off free 24 hours, so nothing more is read until they reset.`;
   // The new layout (Find, Promos, My list, Compare, Plan) is always on for Starter. host.full also turns it on for the free plan,
   // which then shows only what free prices can fill: no halves, boosts, Pick'em or closing prices, and nothing that costs credits unless asked.
-  const rich=()=>pro()||!!host.full,lite=()=>rich()&&!pro();
-  const page=()=>rich()?(S.page==='bets'?'find':S.page):['find','promos','plan'].includes(S.page)?'multis':S.page;
-  const pages=()=>rich()?[['find','Find'],['promos','Promos'],PAGES[0],['games','Compare'],['plan','Plan']]:PAGES;
+  const rich=()=>pro()||!!host.full||stu,lite=()=>rich()&&!pro();
+  const page=()=>stu?S.page==='games'?'games':'promos':rich()?(S.page==='bets'?'find':S.page):['find','promos','plan'].includes(S.page)?'multis':S.page;
+  const pages=()=>stu?[['promos','Use a promo'],['games','Best price']]:rich()?[['find','Find'],['promos','Promos'],PAGES[0],['games','Compare'],['plan','Plan']]:PAGES;
   const kinds=()=>Object.entries(KINDS).filter(([k])=>k==='players'?canPlayers():k!=='more'||pro()&&canPlayers());
   async function getPlan(){
     if(!host.feed||host.fixed)return;
@@ -1003,7 +1007,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     doing='';draw();
   }
   // ── Every sport at once ── Find and Promos can look through all the sports together.
-  const canWide=()=>rich()&&sports.length>1&&['find','promos'].includes(page()),wide=()=>(pro()?S.every:S.every0)&&canWide(),setWide=v=>{S[pro()?'every':'every0']=v};
+  const canWide=()=>rich()&&sports.length>1&&['find','promos'].includes(page()),wide=()=>(pro()||stu?S.every:S.every0)&&canWide(),setWide=v=>{S[pro()||stu?'every':'every0']=v};
   const WIDE_MIN=15; // another sport's prices older than this are left out until they are read again
   const scopes=()=>wide()?sports.map(([v])=>pulled[v]).filter(q=>q&&(host.demo||Date.now()-q.t<(pro()?WIDE_MIN:OLD_OK)*60000)).map(q=>({data:q.d,props:q.props,halves:q.halves||{}})):data?[{data,props,halves}]:[];
   const whereIs=id=>{for(const k in pulled){const q=pulled[k],g=q.d.events.find(e=>e.id===id);if(g)return{g,sport:k,p:q.props[id]}}return null};
@@ -1011,14 +1015,14 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const aged=v=>!pulled[v]||Date.now()-pulled[v].t>5*60000,toRead=()=>(wide()?sports.map(x=>x[0]).filter(v=>pulled[v]&&Date.now()-pulled[v].t<OLD_OK*60000):[S.sport]).filter(aged),price_=n=>'about '+n+' credit'+(n===1?'':'s')+(left==null?'':' of '+left);
   const age0=()=>Math.min(...(wide()?sports.map(x=>pulled[x[0]]).filter(Boolean).map(q=>q.d):data?[data]:[]).map(d=>(Date.now()-Date.parse(d.at))/60000));
   // free prices only: say when they are too old for two-sided bets, and what reading them again costs
-  const oldNote=()=>{if(!lite()||host.fixed||busy||wideNow)return'';const m=age0(),n=toRead().reduce((a,v)=>a+guess(v),0);return m>STALE_MIN&&m<1e6?`<div class="od-card od-cta row"><div><b>These prices are ${mins(m)} old</b><p class="od-mut" style="margin-top:3px">Too old to trust, so most bets are left out. ${n?`A refresh is ${price_(n)}.`:'The feed is running behind, so try again in a few minutes.'}</p></div>${n?'<button type="button" class="od-btn main" data-act="refresh">Refresh</button>':''}</div>`:''};
-  const unread=()=>lite()&&wide()?sports.filter(([v])=>!pulled[v]||Date.now()-pulled[v].t>OLD_OK*60000):[];
+  const oldNote=()=>{if(!lite()||host.fixed||busy||wideNow)return'';const m=age0(),n=toRead().reduce((a,v)=>a+guess(v),0);return m>STALE_MIN&&m<1e6?`<div class="od-card od-cta row"><div><b>These prices are ${mins(m)} old</b><p class="od-mut" style="margin-top:3px">Too old to trust, so most bets are left out. ${stu?'Refresh to get new ones.':n?`A refresh is ${price_(n)}.`:'The feed is running behind, so try again in a few minutes.'}</p></div>${n||stu?'<button type="button" class="od-btn main" data-act="refresh">Refresh</button>':''}</div>`:''};
+  const unread=()=>lite()&&!stu&&wide()?sports.filter(([v])=>!pulled[v]||Date.now()-pulled[v].t>OLD_OK*60000):[];
   const readCta=()=>{const u=unread();return!u.length||wideNow?'':`<div class="od-card od-cta row"><div><b>${u.length===sports.length?'No sports':esc(u.map(x=>x[1]).join(', '))} not read yet</b><p class="od-mut" style="margin-top:3px">Up to ${u.reduce((a,x)=>a+guess(x[0]),0)} credits${left==null?'':' of '+left}. Sports with no games cost less.</p></div><button type="button" class="od-btn" data-act="readall">Read them</button></div>`};
-  const liteTop=(players=true)=>{if(!lite())return'';const old=oldNote(),h=old+readCta()+(old||wide()||!players||!data?'':playersCta(upcoming().filter(g=>Date.parse(g.start)<=now()+S.hours*3600000).slice(0,4),'Add player prices'));return h?`<div class="od-lt">${h}</div>`:''};
+  const liteTop=(players=true)=>{if(!lite())return'';const old=oldNote(),h=stu?old:old+readCta()+(old||wide()||!players||!data?'':playersCta(upcoming().filter(g=>Date.parse(g.start)<=now()+S.hours*3600000).slice(0,4),'Add player prices'));return h?`<div class="od-lt">${h}</div>`:''};
   let wideNow='',ver=0; // ver goes up whenever any price changes
   async function loadWide(force,hand,only){
     if(wideNow||scan||!wide()||!box.offsetParent)return;let got=0,bad='';const v0=ver;
-    if(!pro()){ // free: show what is already on this device, and only pay for more when asked
+    if(!pro()&&!stu){ // free: show what is already on this device, and only pay for more when asked
       for(const[v]of sports)if(!pulled[v]){const s=await db.get(v);if(!pulled[v]&&s&&s.d&&Date.now()-s.t<KEEP_MIN*60000){pulled[v]={d:s.d,t:s.t,props:s.props||{},halves:{}};ver++}}
       if(!hand)return ver!==v0?soft():undefined;
     }
@@ -1031,9 +1035,9 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       }
       err=got?'':bad;
       // player and half prices for the next few games, whichever sport they are in
-      if(pro()&&!(left!=null&&left<300)){
+      if((pro()||stu)&&!(left!=null&&left<300)){
         const next=sports.filter(([v])=>HAS_PLAYERS.has(v)&&pulled[v]).flatMap(([v])=>pulled[v].d.events.filter(g=>Date.parse(g.start)>now()).map(g=>({v,g}))).sort((a,b)=>Date.parse(a.g.start)-Date.parse(b.g.start)).slice(0,host.demo?99:6),by={};
-        for(const{v,g}of next){const x=pulled[v].props[g.id];if(!(x&&x.d&&x.full&&Date.now()-x.t<10*60000))(by[v]=by[v]||[]).push(g.id)}
+        for(const{v,g}of next){const x=pulled[v].props[g.id];if(!(x&&x.d&&(x.full||stu)&&Date.now()-x.t<10*60000))(by[v]=by[v]||[]).push(g.id)}
         for(const v in by){if(!wide())return;wideNow=sports.find(x=>x[0]===v)[1]+' players';await getPlayers(by[v],v)}
       }
       if(host.demo){if(!boosts)await getBoosts();if(!picks)await getPicks()}
@@ -1257,7 +1261,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return`<div class="od-promos"><div class="od-card od-form pf"><div class="od-fl"><span>What have you got?</span><div class="od-seg" role="group" aria-label="Kind of promo">${Object.entries(PT).map(([k,v])=>`<button type="button" data-act="set" data-k="pT" data-v="${k}" aria-pressed="${S.pT===k}">${v[0]}</button>`).join('')}</div><p class="od-mut">${PT[S.pT][1]}</p></div>
       <div class="od-grid"><label class="od-fl">Bookie it's at<select data-s="pBook">${host.bookies().length?`<option value="mine"${S.pBook==='mine'?' selected':''}>Any of mine</option>`:''}${bookOpts(S.pBook)}</select></label>${num('pAmt','Amount ($)',5)}</div>
       <button type="button" class="od-link od-pm" data-act="pmore" aria-expanded="${pMore}">${pMore?'Fewer options':`Next ${S.pHrs>24?S.pHrs/24+' days':S.pHrs+' hours'}, odds ${S.pLo} or more, ${S.pMine?'my bookies':'any bookie'}${S.pT==='boost'?', '+S.pBoost+'% boost':''}. Change`}</button><div class="od-grid od-pf2${pMore?'':' shut'}"><label class="od-fl">Starts in the next<select data-s="pHrs">${[[6,'6 hours'],[12,'12 hours'],[24,'24 hours'],[72,'3 days']].map(([v,t])=>`<option value="${v}"${S.pHrs===v?' selected':''}>${t}</option>`).join('')}</select></label><label class="od-fl">Most of my cash ($)<input type="number" inputmode="decimal" data-s="pMost" value="${S.pMost||''}" placeholder="Any" min="0" step="10"></label></div><div class="od-grid od-pf2${pMore?'':' shut'}">${num('pLo','Lowest odds',.1)}${S.pT==='boost'?num('pBoost','Boost (%)',5):`<label class="od-fl">Other side at<select data-s="pMine"><option value="0">Any bookie</option><option value="1"${S.pMine?' selected':''}>Only mine</option></select></label>`}</div>
-      ${S.pT==='lossback'?`<p class="od-mut">Counts each $1 of bonus as ${S.f.worth}c.</p>`:''}<button type="button" class="od-btn od-pf2${pMore?'':' shut'}" data-act="tomulti">${S.pT==='turn'?'Build a multi instead':'Use it on a multi instead'}</button></div>
+      ${S.pT==='lossback'?`<p class="od-mut">Counts each $1 of bonus as ${S.f.worth}c.</p>`:''}${stu?'':`<button type="button" class="od-btn od-pf2${pMore?'':' shut'}" data-act="tomulti">${S.pT==='turn'?'Build a multi instead':'Use it on a multi instead'}</button>`}</div>
       <details class="od-card bf" data-open${openBf?' open':''}><summary style="cursor:pointer;min-height:28px;font-size:15px;font-weight:700">Check it against Betfair</summary><p class="od-mut" style="margin:6px 0 12px">The feed has no Betfair prices, and a lay there often keeps more. Type what you see.</p><div class="od-grid" style="grid-template-columns:1fr 1fr 1fr">${num('cBack','Back odds',.1)}${num('cLay','Lay odds',.1)}${num('cCom','Fee (%)',1)}</div><div id="od-calc" style="margin-top:12px">${layText()}</div></details><div id="od-res">${promosRes()}</div></div>`;
   }
 
@@ -1391,7 +1395,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
 
   // ── Drawing ──
-  const PAGE={multis:multisPage,bets:betsPage,games:()=>rich()?comparePage():gamesPage(),settings:settingsPage,find:findPage,promos:promosPage,plan:planPage},OPEN={combo:comboPage,game:gamePage,player:playerPage,list:listPage};
+  const PAGE={multis:multisPage,bets:betsPage,games:()=>rich()&&!stu?comparePage():gamesPage(),settings:settingsPage,find:findPage,promos:promosPage,plan:planPage},OPEN={combo:comboPage,game:gamePage,player:playerPage,list:listPage};
   const bar=()=>page()==='find'&&rich()&&!detail&&listLeft().n?`<button type="button" class="od-bar" data-act="list"><span>My list, ${listLeft().n} to place</span><span style="display:flex;align-items:center;gap:8px">${cash(listLeft().sum).replace('.00','')}${ic('go')}</span></button>`:slip.length&&!(detail&&detail.slip)&&!(S.page==='settings'&&!detail)?`<button type="button" class="od-bar" data-act="slip"><span>My multi, ${slip.length} leg${slip.length===1?'':'s'}</span>${ic('go')}</button>`:'';
   let drawing=false; // taking away a box being typed in fires its change event; that must not start another draw
   function draw(enter){
@@ -1402,7 +1406,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function renumber(){const n=document.createElement('div');n.innerHTML=comboPage();for(const q of['#od-nums','#od-dl']){const a=box.querySelector(q),b=n.querySelector(q);if(a&&b)a.innerHTML=b.innerHTML}
     const a=box.querySelector('#od-go'),b=n.querySelector('#od-go');if(a&&b&&a.children.length!==b.children.length)a.innerHTML=b.innerHTML}
   function paint(enter){
-    box.classList.toggle('od-full',['games','find'].includes(page())&&rich()&&!detail);
+    box.classList.toggle('od-full',['games','find'].includes(page())&&rich()&&!stu&&!detail);
     const side=box.querySelector('.od-find>.od-stick'),sideY=side?side.scrollTop:0;const was=box.querySelector('.od-sheet'),sy=was?was.scrollTop:0;
     const keepX=[...box.querySelectorAll('.od-chips')].map(c=>c.scrollLeft);
     box.innerHTML=(host.demo?tourBar():'')+`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
@@ -1411,7 +1415,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const d=box.querySelector('.od-sheet');if(d){d.showModal();d.scrollTop=sy;d.onclick=e=>{if(e.target===d){e.stopPropagation();shut()}};d.oncancel=e=>{e.preventDefault();shut()}}
   }
   // only the list under a form, so what is being typed in stays put
-  const redo=()=>{const r=box.querySelector('#od-res');if(r)r.innerHTML={multis:results,bets:betsRes,games:()=>rich()?looking()+compareRes():gamesRes(),find:findRes,promos:promosRes,plan:planRes}[page()]()};
+  const redo=()=>{const r=box.querySelector('#od-res');if(r)r.innerHTML={multis:results,bets:betsRes,games:()=>rich()&&!stu?looking()+compareRes():gamesRes(),find:findRes,promos:promosRes,plan:planRes}[page()]()};
   let soon=0;const later=()=>{clearTimeout(soon);soon=setTimeout(redo,250)};
   const again=(act,v)=>{const f=[...box.querySelectorAll(`[data-act="${act}"]`)].find(b=>v==null||b.dataset.v===String(v));if(f)f.focus({preventScroll:true})};
   const typing=()=>{const a=document.activeElement;return!!a&&box.contains(a)&&/INPUT|SELECT/.test(a.tagName)};
