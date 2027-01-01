@@ -61,21 +61,8 @@
   }
   function settle(){timers.forEach(clearTimeout);timers=[0,250,800,1800,3500].map(ms=>setTimeout(()=>{room();nudge()},ms))}
   addEventListener('touchstart',()=>{touching=true},{passive:true,capture:true});
-  // If a tap on the bottom tabs still lands somewhere else, press the tab that is under the finger. It goes by where the finger
-  // is on the glass, so it does nothing while the tabs work: then the tap has already landed on one of them.
-  let from=null;
-  addEventListener('touchstart',e=>{const t=e.touches[0];from=e.touches.length===1?{x:t.screenX,y:t.screenY,at:Date.now()}:null},{passive:true,capture:true});
-  addEventListener('touchend',e=>{
-    const t=e.changedTouches[0],f=from,on=e.target&&e.target.closest?e.target:null;from=null;
-    if(!f||innerHeight<innerWidth||typing()||Date.now()-f.at>600||Math.hypot(t.screenX-f.x,t.screenY-f.y)>10||t.screenY<screen.height-64)return;
-    if(!on||on.closest('.nav-tab,.vtab,button,a,input,select,textarea,label,summary,[onclick],[role=button],.modal')||document.querySelector('.modal.open'))return;
-    const tab=[...document.querySelectorAll('.nav-tab,.vtab')].find(x=>{const r=x.getBoundingClientRect();return r.width&&t.clientX>=r.left&&t.clientX<r.right&&r.top>innerHeight/2});
-    if(!tab)return;
-    const r=tab.getBoundingClientRect(),top=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
-    if(!top||!tab.contains(top))return;   // something is open over the tabs
-    note(false,'tap missed by '+Math.round(t.screenY-t.clientY));
-    e.preventDefault();tab.click();settle();
-  },{passive:false,capture:true});
+  // Never press a tab on the person's behalf from a touch's position. That was tried (by screenY, in Jan 2027) and on a real iPhone it
+  // opened Settings or Pipeline when a graph or plain text was tapped. Only a tap on the tab itself may open it.
   ['touchend','touchcancel'].forEach(t=>addEventListener(t,()=>{touching=false},{passive:true,capture:true}));
   addEventListener('resize',e=>{if(e.isTrusted)room()});
   addEventListener('orientationchange',settle);addEventListener('pageshow',settle);
