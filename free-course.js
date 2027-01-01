@@ -204,7 +204,7 @@
       if(d)return head(d.t,d.p)+`<div class="fc-demo"><div class="fc-vs">${d.c.map(slip).join('')}</div>
         <p class="fc-ask">Who wins? Tap one.</p><div class="fc-pick">${btn('Red wins',"fcDemo('a')",'a')}${btn('Blue wins',"fcDemo('b')",'b')}</div>
         <div class="fc-demo-out" role="status"></div></div>`+acts(btn(d.go,'fcBeat(1)'));
-      return `<div class="fc-big up"><span>You end up about</span><b>$47 ahead</b><span>whoever wins, for about 10 minutes of work</span></div>`+bars([['Unlock the bonus',-10],['Use the bonus',57],['Total',47,'t up']])
+      return `<div class="fc-big up"><span>You end up about</span><b>$47</b><span>ahead, whoever wins, for about 10 minutes of work</span></div>`+bars([['Unlock the bonus',-10],['Use the bonus',57],['Total',47,'t up']])
         +checks(['You know the numbers before you bet.','You don\'t need to know sport.','It all happens on your phone.'])
         +`<p class="fc-note">Our example. Yours will differ, and your first one will take longer.</p>`+acts(btn('Now do a real one','fcNext()'));},
     info(s){return head(s.title,s.body)+(ART[s.id]?ART[s.id]():'')+(s.checks?checks(s.checks,s.id!=='plan'):'')+(s.note?`<p class="fc-note">${s.note}</p>`:'')
@@ -225,7 +225,7 @@
         +`<div class="fc-opt"><b>Quickest: add ${money(short)} from your bank</b><p>It comes back to you at the end, like the rest.</p>${btn(`I've added ${money(short)}`,`fcMoved('','${x.cashAt.name}',${short})`)}</div>`
         +(draw?`<div class="fc-opt"><b>Or move it from ${other}</b><p>Withdraw ${money(short)}, wait for it to reach your bank, then put it into ${x.cashAt.name}. This can take a day or more. <b>First check in ${other} that withdrawing won't cancel your bonus.</b></p>${btn(`I've moved ${money(short)}`,`fcMoved('${other}','${x.cashAt.name}',${short})`,'fc-alt')}</div>`:'');
     },
-    spot(){return head('Which match would you pick?','A quick practice first. Tap the one you think works.')
+    spot(){return head('Which match would you pick?','A quick practice. You want two teams, <b>no draw</b>, and prices around <b>1.50</b> and <b>2.50</b>.')
       +`<div class="fc-spot">${SPOT.map(m=>`<button type="button" data-k="${m.k}" onclick="fcSpot('${m.k}')">${m.p.map(([n,v])=>`<span>${n}<b>${v.toFixed(2)}</b></span>`).join('')}</button>`).join('')}</div><div class="fc-spot-out" role="status"></div>`
       +acts(btn('Find a real one','fcNext()'))+WORDBTN;},
     find(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null;
@@ -235,7 +235,7 @@
       +(before&&before!==fav?`<div class="fc-swap">${ICO.two}<span><b>The apps swap this time.</b> Now the favourite is on ${fav.name}.</span></div>`:'')
       +`<div class="fc-look"><div class="fc-look-h">What you're looking for</div><div class="fc-look-r a"><span>Favourite, the lower price<small>on ${fav.name}</small></span><b>${b?C.tips.favBonus:A().minPrice.toFixed(2)+' or more'}</b></div>
         <div class="fc-look-r b"><span>Other team, the higher price<small>on ${dog.name}</small></span><b>${b?C.tips.dogBonus:B().minPrice.toFixed(2)+' or more'}</b></div></div>`
-      +`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>The same match</span><span>Head to Head</span></div>`+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon. Close to these prices is fine, we check it next.'],1)
+      +`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>Same match</span><span>Head to Head</span></div>`+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon. Close to these prices is fine, we check it next.'],1)
       +acts(btn('I found one','fcNext()'),btn("I can't find one","fcHelp('find')",'fc-alt'))+WORDBTN;},
     prices(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null,m=S.m[s.pair]||{},fav=b?x.cashAt.name:A().name,dog=b?x.at.name:B().name;
       const f=(t,l,bk,n,p,e)=>`<div class="fc-in ${t}"><div class="fc-in-h">${l} <span>on ${bk}</span></div><label>Team or player<input id="fc-n${t}" maxlength="24" autocomplete="off" placeholder="Optional" value="${esc(n||'')}"></label><label>Price<input id="fc-o${t}" inputmode="decimal" oninput="fcLive('${s.pair}')" autocomplete="off" placeholder="like ${e}" value="${p||''}"></label></div>`;
