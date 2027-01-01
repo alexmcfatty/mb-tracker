@@ -73,6 +73,7 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 .content{max-width:1300px;margin:0 auto;padding:18px 14px}
 .tab-pane{display:none}.tab-pane.active{display:block}
 .card{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px}
+#good-bet{margin:2px 0 12px}#good-bet[hidden]{display:none}.gb-row{display:flex;align-items:center;gap:12px}.gb-row input{flex:0 0 150px;width:150px}#gb-out{flex:1;min-width:0;font-size:13px;line-height:1.4;color:var(--tx2)}
 .section{margin-bottom:18px}
 h2{font-size:15px;font-weight:600;color:var(--tx);margin-bottom:12px}
 .slabel{font-size:10px;font-weight:700;color:var(--tx5);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
@@ -496,6 +497,10 @@ applyTabs();
       <div class="fg"><label class="lbl">Stake ($)</label><input type="number" id="f-stake" placeholder="50" step="0.01" min="0" onkeydown="_logFieldNav(event,'f-stake')" oninput="updateEVPreview()"></div>
       <div class="fg"><label class="lbl">Fixed Odds</label><input type="number" id="f-odds" placeholder="3.40" step="0.01" min="1.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-odds')"></div>
       <div class="fg"><label class="lbl">BSP <span class="mu" id="bsp-opt-label">(optional)</span></label><input type="number" id="f-bsp" placeholder="Post-race" step="0.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-bsp')"><div id="kelly-display" style="display:none;margin-top:5px;font-size:12px;color:var(--up);font-weight:700"></div></div>
+    </div>
+    <div id="good-bet" hidden>
+      <label class="lbl" for="gb-lay">Good bet? <span class="mu">(optional)</span></label>
+      <div class="gb-row"><input type="number" id="gb-lay" inputmode="decimal" placeholder="Betfair lay price" step="0.01" min="1.01" onfocus="this.select()" oninput="drawGoodBet()"><div id="gb-out" role="status"></div></div>
     </div>
     <div id="ev-preview" style="display:none;font-size:11px;color:var(--tx4);padding:2px 0 10px;gap:14px;align-items:center">
       Back/BSP: <strong id="ev-ratio"></strong>&nbsp;&nbsp;EV: <strong id="ev-val"></strong>
@@ -1419,7 +1424,31 @@ function calcKellyStake(backOdds,bsp){
   if(f<=0)return null;
   return(f/fraction)*kellyAdjBank();
 }
+// "Good bet?" on Log Bet: a yes or no on the price before a bet goes on, by the same rules as the AI coach's notes. Only for the
+// checkpoints below, where students are learning it. Optional, never stops a bet being saved, and the lay price is not kept.
+const GOOD_BET_CPS=[2,3];
+function goodBet(odds,lay,cat,promo){
+  const $2=n=>'$'+n.toFixed(2),pct=Math.round(odds/lay*100),up=n=>Math.ceil(n*100-1e-6)/100;
+  const boost=cat==='promo'&&/boost/i.test(promo)&&!/25|bonus/i.test(promo);
+  if(boost)return odds>lay?{ok:1,t:'Yes',d:`${$2(odds)} is above the lay price.`}:{t:'Skip it',d:'A boost has to be above the lay price.'};
+  if(odds<1.7)return{t:'Skip it',d:`${$2(odds)} is under $1.70.`};
+  if(odds/lay<0.95-1e-9)return{t:'Skip it',d:`You need ${$2(up(lay*0.95))} or better at that lay price.`};
+  if(odds>4.5)return cat==='promo'?{ok:1,t:'Yes, at half stake',d:`The price is good, but ${$2(odds)} is over $4.50.`}:{t:'Skip it',d:`${$2(odds)} is over $4.50.`};
+  return{ok:1,t:'Yes',d:`You're getting ${pct}% of the lay price.`};
+}
+function drawGoodBet(){
+  const box=document.getElementById('good-bet');if(!box)return;
+  const cfg=ls(K.settings,DEF_SETTINGS),promo=document.getElementById('f-promo').value;
+  // Multis and free hits over several legs are judged against other bookies, not one lay price
+  box.hidden=!GOOD_BET_CPS.includes(parseInt(cfg.checkpoint,10)||1)||!!cfg.cpDone||(betCat==='promo'&&/\bleg|fail|multi/i.test(promo));
+  const odds=parseFloat(document.getElementById('f-odds').value),lay=parseFloat(document.getElementById('gb-lay').value),out=document.getElementById('gb-out');
+  if(box.hidden||!(lay>1)){out.textContent='';return}
+  if(!(odds>1)){out.textContent='Fill in the fixed odds too.';return}
+  const g=goodBet(odds,lay,betCat,promo);
+  out.innerHTML=`<b class="${g.ok?'g':'r'}">${g.t}.</b> ${g.d}${g.ok?' Check $10,000 is matched.':''}`;
+}
 function updateEVPreview(){
+  drawGoodBet();
   const odds=parseFloat(document.getElementById('f-odds')?.value);
   const bsp=parseFloat(document.getElementById('f-bsp')?.value);
   const stake=parseFloat(document.getElementById('f-stake')?.value);
@@ -2296,6 +2325,8 @@ function renderLogBet(){
   setupAC('f-promo',()=>ls(K.promos,[]).map(p=>p.name));
   setupAC('f-nonpromo-type',()=>ls(K.npt,[]).map(t=>t.name));
   _attachLogFieldNav();
+  const fp=document.getElementById('f-promo');fp.removeEventListener('input',drawGoodBet);fp.removeEventListener('change',drawGoodBet);fp.addEventListener('input',drawGoodBet);fp.addEventListener('change',drawGoodBet);
+  drawGoodBet();
   if(!window._fpDate){
     window._fpDate=flatpickr('#f-date',{dateFormat:'Y-m-d',altInput:true,altFormat:'d M Y',defaultDate:today(),disableMobile:true});
   }else{window._fpDate.setDate(today(),false)}
@@ -2516,8 +2547,10 @@ function saveBet(){
   }else toast('Bet saved');
   document.getElementById('f-stake').value='';
   document.getElementById('f-notes').value='';
+  document.getElementById('gb-lay').value='';
   if(result!=='Pending'&&result!=='Bonus'){document.getElementById('f-odds').value='';document.getElementById('f-bsp').value='';}
   selResult=null;['Win','Loss','Bonus','Void','Pending'].forEach(x=>{const el=document.getElementById('rb-'+x);if(el)el.className='rbtn'});
+  drawGoodBet();
   renderTodayBets();renderPendingBets();renderDashboard();
 }
 
