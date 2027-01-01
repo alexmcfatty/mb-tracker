@@ -109,9 +109,21 @@ section.pink{background:#e9d9d0;padding:40px 0}
 .games div+div{border-top:2px solid #16161a}
 .games b{font:400 22px/1.1 Anton,Impact,sans-serif;color:#1f6b43;white-space:nowrap}
 #end .cta+.cta,#end .fine+.cta,#end .games+.cta{margin-top:16px}
+#pic{margin-top:18px}
 #end .fine{margin-top:14px}
 details{border-top:3px solid #16161a;border-bottom:3px solid #16161a;margin-top:20px}summary{padding:14px 0;font-weight:800;cursor:pointer}details p{margin:0 0 14px!important}
 /* sign up without leaving the page */
+.sumrow{display:grid;grid-template-columns:1fr auto 1fr auto 1.25fr;align-items:center;gap:6px;margin-top:4px;text-align:center}
+.sumrow div{border:3px solid #16161a;border-radius:12px;background:#fffefa;padding:7px 4px 6px;font-size:12.5px;font-weight:700;line-height:1.2;color:#55514a}
+.sumrow div b{display:block;font:400 27px/1.05 Anton,Impact,sans-serif}
+.sumrow div.tot{background:#c3e4cb;color:#16161a}.sumrow div.tot b{color:#1f6b43;font-size:31px}
+.sumrow i{font:400 24px/1 Anton,Impact,sans-serif;font-style:normal}
+.card.tight{margin-top:14px;padding:14px 16px 14px}
+.card.tight h3{font-size:30px;margin-bottom:6px}.card.tight p{font-size:15.5px;line-height:1.4}
+.card.tight label{margin:10px 0 4px}.card.tight .check{margin:12px 0 2px}
+.pair{display:grid;grid-template-columns:1fr 1.35fr;gap:10px}.pair label{margin-top:10px}.pair>div{min-width:0}
+.next{border:3px solid #16161a;border-radius:14px;background:#fffefa;padding:14px 16px;margin-top:16px}
+.next b{display:block;font:400 24px/1.15 Anton,Impact,sans-serif;text-transform:uppercase;margin-bottom:4px}
 .card{border:3px solid #16161a;border-radius:16px;background:#fffefa;padding:18px 18px 16px;margin-top:22px;box-shadow:0 6px 0 #16161a;scroll-margin-top:14px}
 .card h3{font:400 34px/1.08 Anton,Impact,sans-serif;text-transform:uppercase;margin-bottom:8px}.card h3 em{font-style:normal;color:#d8352a}
 .card label{display:block;font-weight:800;font-size:15px;margin:14px 0 5px}
@@ -133,7 +145,7 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,0);visibility:hidden;background:#16161a;color:#fffefa;font-weight:800;font-size:15px;padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap}
 #toast.on{opacity:1;visibility:visible}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-height:639px){#panel{min-height:240px;gap:8px;padding-top:10px}.say{font-size:16px;padding:7px 12px 8px}.tell{font-size:15px}.cta{padding:12px}h1{font-size:40px}}
+@media(max-height:639px){#panel{min-height:268px;gap:8px;padding-top:10px}.say{font-size:16px;padding:7px 12px 8px}.tell{font-size:15px}.cta{padding:12px}h1{font-size:40px}}
 @media(max-width:389px){#wallet{padding:3px 10px;font-size:12px;gap:5px}#wallet b{min-width:44px;font-size:20px}.brand{font-size:18px!important}}
 @media(max-width:340px){#wallet span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -160,27 +172,25 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
 </div>
 
 <div id="end">
-<section><div class="in">
-  <div class="say bk" style="margin:0 0 22px;background:#fffefa"><small>The bookie</small>Right. That's it. No more bonuses for you, champ.</div>
-  <h2 id="end-h">You beat him by <em>about $47</em></h2>
-  <div class="step"><span>The first two bets<small>$200 in, $190 back</small></span><b class="neg">-$10</b></div>
-  <div class="step"><span>His bonus bet<small>$200 back, minus your $143</small></span><b class="pos">+$57</b></div>
-  <div class="keep">Whoever won, you're ahead about<b>$47</b>for about 10 minutes of work once you're set up</div>
-  <p class="fine" style="text-align:center;margin-top:10px">Your pretend wallet: $400 at the start, $447 now.</p>
+<section style="padding-top:18px"><div class="in">
+  <h2 id="end-h" style="margin-bottom:8px">You beat him by <em>about $47</em></h2>
+  <div class="sumrow"><div>First two bets<b class="neg">-$10</b></div><i>+</i><div>His bonus bet<b class="pos">+$57</b></div><i>=</i><div class="tot">Whoever won<b>$47</b></div></div>
+  <p class="fine" style="text-align:center;margin-top:8px">For about 10 minutes of work once you're set up.</p>
 
-  <div class="card" id="signup">
+  <div class="say bk" style="margin:14px 0 0;background:#fffefa"><small>The bookie</small>Pretend money, champ. You'd never pull that off for real.</div>
+  <div class="card tight" id="signup">
     <div id="form-view">
       <h3>Now do it <em>for real</em></h3>
-      <p>The free course takes you through your first two bonuses, one step at a time, on your phone. It does the sums for you.</p>
+      <p>The free course walks you through your first two bonuses, one step at a time, on your phone. It does the sums for you.</p>
       <form id="f" novalidate>
-        <label for="name">First name</label><input id="name" type="text" autocomplete="given-name" autocapitalize="words" maxlength="80">
-        <label for="email">Email</label><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200">
+        <div class="pair"><div><label for="name">First name</label><input id="name" type="text" autocomplete="given-name" autocapitalize="words" maxlength="80"></div>
+        <div><label for="email">Email</label><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200"></div></div>
         <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="check"><input id="over18" type="checkbox"> I am 18 or over</label>
         <div class="err" id="err" role="alert"></div>
         <button class="cta" id="btn" type="submit">Send me the free course</button>
       </form>
-      <p class="fine"><b>Free, and no card details.</b> <span id="how-long">We email you a link to start.</span> By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the course.</p>
+      <p class="fine"><b>Free, and no card details.</b> <span id="how-long">We email you a link to start.</span> To do it for real you'll need about $400 that stays in your own betting accounts, and ID. By sending this you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>, and that we may email you about your account and the course.</p>
     </div>
     <div id="done-view" style="display:none" tabindex="-1">
       <h3 id="done-h">You're on <em>the list</em></h3>
@@ -188,16 +198,19 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
       <p class="fine">It comes from ProfitLab and the subject is "Your free course is ready". Not there? Look in your spam or junk folder.</p>
     </div>
   </div>
+  <div class="say bk" style="margin:26px 0 0;background:#fffefa"><small>The bookie</small>Right. That's it. No more bonuses for you.</div>
 
   <div class="basic"><b>And that was matched betting at its most basic.</b> It's a profitable strategy, and what you just did is the first thing we teach. There's a lot more to learn after it.</div>
   <ul class="ticks">
     <li><b>You knew the numbers before kick off</b>You were never hoping. The sums were done before the whistle.</li>
     <li><b>It didn't matter who won</b><span id="luck">Think that was luck? Play again and pick the winners yourself.</span></li>
-    <li><b>You didn't need to know any sport</b>You never picked a winner. The $57 came from his bonus.</li>
+    <li><b>You didn't need to know any sport</b>No tips, no form guide. You never picked a winner. The $57 came from his bonus.</li>
+    <li><b>It's legal</b>Bookies don't love it, which is why they limit people who do it. <a href="/legal-and-tax/" style="color:inherit">More on that</a>.</li>
   </ul>
   <div class="games" id="games"></div>
   <button class="cta alt" type="button" id="again">Play again, you pick who wins</button>
   <button class="cta alt" type="button" id="share">Send it to a mate</button>
+  <div id="pic" style="display:none"><p class="fine" style="text-align:center">Your result picture. Press and hold to save it.</p><img id="pic-img" alt="I beat the bookie: plus $47, whoever won" style="display:block;width:100%;height:auto;border:3px solid #16161a;border-radius:14px;margin-top:10px"></div>
 </div></section>
 
 <section class="pink"><div class="in">
@@ -205,8 +218,9 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
   <ol class="nums">
     <li><b>You get an email</b>Tap the link, choose a password, and you're in.</li>
     <li><b>You follow the steps</b>The course tells you which two bookies, what to bet and how much. Your spot is saved.</li>
-    <li><b>You finish with real money</b>Then you decide how far to take it. There's paid one on one coaching if you want it, and you hear the price on a free call before you decide.</li>
+    <li><b>You finish with real money</b>That's the basic version done. Most of what there is to learn comes after it.</li>
   </ol>
+  <div class="next"><b>Want a coach for the rest?</b>After the free course there's paid one on one coaching, where a coach works through the bigger stuff with you. You hear the price on a free call before you decide, and you never have to take it.</div>
   <details><summary>What you'll need</summary>
     <p>About $400 that can stay in your own betting accounts until you finish. In our example that's $200 for the first two bets, then up to $143 more at the second bookie. It's in your name the whole time, never with us.</p>
     <p>ID, because the bookies check it, and accounts with two bookies in your own name. <a href="/join/" id="join">See the full list</a>.</p>
@@ -217,6 +231,7 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
   </details>
   <p class="fine">Pretend money and our example. Yours will differ, your first one will take longer, some bonuses aren't worth doing, mistakes can cost you money and profit isn't guaranteed. <a href="/start/#catch">What's the catch?</a></p>
 </div></section>
+
 <footer><div class="in">
   <p><b>18+ only. Profit is not guaranteed.</b> Only use money you can afford to lose. If gambling has ever been a problem for you, skip this. Gambling Help Online is free, 24/7: <a href="tel:1800858858" style="white-space:nowrap">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. <a href="https://www.betstop.gov.au/">BetStop</a> blocks you from every licensed Australian betting site.</p>
   <p>General information only, not financial, tax or legal advice. We're not a bookmaker and no bookmaker pays us.</p>
@@ -228,6 +243,7 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
 <div id="toast" role="status"></div>
 </div>
 <script src="/site.js?v=3"></script>
+<script src="share-card.js?v=1"></script>
 <script src="play.js?v=1"></script>
 </body>
 </html>

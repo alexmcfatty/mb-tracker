@@ -271,17 +271,16 @@ const SCN={
     const pop=1+max(0,.12-(T-S.xt))*1.2;
     at(244,Y0+236,.6,-.04,()=>gift(0,0,1,0));
     note('$'+x,476,Y0+236,.86*pop,.04);
-    txt('his bonus',244,Y0+292,26,'#55514a',{m:1});txt('your cash',476,Y0+292,26,'#55514a',{m:1});
     const near=abs(pf-pu);
     guy({x:YOU-22,look:1,mood:lv?'happy':'ok',jump:lv?hop(T-S.lt,26,8)*(T-S.lt<1.5?1:0):0,l:lv?[-110,-480]:null});
     guy({who:'bookie',x:BK+18,look:-1,mood:lv?'shock':near<60?'worry':'smug',sweat:lv||near<60,tilt:lv?.05:0});
-    const tilt=lv?sin(T*2)*.006:cl((pf-pu)/230,-1,1)*.26,py=G-104;
+    const tilt=lv?sin(T*2)*.006:cl((pf-pu)/230,-1,1)*.17,py=G-104;
     poly([[C,py+6],[C+48,G+2],[C-48,G+2]],lv?MINT:WHITE,9);
     X.save();X.translate(C,py);X.rotate(tilt);
     rr(-226,-12,452,24,12,lv?GRN:INK,0);
     for(const[sx,t,v]of[[-114,'Underdog',pu],[114,'Favourite',pf]]){X.save();X.translate(sx,-12);X.rotate(-tilt);
       rr(-105,-146,210,140,14,lv?MINT:WHITE,8);X.save();box(-101,-142,202,44,10);X.clip();X.fillStyle=TEAM[t].c;X.fillRect(-105,-146,210,48);X.restore();ln([[-101,-99],[101,-99]],5);
-      txt(t+' wins',0,-120,29,TEAM[t].t,{max:188});txt((v<0?'-$':'+$')+abs(v),0,-50,68,v<0?'#a3221a':lv?GRN:INK);X.restore()}
+      txt('If '+t+' wins',0,-120,27,TEAM[t].t,{max:188});txt((v<0?'-$':'+$')+abs(v),0,-50,68,v<0?'#a3221a':lv?GRN:INK);X.restore()}
     X.restore();
     if(lv)burst('Level!',C,py-196,back((T-S.lt)/.3)*(1-ease((T-S.lt-1.3)/.3))*.5,-.08);
   },
@@ -333,12 +332,12 @@ const PANEL={
   title:()=>'<h1>Beat the <em>bookie</em></h1>'+tell("He reckons you can't win. Play him with pretend money and find out. It takes about a minute.")+grow+btn('start','Play')+'<p class="fine">18+. Pretend money, real sums. Gambling Help: 1800 858 858.</p>',
   deal:()=>bk("G'day champ. Deposit $100 and I'll match it with a <b>$100 bonus bet</b>.")+tell("A bonus bet is like a gift card. You can't cash it out, you can only bet with it.")+grow+btn('deposit','Deposit $100'),
   deal2:()=>bk("Lovely. Bet your $100 and the bonus is yours. Go on, <b>pick a winner</b>.")+tell('Red play Black. It\'s an even match, so both pay <b>$1.90</b> for every $1 you bet.')+grow+'<div class="two">'+btn('pick:Red','$100 on Red')+btn('pick:Black','$100 on Black','dark')+'</div>',
-  pick2:()=>bk(S.first+", eh? It's fifty-fifty, champ. I like my chances.")+you('Hmm. What if I back '+other(S.first)+' too, at the bookie across the road?')+grow+btn('cover','$100 on '+other(S.first)+' too',cls(other(S.first))),
+  pick2:()=>bk(S.first+", eh? It's fifty-fifty, champ. I like my chances.")+you('Hmm. What if I put $100 on '+other(S.first)+" too, at a different bookie? Then I can't lose the lot.")+grow+btn('cover','$100 on '+other(S.first)+' at another bookie',cls(other(S.first))),
   ready:()=>bk('Both teams? What are you playing at?')+tell('One of them has to win. Whoever it is pays you <b>$190</b>.')+grow+(S.choose?'<p class="tell"><b>You pick who wins:</b></p><div class="two">'+btn('kick1:Red','Red win')+btn('kick1:Black','Black win','dark')+'</div>':btn('kick1','Kick off')),
   match1:()=>'<p class="res">Red v Black</p><p class="tell" id="com">And they\'re away.</p>'+grow+'<button type="button" class="link" data-a="skip">Skip to full time</button>',
-  res1:()=>'<p class="res">'+plural(S.w1)+'</p>'+tell('Your '+S.w1+' bet pays $100 x $1.90 = <b>$190</b>. '+other(S.w1)+' pays nothing. You put in $200, so that cost you <b class="neg">$10</b>.')+bk('Ha! Down ten bucks already.')+grow+btn('bonus','Hand over my bonus bet'),
+  res1:()=>'<p class="res">'+plural(S.w1)+'</p>'+tell('Your '+S.w1+' bet pays $100 x $1.90 = <b>$190</b>. '+other(S.w1)+' pays nothing. You put in $200, so that cost you <b class="neg">$10</b>. That $10 is the price of the bonus. Watch what it turns into.')+bk('Ha! Down ten bucks already.')+grow+btn('bonus','Hand over my bonus bet'),
   bonus:()=>bk("Fine. One $100 bonus bet. You'll blow it like everyone else does.")+tell('Same trick again. <b>His bonus goes on one team and your own cash goes on the other.</b>')+grow+btn('slide','Bet the bonus'),
-  slide:()=>tell('New match. His <b>$100 bonus</b> is on the Underdog. Put your own cash on the Favourite. <b>Slide until you keep the same whoever wins.</b>')
+  slide:()=>tell('His <b>$100 bonus</b> is on the Underdog. It pays winnings only, so $200 at $3.00. <b>Slide your own cash onto the Favourite until both sides match.</b>')
     +'<div class="amt" id="amt"><span id="amt-t">Your cash on the Favourite</span><b id="amt-v">$50</b></div>'
     +'<input type="range" id="rng" min="0" max="250" step="1" value="50" aria-label="Your cash on the Favourite, in dollars">'
     +'<button type="button" class="cta" id="lock" data-a="lock" disabled>Slide to level it</button>'+'<button type="button" class="link" data-a="auto">Do it for me</button>',
@@ -351,7 +350,7 @@ const PANEL={
 };
 const DOT={title:-1,deal:0,deal2:1,pick2:1,ready:1,match1:1,res1:1,bonus:2,slide:3,ready2:3,match2:3,res2:3,end:4};
 function go(step){
-  timers.forEach(clearTimeout);timers=[];
+  timers.forEach(clearTimeout);timers=[];fx=[];
   S.step=step;S.t0=T;
   const d=DOT[step];[...$('dots').children].forEach((e,i)=>e.classList.toggle('on',i<=d));
   if(PANEL[step]){
@@ -408,13 +407,14 @@ const ACT={
   lock(){if(!S.level)return;snd('coin');wallet(S.wallet-STAKE);if(S.choose)go('ready2');else ACT.kick2()},
   kick2(t){S.w2=t||(random()<.68?'Favourite':'Underdog');kick(2,'Underdog','Favourite',S.w2)},
   end(){
+    if(document.body.classList.contains('done'))return;
     S.games.push([S.w1,S.w2]);
-    $('games').innerHTML=S.games.map((g,i)=>'<div><span>'+(S.games.length>1?'Game '+(i+1)+': ':'')+g[0]+' won, then the '+g[1]+'</span><b>+$47</b></div>').join('');
+    $('games').innerHTML=S.games.map((g,i)=>'<div><span>'+(S.games.length>1?'Game '+(i+1)+': ':'')+g[0]+' won, then the '+g[1]+'</span><b>+$47</b></div>').slice(-3).join('');$('pic').style.display='none';
     const again=S.games.length>1,same=again&&S.games.some((g,i)=>i<S.games.length-1&&g[0]===S.w1&&g[1]===S.w2);
     $('end-h').innerHTML=again&&!same?'Different winners. <em>Same $47.</em>':again?'Same again: <em>about $47</em>':'You beat him by <em>about $47</em>';
     $('luck').textContent=again?"You picked the winners yourself and still finished $47 ahead.":'Think that was luck? Play again and pick the winners yourself.';
     $('again').textContent=again?'Play again':'Play again, you pick who wins';
-    document.body.classList.add('done');go('end');size();snd('win');reachedEnd();setTimeout(stick,600);after(.3,()=>coins(C+40,Y0+140,22));
+    document.body.classList.add('done');go('end');size();snd('win');reachedEnd();setTimeout(stick,600);after(.3,()=>coins(BK-200,G-60,14));
     window.scrollTo(0,0);
   }
 };
@@ -424,10 +424,17 @@ $('mute').addEventListener('click',()=>{quiet=!quiet;$('mute').setAttribute('ari
 $('mute').setAttribute('aria-pressed',quiet);
 // Send it to a mate: the phone's own share sheet where there is one, otherwise copy the link.
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
-$('share').addEventListener('click',()=>{
+$('share').addEventListener('click',async()=>{
   const url='https://matchedbtracker.com/play/?src=shared-game',text='Reckon you can beat the bookie? Takes a minute.';
   const copy=()=>{try{navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('matchedbtracker.com/play'))}catch(e){toast('matchedbtracker.com/play')}};
-  if(navigator.share)navigator.share({title:'Beat the bookie',text,url}).catch(e=>{if(e&&e.name!=='AbortError')copy()});else copy();
+  let file=null;
+  try{if(window.PLShareCard){const b=await PLShareCard.blob({w1:S.w1,w2:S.w2,games:S.games});file=new File([b],'i-beat-the-bookie.png',{type:'image/png'});
+    const im=$('pic-img');if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);$('pic').style.display='block'}}catch(e){}
+  try{
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Beat the bookie',text:text+' '+url});return}
+    if(navigator.share){await navigator.share({title:'Beat the bookie',text,url});return}
+    copy();
+  }catch(e){if(e&&e.name!=='AbortError')copy()}
 });
 
 // ---------- sign up for the free course without leaving the page (the same sign-up as /join/) ----------
