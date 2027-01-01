@@ -1234,7 +1234,8 @@ function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(
 function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
 function ss(k,v){localStorage.setItem(k,JSON.stringify(v));_noteChange(k);scheduleSync()}
-function today(){return new Date().toISOString().split('T')[0]}
+// The student's own date, not UTC: in Australia UTC is still yesterday until mid-morning
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 // One shared date formatter: making a new one for every row is slow with thousands of bets
 const _dmFmt=new Intl.DateTimeFormat('en-AU',{day:'2-digit',month:'short'});
 function _dm(d){return isNaN(d)?'Invalid Date':_dmFmt.format(d)}
@@ -1917,16 +1918,16 @@ function renderDashboard(){
   // Build chart2 data and store on window for toggle
   const promos2=ls(K.promos,[]);
   function dayEV(db){return db.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b);return s+(v||0)},0)}
-  // Rolling 30-day — use UTC dates to match how today() and bet dates are stored
+  // Rolling 30-day, counted back from today's date
   const todayUTC=today();
   const days30=Array.from({length:30},(_,i)=>{const d=new Date(todayUTC+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(29-i));return d.toISOString().split('T')[0]});
   window._roll30=days30.map(ds=>{
     const db=bets.filter(b=>b.date===ds);
-    const db2=bonuses.filter(b=>b.createdAt&&b.createdAt.startsWith(ds)&&b.result!=='Pending');
+    const db2=bonuses.filter(b=>b.createdAt&&_localDay(b.createdAt)===ds&&b.result!=='Pending');
     const adjD=ls(K.adj,[]).filter(a=>a.date===ds).reduce((s,a)=>s+a.amount,0);
     const profit=db.reduce((s,b)=>s+betPnl(b),0)+db2.reduce((s,b)=>s+bonusPnl(b),0)+adjD;
     const lbl=new Date(ds+'T00:00:00Z').toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
-    return{lbl,profit,ev:dayEV(db)+depositEV(bonuses.filter(b=>b.createdAt&&b.createdAt.startsWith(ds)),dmR)};
+    return{lbl,profit,ev:dayEV(db)+depositEV(bonuses.filter(b=>b.createdAt&&_localDay(b.createdAt)===ds),dmR)};
   });
   // Cumulative (all-time by month) — seed with profitOffset so final value matches total profit
   let cumP=cfg.profitOffset||0,cumEV=0;
@@ -2648,7 +2649,7 @@ function saveBSP(id){
 function showDMForm(){
   setupAC('dm-bookie',()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.alias||b.name));
   document.getElementById('dm-bookie').value='';
-  if(!document.getElementById('dm-date').value)document.getElementById('dm-date').value=new Date().toISOString().slice(0,10);
+  if(!document.getElementById('dm-date').value)document.getElementById('dm-date').value=today();
   document.getElementById('dm-form').style.display='block';
 }
 function hideDMForm(){document.getElementById('dm-form').style.display='none'}
@@ -2659,9 +2660,10 @@ function addDepositMatch(){
   const bookieId=bk?.id;
   const amount=parseFloat(document.getElementById('dm-amount').value);
   const notes=document.getElementById('dm-notes').value.trim();
-  const dateVal=document.getElementById('dm-date').value||new Date().toISOString().slice(0,10);
+  const dateVal=document.getElementById('dm-date').value||today();
   if(!bookieId||!(amount>0)){toast(bookieName&&!bookieId?'Bookie not found — check spelling':'Enter bookie and amount','warn');return}
-  const createdAt=dateVal+'T'+new Date().toISOString().slice(11);
+  // The chosen day at the time it is now, both on this device's clock. Totals go by createdAt, so mixing in UTC time could land it a day out
+  const _at=new Date(),[_y,_m,_d]=dateVal.split('-').map(Number);_at.setFullYear(_y,_m-1,_d);const createdAt=_at.toISOString();
   const dmType=document.getElementById('dm-type')?.value||'deposit_match';const bonus={id:uid(),parentBetId:null,bookieId,bonusAmount:amount,fixedOdds:null,bsp:null,result:'Pending',sourceType:dmType,bonusType:'Horses',notes,date:dateVal,createdAt,updatedAt:now()};
   const bonuses=ls(K.bonuses,[]);bonuses.push(bonus);ss(K.bonuses,bonuses);
   document.getElementById('dm-amount').value='';document.getElementById('dm-notes').value='';document.getElementById('dm-date').value='';
@@ -3163,7 +3165,7 @@ function renderData(){
 function renderMonthlyData(bets,bonuses,cfg){
   const dmR=depositRate();
   // Find all months with data
-  const allDates=bets.map(b=>b.date).concat(bonuses.map(b=>b.createdAt.split('T')[0]));
+  const allDates=bets.map(b=>b.date).concat(bonuses.map(b=>_localDay(b.createdAt)));
   if(!allDates.length){document.getElementById('data-monthly').innerHTML='<div class="empty">No data yet</div>';return}
   const minD=new Date(Math.min(...allDates.map(d=>new Date(d))));
   const now=new Date();
@@ -3379,7 +3381,7 @@ function renderWeeklyAvg(bets,bonuses,cfg){
   }
   const weeks={};
   nonVoid.forEach(b=>{const w=isoWeek(b.date);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bets.push(b);});
-  bonuses.filter(b=>b.result!=='Pending'||b.sourceType==='deposit_match').forEach(b=>{const w=isoWeek(b.createdAt.split('T')[0]);if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bonuses.push(b);});
+  bonuses.filter(b=>b.result!=='Pending'||b.sourceType==='deposit_match').forEach(b=>{const w=isoWeek(_localDay(b.createdAt));if(!weeks[w])weeks[w]={bets:[],bonuses:[]};weeks[w].bonuses.push(b);});
   const wKeys=Object.keys(weeks).sort(),dmR=depositRate();
   const promos=ls(K.promos,[]);
   const wRows=wKeys.map(w=>{
@@ -3488,7 +3490,7 @@ function renderBookieData(bets,bonuses,cfg){
   const rows=[...allBkIds].map(bkId=>{
     const bb=bets.filter(b=>b.bookieId===bkId&&b.result!=='Void');
     const bn=bonuses.filter(b=>b.bookieId===bkId&&b.result!=='Pending');
-    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>(b.createdAt||'').split('T')[0])].filter(Boolean);
+    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>b.createdAt?_localDay(b.createdAt):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,b)=>b>a?b:a):'';
     const cashP=bb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=bn.reduce((s,b)=>s+bonusPnl(b),0);
@@ -3593,7 +3595,7 @@ function parseDate(s){
   if(m2){const y=m2[3].length===2?'20'+m2[3]:m2[3];return`${y}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`}
   // Try native parse as fallback
   const d=new Date(s);
-  if(!isNaN(d))return d.toISOString().split('T')[0];
+  if(!isNaN(d))return _localDay(d);
   return null;
 }
 
@@ -3856,7 +3858,7 @@ async function renderOffers(){
     const live=offers.filter(o=>o.status==='new');
     document.getElementById('offers-title').textContent='Deposit offers'+(live.length?' ('+live.length+' new)':'');
     document.getElementById('offers-empty').style.display=offers.length?'none':'';
-    const today=new Date().toISOString().slice(0,10);
+    const today=_localDay();
     document.getElementById('offers-list').replaceChildren(...offers.map(o=>{
       const expired=o.expires&&o.expires<today;
       const d=document.createElement('div');d.style.cssText='border:1px solid var(--bdr);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6;'+(o.status==='done'||expired?'opacity:.55':'');
@@ -3987,7 +3989,7 @@ function bankConfirmTxn(id,type){
   bals[id]=Math.round((prev+delta)*100)/100;
   ss(K.bankBals,bals);
   const txns=ls(K.bankTxns,[]);
-  txns.push({id:uid(),bankAccountId:id,type,amount:amt,prevBalance:prev,balAfter:bals[id],note,date:new Date().toISOString().slice(0,10),createdAt:new Date().toISOString()});
+  txns.push({id:uid(),bankAccountId:id,type,amount:amt,prevBalance:prev,balAfter:bals[id],note,date:today(),createdAt:new Date().toISOString()});
   ss(K.bankTxns,txns);
   _bankInline[id]=null;renderBankBalances();
   toast(`${type==='deposit'?'Deposit':'Withdrawal'} saved`);
@@ -3999,7 +4001,7 @@ function bankConfirmSet(id){
   const bals=ls(K.bankBals,{});const prev=bals[id]||0;
   bals[id]=Math.round(amt*100)/100;ss(K.bankBals,bals);
   const txns=ls(K.bankTxns,[]);
-  txns.push({id:uid(),bankAccountId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:bals[id],note,date:new Date().toISOString().slice(0,10),createdAt:new Date().toISOString()});
+  txns.push({id:uid(),bankAccountId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:bals[id],note,date:today(),createdAt:new Date().toISOString()});
   ss(K.bankTxns,txns);
   _bankInline[id]=null;renderBankBalances();toast('Balance updated');
 }
@@ -4124,7 +4126,7 @@ function renderBalances(){
     const turnover=bb.reduce((s,x)=>s+x.stake,0);
     const wins=bb.filter(x=>x.result==='Win').length;
     const losses=bb.filter(x=>x.result==='Loss').length;
-    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>(x.createdAt||'').split('T')[0])].filter(Boolean);
+    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>x.createdAt?_localDay(x.createdAt):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,c)=>c>a?c:a):'';
     const dmFace=allBonuses.filter(x=>x.bookieId===b.id&&x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
     return{...b,bal,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
@@ -4268,7 +4270,7 @@ function balConfirmTxn(id,type){
   balances[id]=Math.round((prev+delta)*100)/100;
   ss(K.balances,balances);
   const txns=ls(K.txns,[]);
-  txns.push({id:uid(),bookieId:id,type:normalType,amount:amt,prevBalance:prev,balAfter:balances[id],note,date:new Date().toISOString().slice(0,10),createdAt:new Date().toISOString()});
+  txns.push({id:uid(),bookieId:id,type:normalType,amount:amt,prevBalance:prev,balAfter:balances[id],note,date:today(),createdAt:new Date().toISOString()});
   ss(K.txns,txns);
   _balInline[id]=null;
   // auto-link to bank account
@@ -4282,7 +4284,7 @@ function balConfirmTxn(id,type){
       ss(K.bankBals,_bankBals);
       const _bankTxns=ls(K.bankTxns,[]);
       const _isWithdraw=type==='withdraw'||type==='withdrawal';
-      _bankTxns.push({id:uid(),bankAccountId:_bankAcct.id,type:_isWithdraw?'deposit':'withdrawal',amount:amt,prevBalance:_bankPrev,balAfter:_bankBals[_bankAcct.id],note:`Auto: ${type} ${_isWithdraw?'from':'to'} ${bkName(id)}`,date:new Date().toISOString().slice(0,10),createdAt:new Date().toISOString()});
+      _bankTxns.push({id:uid(),bankAccountId:_bankAcct.id,type:_isWithdraw?'deposit':'withdrawal',amount:amt,prevBalance:_bankPrev,balAfter:_bankBals[_bankAcct.id],note:`Auto: ${type} ${_isWithdraw?'from':'to'} ${bkName(id)}`,date:today(),createdAt:new Date().toISOString()});
       ss(K.bankTxns,_bankTxns);
     }
   }
@@ -4299,7 +4301,7 @@ function balConfirmSet(id){
   balances[id]=Math.round(amt*100)/100;
   ss(K.balances,balances);
   const txns=ls(K.txns,[]);
-  txns.push({id:uid(),bookieId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:balances[id],note,date:new Date().toISOString().slice(0,10),createdAt:new Date().toISOString()});
+  txns.push({id:uid(),bookieId:id,type:'adjust',amount:amt,prevBalance:prev,balAfter:balances[id],note,date:today(),createdAt:new Date().toISOString()});
   ss(K.txns,txns);
   _balInline[id]=null;
   renderBalances();
@@ -4826,7 +4828,7 @@ function _agentLiveContext(){
     :'N/A';
 
   // ── Today's bets ───────────────────────────────────────────
-  const today=new Date().toISOString().slice(0,10);
+  const today=_localDay();
   const todayBets=bets.filter(b=>b.date===today);
   const todayPromoCount=todayBets.filter(b=>b.betCategory==='promo').length;
   const todayNpCount=todayBets.filter(b=>b.betCategory==='non-promo').length;
