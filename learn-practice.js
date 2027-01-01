@@ -22,6 +22,8 @@
   const seen=()=>!!localStorage.getItem(SEEN());
   const open=cp=>TOPICS.filter(t=>t[3]<=cp);
 
+  // For To do (plan.js): the topics open at this student's checkpoint, in order, and which are ticked. Read only
+  window.practiceTopics=()=>{const d=done();return open(_studentCp()).map(t=>({id:t[0],name:t[1],desc:t[2],done:!!d[t[0]],late:LATER.includes(t[0])}))};
   window.renderPractice=function(cp){
     const el=$('learn-pp');if(!el)return;
     const d=done(),mine=open(_studentCp()),show=cp>1?mine.filter(t=>LATER.includes(t[0])):mine.filter(t=>t[3]===1),n=mine.filter(t=>d[t[0]]).length;
