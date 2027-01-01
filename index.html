@@ -1841,7 +1841,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=2';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=3';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -1853,7 +1853,8 @@ function renderOdds(){
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
     load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
-    players:async(sport,event)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,event})),
+    players:async(sport,events)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,events})),
+    worth:()=>depositRate()*100,
     quote:(event,legs)=>askOddsFeed({quote:{event,legs}})
   });
 }
@@ -1864,16 +1865,16 @@ async function askOddsFeed(body){
 }
 // Fills the Log Bet form from the Odds tab, the way Scan slip does. Nothing is saved until a result is pressed.
 function oddsToLogBet(b){
-  showTab('logbet');setBetCat('non-promo');
+  showTab('logbet');setBetCat(b.promo?'promo':'non-promo');
   const mine=ls(K.bookies,[]).filter(x=>x.active&&startOdds.sameBook(x.name,b.book));
   const sports=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
   document.getElementById('f-bookie').value=mine.length===1?(mine[0].alias||mine[0].name):'';
-  document.getElementById('f-nonpromo-type').value=sports?sports.name:'';
+  document.getElementById('f-nonpromo-type').value=sports&&!b.promo?sports.name:'';
   document.getElementById('f-stake').value='';document.getElementById('f-bsp').value='';
   document.getElementById('f-odds').value=b.odds;
   document.getElementById('notes-wrap').style.display='';document.getElementById('f-notes').value=b.note;
   updateKellyDisplay();updateEVPreview();
-  toast((mine.length===1?'Form filled.':'Form filled. Pick the bookie account.')+' Add your stake, then press Pending.','info');
+  toast((mine.length===1?'Form filled.':'Form filled. Pick the bookie account.')+(b.promo?' Add the promo type and stake, then press Pending.':' Add your stake, then press Pending.'),'info');
 }
 // "Sign in to start" link from the approval email: ?signin=their@email
 (async function(){
