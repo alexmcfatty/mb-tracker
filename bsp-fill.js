@@ -136,9 +136,12 @@ let fetching=false;
 async function fresh(){
   if(fetching)return false;fetching=true;$('bf-save').disabled=true;
   const acct=who,had=list;
-  try{await Promise.race([RowSync.sync(),new Promise(r=>setTimeout(r,8000))])}finally{fetching=false}
+  let ok=false;try{ok=await Promise.race([RowSync.sync().then(()=>!_syncFails),new Promise(r=>setTimeout(r,8000,false))])}catch(e){}finally{fetching=false}
   if(who!==acct||list!==had||!$('bsp-modal').classList.contains('open'))return false;
-  $('bf-save').disabled=false;return true;
+  $('bf-save').disabled=false;
+  // no answer means this copy may be old, so nothing is written
+  if(!ok)toast("Couldn't check your other devices, so nothing changed. Try again",'warn');
+  return ok;
 }
 async function save(){
   if(saved||!may()||!await fresh()||!may())return;
