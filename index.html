@@ -2442,7 +2442,7 @@ async function scanSlip(inp){
   const file=inp.files&&inp.files[0];inp.value='';
   if(!file)return;
   if(!navigator.onLine){toast('No internet — can\'t scan','warn');return;}
-  const btn=document.getElementById('scan-btn');btn.disabled=true;
+  const who=_syncUser&&_syncUser.id,btn=document.getElementById('scan-btn');btn.disabled=true;
   _scanMsg('Reading your slip…');
   try{
     const image=await _scanShrink(file);
@@ -2450,6 +2450,7 @@ async function scanSlip(inp){
     const{data,error}=await supa.functions.invoke('read-betslip',{body:{image,media_type:'image/jpeg',bookies}});
     let out=data;
     if(error){try{out=await error.context.json()}catch{out={error:'server_error'}}}
+    if((_syncUser&&_syncUser.id)!==who)return;   // someone else signed in while it was reading
     if(!out||out.error){
       const e=out&&out.error;
       _scanMsg(e==='unreadable'?'Couldn\'t read any bets in that image. Try a clearer photo or screenshot, or enter the bet by hand.'
