@@ -2131,6 +2131,20 @@ function nextSteps(bets,bonuses,cfg){
   if(behind.length&&!cfg.cpDone)out.push({t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+_plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'.',btn:'Log one',go:"nextGo('log','non-promo')"});
   return out;
 }
+// This week from Monday, in the same money as the dashboard: each bet on its own date, each bonus on the day its result went in
+function weekSoFar(bets,bonuses){
+  const d=new Date();d.setDate(d.getDate()-((d.getDay()||7)-1));const mon=_localDay(d),inWk=x=>!!x&&x>=mon&&x<=today();
+  const wb=bets.filter(b=>b.result!=='Void'&&inWk(b.date)),done=bonuses.filter(b=>b.result==='Win'||b.result==='Loss').filter(b=>inWk(_localDay(bonWhen(b))));
+  const adj=ls(K.adj,[]).filter(a=>inWk(a.date));
+  if(!wb.length&&!done.length)return null;
+  const open=wb.filter(b=>b.result==='Pending').length;
+  return{bets:wb.length,bonuses:done.length,open,profit:wb.reduce((s,b)=>s+betPnl(b),0)+done.reduce((s,b)=>s+bonusPnl(b),0)+adj.reduce((s,a)=>s+(+a.amount||0),0)};
+}
+const weekLine=w=>[w.bets?_plural(w.bets,'bet'):'',w.bonuses?_plural(w.bonuses,'bonus bet')+' used':'',w.open?w.open+' still waiting on a result':''].filter(Boolean).join(', ');
+async function copyWeek(){
+  const w=weekSoFar(ls(K.bets,[]).filter(b=>!b.deleted),activeBonuses());if(!w)return;
+  try{await navigator.clipboard.writeText(`My week so far: ${fmt$(w.profit)} profit. ${weekLine(w)}.`);toast('Copied. Paste it to your coach','ok')}catch(e){toast('Could not copy on this device','warn')}
+}
 function renderNext(bets,bonuses,cfg){
   const el=document.getElementById('next-card'),pill=document.getElementById('next-btn');if(!el)return;
   if(READONLY){pill.hidden=true;return}
@@ -2141,6 +2155,8 @@ function renderNext(bets,bonuses,cfg){
   let h='<h3 style="margin-bottom:2px">Do this next</h3>';
   h+=rows.length?rows.map(row).join(''):'<div class="nx-row"><div class="nx-txt"><b>You\'re all caught up</b>No bets waiting on a result and no bonus bets to use.</div></div>';
   if(!COACHVIEW&&!cfg.cpDone&&!document.getElementById('tab-course'))h+=row({t:'Checkpoint '+(cfg.checkpoint||1),d:'Ask the AI coach what you have left to finish it.',btn:'Ask',go:'askCheckpoint()'});
+  const w=document.getElementById('tab-course')?null:weekSoFar(bets,bonuses);
+  if(w)h+=`<div class="nx-row"><div class="nx-txt"><b>Your week so far: <span class="${clr(w.profit)}">${fmt$(w.profit)}</span></b>${weekLine(w)}.</div>${COACHVIEW?'':'<button class="btn btn-s btn-sm" onclick="copyWeek()">Copy for coach</button>'}</div>`;
   el.innerHTML=h;
 }
 function refreshNext(){
