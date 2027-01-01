@@ -109,6 +109,7 @@
   }
   function check(id,oa,ob){
     if(!(oa>1&&ob>1))return{bad:'Type both prices',why:'They look like 1.52 or 2.50.'};
+    if(oa>=10||ob>=30)return{bad:'Did a decimal point go missing?',why:'Prices look like 1.52 or 2.50, not 152 or 250.'};
     if(oa>ob)return{bad:'Are these the right way round?',why:'The favourite is the team with the lower price.',swap:true};
     const w=work(id,oa,ob),worst=Math.min(w.ifA,w.ifB),tip=w.bonus?C.tips.bonus.replace('{bookie}',bonusOf(id).at.name):C.tips.cash;
     // Two prices that add up to less than this nearly always mean a draw is possible, or a slip of the finger
@@ -132,13 +133,15 @@
   const head=(t,p)=>`<h2 class="fc-h" tabindex="-1">${t}</h2>${p?`<p class="fc-lead">${p}</p>`:''}`;
   const tick='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.500 4.500L19 7.500"/></svg>';
   // Ticks are for things that are true or included. Things still to do get an empty circle, so nothing looks done before it is.
-  const checks=(a,todo)=>`<ul class="fc-checks${todo?' todo':''}">${a.map(x=>`<li>${todo?'<i></i>':tick}<span>${x}</span></li>`).join('')}</ul>`;
+  const checks=(a,todo)=>`<ul class="fc-checks${todo?' todo':''}">${a.map(x=>todo?`<li><button type="button" aria-pressed="false" onclick="fcTick(this)">${tick}<span>${x}</span></button></li>`:`<li>${tick}<span>${x}</span></li>`).join('')}</ul>`;
   // A bet slip, the same shape every time, so they only have to copy it
+  // Each bookie keeps one colour the whole way through: the first is red, the second blue
+  const col=(id,t)=>id==='bonus2'?(t==='a'?'b':'a'):t;
   const slip=(o)=>`<div class="fc-slip ${o.t}${o.dim?' dim':''}"><div class="fc-slip-top"><b>${o.book}</b>${o.bonus?'<i>BONUS BET</i>':'<i>YOUR CASH</i>'}</div>
     <div class="fc-slip-row"><span>Bet on</span><b>${o.team}</b></div><div class="fc-slip-row"><span>Price</span><b>${o.price}</b></div>
     <div class="fc-slip-row big"><span>Amount</span><b>${o.amount}</b></div></div>`;
   function bets(id){
-    const m=S.m[id],w=work(id,m.oa,m.ob),x=w.bonus?bonusOf(id):null,T=(t,book,amt,bonus)=>({t,book,team:Name(id,t),other:Name(id,t==='a'?'b':'a'),price:(t==='a'?m.oa:m.ob).toFixed(2),amount:money(amt),raw:amt,bonus});
+    const m=S.m[id],w=work(id,m.oa,m.ob),x=w.bonus?bonusOf(id):null,T=(t,book,amt,bonus)=>({t:col(id,t),book,team:Name(id,t),other:Name(id,t==='a'?'b':'a'),price:(t==='a'?m.oa:m.ob).toFixed(2),amount:money(amt),raw:amt,bonus});
     return w.bonus?[T('b',x.at.name,w.s,true),T('a',x.cashAt.name,w.hedge)]:[T('a',A().name,w.s),T('b',B().name,w.hedge)];
   }
   const slips=id=>`<div class="fc-two">${bets(id).map(slip).join('')}</div>`;
@@ -149,11 +152,11 @@
       ${row('Tap this team',`<div class="fc-odds"><b class="on">${o.team}<u>${o.price}</u></b><b>${o.other}</b></div>`)}
       ${o.bonus?row('Turn this on','<div class="fc-tog"><b>Use bonus bet</b><i></i></div><small>Can\'t find it? Stop here and tap Get help.</small>'):''}
       ${row('Type this amount',`<div class="fc-amt"><b>${o.amount}</b><button type="button" onclick="fcCopy(this,'${o.raw}')">Copy</button></div>`)}
-      ${row('Check all three, then place it once','<small>It\'s on when you can see it in My Bets.</small>')}</ol></div><p class="fc-note c">${o.book} may look a little different. The steps are the same.</p>`;
+      ${row('Check the team, price and amount, then place it once','<small>It\'s on when you can see it in My Bets.</small>')}</ol></div><p class="fc-note c">${o.book} may look a little different. The steps are the same.</p>`;
   }
   // Same result whoever wins, side by side
   function either(id){
-    const m=S.m[id],w=work(id,m.oa,m.ob),c=(t,v)=>`<div class="${t}"><span>If ${name(id,t)} win${m['n'+t]?'':'s'}</span><b>${v>0?'+':''}${about(v)}</b></div>`;
+    const m=S.m[id],w=work(id,m.oa,m.ob),c=(t,v)=>`<div class="${col(id,t)}"><span>If ${name(id,t)} win${m['n'+t]?'':'s'}</span><b>${v>0?'+':''}${about(v)}</b></div>`;
     return `<div class="fc-either">${c('a',w.ifA)}<i>or</i>${c('b',w.ifB)}</div>`;
   }
   // What has happened so far, one bar per round
@@ -167,8 +170,10 @@
   }
   // Each account with its cash and its bonus
   function pots(){
-    const bal=balances(),bonus=(id,x)=>{const v=money(stakeOf(id));return done(id)?`${v} bonus used`:done('deposits')?`${v} bonus to use`:`${v} bonus on the way`;};
-    return `<div class="fc-pots">${[[A(),'bonus2'],[B(),'bonus1']].map(([x,id])=>`<div><span>${x.name}</span><b>${money(Math.max(0,bal[x.name]))}</b><small class="${done(id)?'used':''}">${GIFT}${bonus(id,x)}</small></div>`).join('')}</div>`;
+    const bal=balances(),{L,i}=place(),q=L[i],live={};
+    if(q.pair&&['bet2','wait'].includes(q.k)&&S.m[q.pair]&&S.m[q.pair].oa)bets(q.pair).slice(0,q.k==='wait'?2:1).forEach(o=>{if(!o.bonus)live[o.book]=o.raw;});
+    const bonus=(id,x)=>{const v=money(stakeOf(id));return done(id)?`${v} bonus used`:done('deposits')?`${v} bonus to use`:`${v} bonus on the way`;};
+    return `<div class="fc-pots">${[[A(),'bonus2'],[B(),'bonus1']].map(([x,id])=>`<div><span>${x.name}</span><b>${money(Math.max(0,bal[x.name]-(live[x.name]||0)))}</b>${live[x.name]?`<small>${money(live[x.name])} is on a bet now</small>`:''}<small class="${done(id)?'used':''}">${GIFT}${bonus(id,x)}</small></div>`).join('')}</div>`;
   }
   const gift=(v,l)=>`<div class="fc-gift"><div>${GIFT}<b>${money(v)}</b><span>${l}</span></div><i>${svg('<path d="M4 12h15m-5.500-5.500L19 12l-5.500 5.500"/>')}</i><div class="c">${ICO.bank}<b>${about(v*.53)}</b><span>or so in cash</span></div></div>`;
   const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -203,7 +208,7 @@
     demo(){const d=EX[beat];
       if(d)return head(d.t,d.p)+`<div class="fc-demo"><div class="fc-vs">${d.c.map(slip).join('')}</div>
         <p class="fc-ask">Who wins? Tap one.</p><div class="fc-pick">${btn('Red wins',"fcDemo('a')",'a')}${btn('Blue wins',"fcDemo('b')",'b')}</div>
-        <div class="fc-demo-out" role="status"></div></div>`+acts(btn(d.go,'fcBeat(1)'));
+        <div class="fc-demo-out" role="status"></div></div>`+acts(btn(d.go,'fcBeat(1)'))+(beat?'':btn('I\'ve seen this. Skip to a real one','fcNext()','fc-link'));
       return `<div class="fc-big up"><span>You end up about</span><b>$47</b><span>ahead, whoever wins, for about 10 minutes of work</span></div>`+bars([['Unlock the bonus',-10],['Use the bonus',57],['Total',47,'t up']])
         +checks(['You know the numbers before you bet.','You don\'t need to know sport.','It all happens on your phone.'])
         +`<p class="fc-note">Our example. Yours will differ, and your first one will take longer.</p>`+acts(btn('Now do a real one','fcNext()'));},
@@ -220,10 +225,10 @@
     money(s){
       const x=bonusOf(s.pair),bal=balances(),have=Math.max(0,bal[x.cashAt.name]),need=needFor(s.pair),short=Math.ceil(need-have),other=x.at.name,spare=Math.floor(Math.max(0,bal[other]));
       if(short<=0)return head(`${x.cashAt.name} is ready`,`You have about ${money(have)} there, which covers the next bet.`)+acts(btn('Find a match','fcNext()'));
-      const draw=spare>=short;
-      return head(`You need ${money(short)} more in ${x.cashAt.name}`,`The next bet takes about ${money(need)} of your own cash there. You have ${money(have)}.`)
-        +`<div class="fc-opt"><b>Quickest: add ${money(short)} from your bank</b><p>It comes back to you at the end, like the rest.</p>${btn(`I've added ${money(short)}`,`fcMoved('','${x.cashAt.name}',${short})`)}</div>`
-        +(draw?`<div class="fc-opt"><b>Or move it from ${other}</b><p>Withdraw ${money(short)}, wait for it to reach your bank, then put it into ${x.cashAt.name}. This can take a day or more. <b>First check in ${other} that withdrawing won't cancel your bonus.</b></p>${btn(`I've moved ${money(short)}`,`fcMoved('${other}','${x.cashAt.name}',${short})`,'fc-alt')}</div>`:'');
+      const draw=spare>=short,T=x.cashAt.name;
+      return head(draw?`Move ${money(short)} to ${T}`:`You need ${money(short)} more in ${T}`,(draw?`The winning bet paid out in ${other}, so most of your money is there. `:'')+`The next bet takes about ${money(need)} of your own cash in ${T}. You have ${money(have)}.`)
+        +(draw?`<div class="fc-opt"><b>Move your own money across</b><p>Withdraw ${money(short)} from ${other}, wait for it to reach your bank, then put it into ${T}. It can take a day or more, so start now. <b>First check in ${other} that withdrawing won't cancel your bonus.</b></p>${btn(`I've moved ${money(short)}`,`fcMoved('${other}','${T}',${short})`)}</div>`:'')
+        +`<div class="fc-opt"><b>${draw?'Or add':'Add'} ${money(short)} from your bank</b><p>${draw?'Faster, but it\'s extra money in until you finish. Skip this if you\'d miss it.':'It stays in your own account, and you take it out at the end with the rest.'}</p>${btn(`I've added ${money(short)}`,`fcMoved('','${T}',${short})`,draw?'fc-alt':'fc-go')}</div>`;
     },
     spot(){return head('Which match would you pick?','A quick practice. You want two teams, <b>no draw</b>, and prices around <b>1.50</b> and <b>2.50</b>.')
       +`<div class="fc-spot">${SPOT.map(m=>`<button type="button" data-k="${m.k}" onclick="fcSpot('${m.k}')">${m.p.map(([n,v])=>`<span>${n}<b>${v.toFixed(2)}</b></span>`).join('')}</button>`).join('')}</div><div class="fc-spot-out" role="status"></div>`
@@ -231,32 +236,33 @@
     find(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null;
       const fav=b?x.cashAt:A(),dog=b?x.at:B();
       const o=['deposits',...bonusOrder()],was=o[o.indexOf(s.pair)-1],before=was&&(was==='deposits'?A():bonusOf(was).cashAt);
-      return head(b?'Find another match':'Find a match',C.tips.sport)
+      return head(b?'Find another match':'Find a match',b?'Same as last time: basketball, Head to Head, the same match in both apps.':C.tips.sport)
       +(before&&before!==fav?`<div class="fc-swap">${ICO.two}<span><b>The apps swap this time.</b> Now the favourite is on ${fav.name}.</span></div>`:'')
-      +`<div class="fc-look"><div class="fc-look-h">What you're looking for</div><div class="fc-look-r a"><span>Favourite, the lower price<small>on ${fav.name}</small></span><b>${b?C.tips.favBonus:A().minPrice.toFixed(2)+' or more'}</b></div>
-        <div class="fc-look-r b"><span>Other team, the higher price<small>on ${dog.name}</small></span><b>${b?C.tips.dogBonus:B().minPrice.toFixed(2)+' or more'}</b></div></div>`
-      +`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>Same match</span><span>Head to Head</span></div>`+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon. Close to these prices is fine, we check it next.'],1)
+      +`<div class="fc-look"><div class="fc-look-h">What you're looking for</div><div class="fc-look-r ${col(s.pair,'a')}"><span>Favourite, the lower price<small>on ${fav.name}</small></span><b>${b?C.tips.favBonus:A().minPrice.toFixed(2)+' or more'}</b></div>
+        <div class="fc-look-r ${col(s.pair,'b')}"><span>Other team, the higher price<small>on ${dog.name}</small></span><b>${b?C.tips.dogBonus:B().minPrice.toFixed(2)+' or more'}</b></div></div>`
+      +(b?'':`<p class="fc-path-t">In both apps, tap:</p><div class="fc-crumbs"><span>Sports</span><span>Basketball</span><span>Same match</span><span>Head to Head</span></div>`)+checks(['If there\'s a <b>Draw</b> option, skip that match.','Pick one that starts soon.',b?'Close to these prices is fine. We check it next.':'Neither price can be lower than these. A bit higher is fine.'],1)
       +acts(btn('I found one','fcNext()'),btn("I can't find one","fcHelp('find')",'fc-alt'))+WORDBTN;},
-    prices(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null,m=S.m[s.pair]||{},fav=b?x.cashAt.name:A().name,dog=b?x.at.name:B().name;
-      const f=(t,l,bk,n,p,e)=>`<div class="fc-in ${t}"><div class="fc-in-h">${l} <span>on ${bk}</span></div><label>Team or player<input id="fc-n${t}" maxlength="24" autocomplete="off" placeholder="Optional" value="${esc(n||'')}"></label><label>Price<input id="fc-o${t}" inputmode="decimal" oninput="fcLive('${s.pair}')" autocomplete="off" placeholder="like ${e}" value="${p||''}"></label></div>`;
-      return head('Type in what you found','Copy the two prices exactly as you see them right now.')+f('a','Favourite',fav,m.na,m.oa,b?'1.54':'1.52')+f('b','Other team',dog,m.nb,m.ob,b?'2.50':'2.53')
+    prices(s){const b=s.pair!=='deposits',x=b?bonusOf(s.pair):null,m=(S.m[s.pair]||{}).d||S.m[s.pair]||{},fav=b?x.cashAt.name:A().name,dog=b?x.at.name:B().name;
+      const f=(t,l,bk,n,p,e)=>`<div class="fc-in ${col(s.pair,t)}"><div class="fc-in-h">${l} <span>on ${bk}</span></div><label>Team or player<input id="fc-n${t}" maxlength="24" autocomplete="off" oninput="fcLive('${s.pair}')" placeholder="like ${t==='a'?'Kings':'Hawks'}" value="${esc(n||'')}"></label><label>Price<input id="fc-o${t}" inputmode="decimal" oninput="fcLive('${s.pair}')" autocomplete="off" placeholder="like ${e}" value="${esc(p||'')}"></label></div>`;
+      return head('Type in what you found','Copy the two prices exactly as you see them right now.')+f('a','Favourite, the lower price',fav,m.na,m.oa,b?'1.54':'1.52')+f('b','Other team, the higher price',dog,m.nb,m.ob,b?'2.50':'2.53')
         +meter(s.pair)+'<div class="fc-verdict" role="status"></div>'+acts(btn('Check my match',`fcCheck('${s.pair}')`));},
     same(s){const w=work(s.pair,S.m[s.pair].oa,S.m[s.pair].ob),lo=Math.min(w.ifA,w.ifB);
       return `<div class="fc-pass">${tick}<b>This match works</b></div>`+head('Get both apps ready',(w.bonus?`Whoever wins, you should end up about <b>${about(lo)} ahead</b> on this one.`:`About <b>${about(-lo)}</b> unlocks <b>${money(A().bonus+B().bonus)}</b> in bonus bets. It costs about the same whoever wins.`))
-      +either(s.pair)+checks([(w.bonus?`You have at least <b>${money(w.hedge)}</b> in ${bonusOf(s.pair).cashAt.name}. If not, don't place either bet.`:'Both apps are open on this match.'),'The prices still say <b>'+S.m[s.pair].oa.toFixed(2)+'</b> and <b>'+S.m[s.pair].ob.toFixed(2)+'</b>.','You can place both bets now, one straight after the other.'],1)
+      +either(s.pair)+(w.bonus?'':`<p class="fc-note c">That's the price of ${money(A().bonus+B().bonus)} in bonuses.</p>`)+checks([(w.bonus?`You have at least <b>${money(w.hedge)}</b> in ${bonusOf(s.pair).cashAt.name}. If not, don't place either bet.`:'Both apps are open on this match.'),'The prices still say <b>'+S.m[s.pair].oa.toFixed(2)+'</b> and <b>'+S.m[s.pair].ob.toFixed(2)+'</b>.','You can place both bets now, one straight after the other.'],1)
       +acts(btn("I'm ready",'fcNext()'),btn('A price changed','fcBack()','fc-alt'));},
-    bet1(s){const b=s.pair!=='deposits';return head('Bet 1 of 2',b?'Turn on <b>Use bonus bet</b> first. If it\'s off, you\'d be using your own money.':'Copy this into the app.')+app(s.pair,1)
+    bet1(s){const b=s.pair!=='deposits';return head('Bet 1 of 2',b?'Make sure <b>Use bonus bet</b> is on before you place it. If it\'s off, you\'d be using your own money.':'Copy this into the app.')+app(s.pair,1)
       +acts(btn('It went through',`fcPlaced('${s.pair}')`),btn("It didn't","fcHelp('bet1')",'fc-alt'));},
-    bet2(s){return head('Bet 2 of 2. Do it now','The other app, the other team. Bet 1 is on, so don\'t stop here.')+app(s.pair,2)
-      +acts(btn('It went through','fcNext()'),btn('The price changed','fcMovedPrice()','fc-alt'),btn('It didn\'t go through',"fcHelp('bet2')",'fc-alt'))+`<div class="fc-newprice"></div>`;},
-    wait(s){const b=s.pair!=='deposits';return head("Both bets are on. That's it for now",'Nothing to do until the match ends. Close everything and come back here then.')+slips(s.pair)
-      +`<p class="fc-note">${b?'One of these will lose. That\'s meant to happen, because the other one pays.':'One app will drop to $0. That\'s meant to happen, because the other one pays.'} Take a screenshot of both bets.</p>
+    bet2(s){if(S.m[s.pair].late)return late(s);return head('Bet 2 of 2. Do it now',`Now open ${bets(s.pair)[1].book}. Bet 1 is on, so don't stop here.`)+app(s.pair,2)
+      +acts(btn('It went through','fcNext()'),btn('The price changed','fcMovedPrice()','fc-alt'),btn('It didn\'t go through',"fcHelp('bet2')",'fc-alt'))+`<div class="fc-newprice"></div>`+btn('The match has already started',`fcLate('${s.pair}',1)`,'fc-link')+btn('I tapped too soon, bet 1 isn\'t on',`fcUnplace('${s.pair}')`,'fc-link');},
+    wait(s){const b=s.pair!=='deposits',who=`<p class="fc-ask">Match finished? Tap who won.</p><div class="fc-pick">${btn(Name(s.pair,'a'),`fcLog('${s.pair}','a')`,col(s.pair,'a'))}${btn(Name(s.pair,'b'),`fcLog('${s.pair}','b')`,col(s.pair,'b'))}</div>`;
+      return head("Both bets are on. That's it for now",'Nothing to do until the match ends. Close everything and come back here then.')+(again?who+'<br>':'')+slips(s.pair)
+      +`<p class="fc-note">${b?'One of these will lose. That\'s meant to happen, because the other one pays.':'Your balances may show $0 for now. One bet will lose, and that\'s meant to happen, because the other one pays.'} Take a screenshot of both bets.</p>
       <p class="fc-no"><b>See a Cash Out button in the betting app?</b> Don't tap it. It would undo one side.</p>
-      ${b?'':`<h3>What this is for</h3>${gift(A().bonus+B().bonus,'in bonuses')}`}<p class="fc-ask">Match finished? Tap who won.</p><div class="fc-pick">${btn(Name(s.pair,'a'),`fcLog('${s.pair}','a')`,'a')}${btn(Name(s.pair,'b'),`fcLog('${s.pair}','b')`,'b')}</div>
+      ${b?'':`<h3>What this is for</h3>${gift(A().bonus+(S.m.deposits.low?0:B().bonus),'in bonuses')}`}${again?'':who}
       <button type="button" class="fc-link" onclick="fcHelp('void')">It was cancelled or postponed</button>`;},
-    won(s){const e=entry(s.pair),b=s.pair!=='deposits',last=finished();
+    won(s){const e=entry(s.pair),b=s.pair!=='deposits',last=finished(),low=!b&&S.m.deposits&&S.m.deposits.low;
       const undo=laterThan(s.pair)?'':`<button type="button" class="fc-link" onclick="fcChange('${s.pair}')">I tapped the wrong winner</button>`;
-      if(!b)return `<div class="fc-big up"><span>You just unlocked</span><b>${money(A().bonus+B().bonus)}</b><span>in bonus bets, ${e.amount<0?'for '+money(-e.amount):'and you\'re '+money(e.amount)+' ahead already'}</span></div>`+head('That\'s the plan','Now turn those bonuses into cash. Two more rounds, same steps, and we do the sums.')+acts(btn('Use my first bonus','fcNext()'))+undo;
+      if(!b)return `<div class="fc-big up"><span>You just unlocked</span><b>${money(A().bonus+(low?0:B().bonus))}</b><span>in bonus bets, ${e.amount<0?'for '+money(-e.amount):'and you\'re '+money(e.amount)+' ahead already'}</span></div>`+(low?`<p class="fc-no"><b>Check your ${B().name} bonus.</b> Your bet there was at ${S.m.deposits.ob.toFixed(2)} and the deal needs ${B().minPrice.toFixed(2)}, so it may not come. We'll ask about it when you get to it.</p>`:'')+head('That\'s the plan','Now turn those bonuses into cash. Two more rounds, same steps, and we do the sums.')+acts(btn('Use my first bonus','fcNext()'))+undo;
       return `<div class="fc-big up"><span>That bonus turned into</span><b>${e.amount>0?'+':''}${money(e.amount)}</b></div>`
         +steps()+head(last?'You did both':'One more to go',last?'Last thing: take your money out.':`You've done the hard one. The next is the same steps, the other way around.`)
         +acts(btn(last?'Take my money out':'Use my second bonus','fcNext()'))+(!last?'':`<p class="fc-note c">${C.tips.more} <button type="button" class="fc-link in" onclick="fcContact()">Book a free call</button></p>`)+undo;},
@@ -276,6 +282,7 @@
   window.fcNext=()=>go(1);
   window.fcBack=()=>{if(beat&&place().i===0)return window.fcBeat(-1);go(-1);};
   window.fcGoTo=to;
+  window.fcTick=b=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
   window.fcDemo=w=>{
     const d=EX[beat];tapped+=w;
     document.querySelectorAll('#tab-course .fc-vs .fc-slip').forEach(x=>{const won=x.classList.contains(w);x.classList.toggle('won',won);x.classList.toggle('lost',!won);});
@@ -292,7 +299,7 @@
   };
   window.fcCopy=async(el,v)=>{try{await navigator.clipboard.writeText(v);el.textContent='Copied';}catch(e){el.textContent='Type '+v;}setTimeout(()=>{if(el.isConnected)el.textContent='Copy';},1600);};
   // Moves as they type, so they can try match after match without pressing anything
-  const meter=id=>{const m=S.m[id];return `<div class="fc-meter" aria-hidden="true">${gauge(id,m&&m.oa,m&&m.ob)}</div>`;};
+  const meter=id=>{const m=S.m[id];return `<div class="fc-meter" aria-hidden="true">${gauge(id,num((m&&m.d||m||{}).oa||''),num((m&&m.d||m||{}).ob||''))}</div>`;};
   function gauge(id,oa,ob){
     let at=null,t='Type both prices to see if it works';
     if(oa>1&&ob>1){
@@ -302,10 +309,10 @@
     }
     return `<div class="fc-m-bar${at===null?' off':''}">${at===null?'':`<i style="left:${at}%"></i>`}</div><span class="${at===null?'':at>60?'ok':'no'}">${t}</span>`;
   }
-  window.fcLive=id=>{$('.fc-meter').innerHTML=gauge(id,num($('#fc-oa').value),num($('#fc-ob').value));$('.fc-verdict').innerHTML='';};
+  window.fcLive=id=>{S.m[id]={...(S.m[id]||{}),d:{na:$('#fc-na').value.slice(0,24),nb:$('#fc-nb').value.slice(0,24),oa:$('#fc-oa').value,ob:$('#fc-ob').value}};save();$('.fc-meter').innerHTML=gauge(id,num($('#fc-oa').value),num($('#fc-ob').value));$('.fc-verdict').innerHTML='';};
   window.fcStop=id=>{
     const s=C.stops[id],el=$('.fc-stop');S.stop=id;save();
-    el.innerHTML=`<b>${s.title}</b><p>${s.body}</p>${helpBtn(s.button)}`;el.scrollIntoView({block:'nearest',behavior:'smooth'});
+    el.innerHTML=`<b>${s.title}</b><p>${s.body}</p>${btn(s.button,`fcPerson('${id}')`,'fc-alt')}${s.link?`<p class="c"><a class="fc-link" href="${s.link[1]}">${s.link[0]}</a></p>`:''}`;el.scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   window.fcAmount=()=>{const el=$('.fc-amount');el.innerHTML=`<label>How much is it?<input id="fc-amt" inputmode="decimal" placeholder="like 50"></label>${btn('Use this amount','fcSetAmount()','fc-alt')}<div class="fc-err" role="alert"></div>`;$('#fc-amt').focus();};
   window.fcSetAmount=()=>{
@@ -317,24 +324,39 @@
     const{L,i}=place(),id=L[i].pair;S.m[id]={...(S.m[id]||{}),moved:true};
     addRecord({amount:0,move:{from:from||null,to:t,amount},note:'Moved money to '+t});go(1);
   };
-  window.fcSwap=()=>{const a=$('#fc-oa'),b=$('#fc-ob'),x=a.value;a.value=b.value;b.value=x;const n=$('#fc-na'),k=$('#fc-nb'),y=n.value;n.value=k.value;k.value=y;const{L,i}=place();window.fcCheck(L[i].pair);};
+  window.fcSwap=()=>{const a=$('#fc-oa'),b=$('#fc-ob'),x=a.value;a.value=b.value;b.value=x;const n=$('#fc-na'),k=$('#fc-nb'),y=n.value;n.value=k.value;k.value=y;const{L,i}=place(),id=L[i].pair,x2=id==='deposits'?A():bonusOf(id).cashAt;window.fcLive(id);$('.fc-verdict').innerHTML=`<div class="fc-no"><b>Swapped</b><p>Check the top one really is the price in ${x2.name}. Then tap Check my match.</p></div>`;};
   window.fcCheck=id=>{
     const oa=num($('#fc-oa').value),ob=num($('#fc-ob').value),r=check(id,oa,ob),el=$('.fc-verdict');
     if(!r.ok){el.innerHTML=`<div class="fc-no"><b>${r.bad}</b><p>${r.why}</p>${r.swap?btn('Swap them','fcSwap()','fc-alt'):''}</div>`;el.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
+    const na=$('#fc-na').value.trim().slice(0,24),nb=$('#fc-nb').value.trim().slice(0,24);
+    if(!na||!nb||na.toLowerCase()===nb.toLowerCase()){el.innerHTML='<div class="fc-no"><b>Type both team names</b><p>We use them to show you exactly who to bet on.</p></div>';(na?$('#fc-nb'):$('#fc-na')).focus();return;}
     if(r.short){const c=bonusOf(id).cashAt.name;el.innerHTML=`<div class="fc-no"><b>Nearly. This one needs ${money(r.short)} more in ${c}</b><p>Put it in before you place either bet, or find a match closer to ${C.tips.dogBonus}.</p>${btn(`I've added ${money(r.short)}`,`fcTopUp('${id}',${r.short})`,'fc-alt')}</div>`;el.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
-    S.m[id]={...(S.m[id]||{}),na:$('#fc-na').value.trim().slice(0,24),nb:$('#fc-nb').value.trim().slice(0,24),oa,ob,on:false};go(1);
+    S.m[id]={...(S.m[id]||{}),na,nb,oa,ob,on:false,late:null,low:false,d:null};go(1);
   };
   window.fcTopUp=(id,v)=>{const t=bonusOf(id).cashAt.name;addRecord({amount:0,move:{from:null,to:t,amount:v},note:'Moved money to '+t});window.fcCheck(id);};
+  // They came back, or looked up, and the match had gone without the second bet
+  window.fcLate=(id,y)=>{S.m[id].late=y?new Date().toISOString():null;away=0;save(true);render();window.scrollTo(0,0);};
+  window.fcUnplace=id=>{S.m[id].on=false;S.m[id].late=null;away=0;to(id+':bet1');};
+  window.fcBoth=id=>{S.m[id].late=null;away=0;to(id+':wait');};
+  const late=s=>{const o=bets(s.pair)[0];return head('Leave bet 2. It\'s too late for this match','Your first bet is on its own now, so it wins or loses like a normal bet.')+slip(o)
+    +checks(['Don\'t bet more to try to fix it.','When the match ends, look in My Bets to see how it went.','Tell us what happened. We\'ll work out your next step with you.'],1)
+    +acts(btn('Tell us what happened',"fcPerson('late')"),btn('It hasn\'t started yet',`fcLate('${s.pair}',0)`,'fc-alt'))+btn('I did place bet 2',`fcBoth('${s.pair}')`,'fc-link');};
   window.fcPlaced=id=>{S.m[id].on=true;go(1);};
   // Bet 1 is already on, so they still need the other side. Never tell them to walk away here.
   window.fcMovedPrice=()=>{$('.fc-newprice').innerHTML=`<div class="fc-no"><b>What is it now?</b><label>New price<input id="fc-np" inputmode="decimal"></label>${btn('Update my bet','fcNewPrice()','fc-alt')}<div class="fc-err" role="alert"></div></div>`;$('#fc-np').focus();};
+  let sure=0;
   window.fcNewPrice=()=>{
     const v=num($('#fc-np').value),{L,i}=place(),id=L[i].pair,m=S.m[id],b=id!=='deposits';
     if(!(v>1&&v<50)){$('.fc-err').textContent='Type the new price, like 2.40.';return;}
-    if(b)m.oa=v;else m.ob=v;
+    const mine=b?m.oa:m.ob,theirs=b?m.ob:m.oa;
+    if(sure!==v&&Math.abs(v-theirs)<.12&&Math.abs(v-mine)>.3){sure=v;$('.fc-err').textContent=`That looks like the price for ${Name(id,b?'b':'a')}. We need ${Name(id,b?'a':'b')}. If it's right, tap Update again.`;return;}
+    if(b)m.oa=v;else{m.ob=v;m.low=v<B().minPrice;}
     const w=work(id,m.oa,m.ob),lo=Math.min(w.ifA,w.ifB),x=b?bonusOf(id):null,have=b?Math.max(0,balances()[x.cashAt.name]):Infinity;
     save();render();
-    $('.fc-newprice').innerHTML=`<div class="fc-note"><b>Still place it.</b> Your first bet is already on, so you need this side covered. ${lo>=0?`You should still end up about ${about(lo)} ahead.`:`The worst result is now about ${about(-lo)} down, instead of losing the whole first bet.`}${w.hedge>have?` You'll need ${money(Math.ceil(w.hedge-have))} more in ${x.cashAt.name}. If you can't add it in time, bet what you have there.`:''}</div>`;
+    $('.fc-newprice').innerHTML=m.low?`<div class="fc-no"><b>${B().name} needs ${B().minPrice.toFixed(2)} or more for its bonus</b><p>At ${v.toFixed(2)} you might not get the ${money(B().bonus)} bonus bet.</p><p><b>Starting soon?</b> Place it anyway, so both teams are covered. The worst result is about ${about(-lo)} down.</p><p><b>Plenty of time?</b> Watch the price for a few minutes. If it gets back to ${B().minPrice.toFixed(2)}, update it here and bet then. Don't let the match start without it.</p></div>`
+      :check(id,m.oa,m.ob).ok&&w.hedge<=have?`<div class="fc-note"><b>Updated. Place it now.</b> ${lo>=0?`You should end up about ${about(lo)} ahead.`:`It costs about ${about(-lo)}, as planned.`}</div>`
+      :`<div class="fc-note"><b>Still place it.</b> Your first bet is already on, so you need this side covered. ${lo>=0?`You should still end up about ${about(lo)} ahead.`:`The worst result is now about ${about(-lo)} down, instead of losing the whole first bet.`}${w.hedge>have?` You'll need ${money(Math.ceil(w.hedge-have))} more in ${x.cashAt.name}. If you can't add it in time, bet what you have there.`:''}</div>`;
+    $('.fc-newprice').scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   window.fcLog=(id,t)=>{
     if(!_syncUser||done(id)||!S.m[id])return render();   // one result each, even if it was logged on another phone
@@ -351,23 +373,27 @@
     const e=entry(id);if(!e||laterThan(id))return;
     const adj=ls(K.adj,[]),at=adj.findIndex(a=>a.id===e.id);
     ss(K.adj,adj.filter((a,i)=>a.id!==e.id&&!(i>at&&a.source==='free-course'&&a.move)));
+    // Prices typed for a later round were for a match picked on the wrong result
+    Object.keys(S.m).forEach(k=>{if(k!==id&&!done(k))S.m[k]=S.m[k].stake?{stake:S.m[k].stake}:{};});
     to(S.m[id]&&S.m[id].oa?id+':wait':id+':find');
   };
   // One side is on and the other isn't yet
-  const halfOn=()=>{const{L,i}=place();return L[i].k==='bet2';};
+  const halfOn=()=>{const{L,i}=place();return L[i].k==='bet2'&&!S.m[L[i].pair].late;};
   const helpUrl=()=>{const u=C.help&&C.help.url;return u&&/^https:\/\//.test(u)?u:'';};
   const helpBtn=t=>btn(t||C.help.label,'fcPerson()','fc-alt');
   // With no chat link set, the question is kept with their progress, where the coaches see it
-  window.fcPerson=()=>{
+  const ASK={had:['Which bookies have you had?','List every bookie you\'ve signed up with'],cash400:['Ask about the money','Roughly how much you have, and your question'],offer:['What does the deal say?','Type the words you can see'],stuck:['Ask a person','What are you stuck on?'],off:['What put you off?','Tell us in your own words'],ask:['Ask a question','What would you like to know?'],time:['When suits you?','Days and times that work'],late:['What happened?','Which team, how much, and did it win?']};
+  let why='stuck';
+  window.fcPerson=(k='stuck')=>{why=k;
     if(helpUrl()){S.asked=new Date().toISOString();save(true);window.open(helpUrl(),'_blank','noopener');return;}
     const m=document.getElementById('fc-help');if(!m.classList.contains('open'))helpFrom=document.activeElement;
-    m.querySelector('.fc-help-in').innerHTML=`<h3 id="fc-help-h" tabindex="-1">Ask a person</h3><p>${C.help.promise}</p>${halfOn()?`<p class="fc-no"><b>Your first bet is already on, so don't wait for us.</b> Place the second one now, even if the price has moved.</p>`:''}<textarea id="fc-ask" rows="4" maxlength="600" aria-label="Your question" placeholder="What are you stuck on?"></textarea><div class="fc-err" role="alert"></div><div class="fc-help-b">${btn('Send it','fcAsk()')}${btn('Back to my step','fcHelpClose()','fc-alt')}</div>`;
+    m.querySelector('.fc-help-in').innerHTML=`<h3 id="fc-help-h" tabindex="-1">${ASK[k][0]}</h3><p>${k==='stuck'?C.help.promise:C.help.short}</p>${halfOn()?`<p class="fc-no"><b>Your first bet is already on, so don't wait for us.</b> Place the second one now, even if the price has moved.</p>`:''}<textarea id="fc-ask" rows="4" maxlength="600" aria-label="Your question" placeholder="${ASK[k][1]}"></textarea><div class="fc-err" role="alert"></div><div class="fc-help-b">${btn('Send it','fcAsk()')}${btn('Back to my step','fcHelpClose()','fc-alt')}</div>`;
     m.classList.add('open');document.getElementById('fc-ask').focus();
   };
   window.fcAsk=async()=>{
     const box=document.getElementById('fc-ask'),err=document.querySelector('#fc-help .fc-err'),q=box.value.trim();
     if(q.length<3){err.textContent='Type your question first.';return;}
-    S.ask={t:q,at:new Date().toISOString(),step:S.cur};save();clearTimeout(saveT);
+    S.ask={t:(why==='stuck'?'':ASK[why][0]+' ')+q,at:new Date().toISOString(),step:S.cur};save();clearTimeout(saveT);
     err.textContent='';
     if(!await push()){err.textContent='That didn\'t send. Check your connection and try again.';return;}
     document.querySelector('#fc-help .fc-help-in').innerHTML=`<h3 id="fc-help-h" tabindex="-1">Sent</h3><p>${C.help.sent}</p><div class="fc-help-b">${btn('Back to my step','fcHelpClose()')}</div>`;
@@ -406,8 +432,8 @@
     const P=C.page,t=total(),W=P.who;
     const faces=`<div class="fc-faces" aria-hidden="true">${W.names.map(n=>`<i>${n[0]}</i>`).join('')}</div>`;
     const book=S.booked?`<div class="fc-book on">${tick}<h3>${W.bookedTitle}</h3><p>${W.booked}</p><ul>${W.ready.map(x=>`<li>${x}</li>`).join('')}</ul>${btn(W.undo,'fcBooked(0)','fc-link')}</div>`
-      :S.call?`<div class="fc-book">${faces}<h3>${W.askTitle}</h3>${btn(W.yes,'fcBooked(1)')}${btn(W.again,'fcContact()','fc-alt')}${btn(W.none,'fcPerson()','fc-link')}</div>`
-      :`<div class="fc-book">${faces}<h3>${W.title}</h3><p>${P.under}</p>${btn(P.button,'fcContact()')}${btn(W.ask,'fcPerson()','fc-link')}</div>`;
+      :S.call?`<div class="fc-book">${faces}<h3>${W.askTitle}</h3>${btn(W.yes,'fcBooked(1)')}${btn(W.again,'fcContact()','fc-alt')}${btn(W.none,"fcPerson('time')",'fc-link')}</div>`
+      :`<div class="fc-book">${faces}<h3>${W.title}</h3><p>${P.under}</p>${btn(P.button,'fcContact()')}${btn(W.ask,"fcPerson('ask')",'fc-link')}</div>`;
     return `<div class="fc-big${t>0?' up':''}"><span>${t>0?P.kicker:'Your result'}</span><b>${t>0?'+':''}${money(t)}</b></div>${head(t>0?P.title:P.titleDown,t>0?P.lead:P.leadDown)}${book}
       <div class="fc-stairs" role="img" aria-label="${P.stairs.join(', then ')}">${P.stairs.map((x,i)=>`<div><span>${i?x:x+'<small>You did this</small>'}</span><i>${i?'':tick}</i></div>`).join('')}</div>
       <h3>${P.turnTitle}</h3><div class="fc-vsc" role="table" aria-label="${P.turnTitle}"><div role="row" class="h"><span role="columnheader">${P.vsHead[0]}</span><span role="columnheader">${P.vsHead[1]}</span></div>${P.vs.map(([q,x,y])=>`<h4>${q}</h4><div role="row"><span role="cell">${x}</span><span role="cell">${tick}${y}</span></div>`).join('')}</div><p class="fc-note">${P.turn}</p>
@@ -421,24 +447,34 @@
   let away=0;
   const NEXT={spot:'a quick practice at picking a match',find:'find a match',prices:'type in the prices',same:'get both apps ready',bet1:'place your two bets',see:'check your bonus has shown up',money:'move some money across',put:'put your money in',won:'use your next bonus',cash:'take your money out'};
   function backHtml(s){
+    if(away==='bet1'){const o=bets(s.pair)[0];return head('Did you place this bet?',`Look in My Bets in ${o.book} if you're not sure.`)+slip(o)+acts(btn('Yes, it\'s on',`fcWas('${s.pair}',1)`),btn('No, not yet',`fcWas('${s.pair}',0)`,'fc-alt'));}
+    if(away==='bet2'){const o=bets(s.pair)[1];return head('Has the match started?','Bet 1 is on. This one still needs to go on before the match starts.')+slip(o)+acts(btn('No, I\'ll place it now','fcResume()'),btn('I already placed it',`fcBoth('${s.pair}')`,'fc-alt'),btn('Yes, it\'s started or finished',`fcLate('${s.pair}',1)`,'fc-alt'));}
     const E=entries(),t=total(),n=E.filter(e=>e.step!=='deposits').length,left=[A(),B()].filter(b=>!E.some(e=>e.step==='bonus'+(b===B()?1:2))),sum=left.reduce((x,b)=>x+b.bonus,0);
-    const[h,p]=!E.length?['Your spot is saved',`You haven't placed a bet yet, so there's nothing to catch up on.`]
+    const[h,p]=!E.length&&S.ask?['We\'ve got your question','Look out for an email from Alex or Lenny. You can carry on when you hear from us.']:!E.length?['Your spot is saved',`You haven't placed a bet yet, so there's nothing to catch up on.`]
       :!n?[`You've got ${money(sum)} in bonuses to use`,'You\'ve done the part that costs money. Next is the part that pays you back.']
       :left.length?[t>0?`You're ${money(t)} ahead, with one to go`:'One bonus to go',`Your ${money(sum)} ${left[0].name} bonus is next. Same steps as last time.`]
       :['Your bets are all done','Last thing: take your money out and see your result.'];
     return head(h,p)+(E.length?steps():'')+(E.length&&left.length?`<p class="fc-swap">Bonus bets run out, often after about a week. Check the date in the app.</p>`:'')
-      +`<p class="fc-note">Next up: ${NEXT[s.k]||s.title||'carry on from your last step'}.</p>`+acts(btn('Keep going','fcResume()'),btn('Something put me off','fcPerson()','fc-alt'));
+      +(S.ask&&E.length?'<p class="fc-note">We\'ve got your question. Look out for an email from Alex or Lenny.</p>':'')+`<p class="fc-note">Next up: ${(s.k==='won'&&finished()?NEXT.cash:NEXT[s.k])||s.title||'carry on from your last step'}</p>`+acts(btn('Keep going','fcResume()'),btn('Something put me off',"fcPerson('off')",'fc-alt'));
   }
+  let hours=0;
+  const again0=id=>{S.m[id]=S.m[id].stake?{stake:S.m[id].stake,moved:S.m[id].moved}:{moved:S.m[id].moved};hello='Prices have moved since last time, so pick a fresh match.';S.cur=id+':find';};
+  window.fcWas=(id,y)=>{
+    if(y){S.m[id].on=true;S.cur=id+':bet2';away='bet2';}
+    else{away=0;if(hours>=20)again0(id);}
+    save(true);render();window.scrollTo(0,0);
+  };
   window.fcResume=()=>{away=0;render();window.scrollTo(0,0);};
   function cameBack(was){
     const{L,i}=place(),s=L[i],gone=(Date.now()-new Date(was))/36e5;
     if(s.k==='wait'){hello='Welcome back. Has your match finished?';return;}
-    if(s.k==='finish')return;
+    if(s.k==='finish')return;hours=gone;
+    if(s.k==='bet1'||s.k==='bet2'){if(s.k==='bet2'&&S.m[s.pair].late)return;if(gone>=1&&S.m[s.pair]&&S.m[s.pair].oa){away=s.k;return;}}
     hello='Welcome back. You\'re up to here.';
     if(!(gone>=20)||['demo','bet2'].includes(s.k))return;
     // Prices typed in yesterday are no good today
-    if(s.k==='same'||s.k==='prices'){S.cur=s.pair+':find';hello='Prices have moved since last time, so pick a fresh match.';}
-    if(gone>=44&&s.k!=='bet1')away=1;
+    if(s.k==='same'||s.k==='prices')again0(s.pair);
+    if(gone>=44)away=1;
   }
 
   // ── Drawing ──
@@ -447,12 +483,13 @@
     return `<button type="button" class="fc-bar" onclick="fcMap()" aria-label="Part ${ph+1} of ${PHASES.length}: ${PHASES[ph]}. See the whole course">${PHASES.map((_,k)=>`<i><u style="width:${k<ph?100:k>ph?0:Math.round((at+1)/inPh.length*100)}%"></u></i>`).join('')}</button>
       <div class="fc-where"><span>Part ${ph+1} of ${PHASES.length}<b>${PHASES[ph]}</b></span>${entries().length&&L[i].k!=='finish'?`<button type="button" class="fc-tot ${total()<0?'':'up'}" onclick="fcMoney()">So far <b>${money(total())}</b></button>`:''}</div>`;
   }
-  let hello='';
+  let hello='',again=false;
   function render(){
     const el=document.getElementById('tab-course');if(!el||!C||!S)return;
     const{L,i}=place(),s=L[i];S.cur=s.id;
     if(['same','bet1','bet2','wait'].includes(s.k)&&!(S.m[s.pair]&&S.m[s.pair].oa)){S.cur=s.pair+':find';return render();}
     const first=!S.seen[s.id];if(first){S.seen[s.id]=new Date().toISOString();save();}
+    again=!first;
     // No going back into a pair whose result is in, or behind a bet that is already on
     const back=(i>0||beat>0)&&s.k!=='won'&&!(s.k==='bet2'&&S.m[s.pair].on)&&s.k!=='wait';
     el.innerHTML=`<div class="fc-wrap">${bar(L,i)}${hello&&!away?`<div class="fc-hello">${hello}</div>`:''}<div class="fc-card" data-k="${away?'back':s.k}">${away?backHtml(s):V[s.k](s)}</div>
@@ -469,7 +506,7 @@
   }
   function lock(){
     if(document.getElementById('tab-course'))return;
-    document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="/free-course.css?v=5">');
+    document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="/free-course.css?v=6">');
     document.body.classList.add('fc-on');
     document.querySelector('.nav-tabs').insertAdjacentHTML('afterbegin','<div class="nav-tab" data-free="course">Free course</div>');
     document.querySelector('.content').insertAdjacentHTML('afterbegin','<div class="tab-pane" id="tab-course"><div class="empty">Loading…</div></div>');
