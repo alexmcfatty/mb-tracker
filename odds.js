@@ -263,7 +263,33 @@ function findMiddles(items,o){
   }
   return out.sort((x,y)=>y.e-x.e);
 }
-const api={findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf};
+// ── WHO IS ON WHICH LINE ── For one bet (one player's points, one game's spread): the line most bookies use, and who is off it.
+// kind: spreads (a line belongs to the home team) or anything else (Over and Under). ok(book, price, at) says which prices count.
+// A bookie is only "different" when it prices both sides, and has nothing at the usual line. Ladders like 20+, 25+, 30+ don't count.
+function lineMap(lines,o){
+  const two=lines.filter(l=>l.sides.length===2),on=(l,b)=>l.sides.every(x=>x.prices[b]&&o.ok(b,x.prices[b],o.at)),own={},votes=new Map();
+  const names=new Set(two.flatMap(l=>l.sides.flatMap(x=>Object.keys(x.prices))));
+  for(const b of names){if(SHARP[b])continue;let top=null,gap=9;
+    for(const l of two)if(on(l,b)){const d=Math.abs(1/l.sides[0].prices[b].p-1/l.sides[1].prices[b].p);if(d<gap-1e-9){gap=d;top=l}}
+    if(top)own[b]={ln:top}}
+  for(const b in own)votes.set(own[b].ln,(votes.get(own[b].ln)||0)+1);
+  let most=null;const mid=[...votes].flatMap(([l,n])=>Array(n).fill(l.line)).sort((a,b)=>a-b),m=mid[mid.length>>1];
+  for(const[l,n]of votes)if(!most||n>votes.get(most)||n===votes.get(most)&&Math.abs(l.line-m)<Math.abs(most.line-m))most=l;
+  const out={most,n:most?votes.get(most):0,books:own,diff:[]};
+  if(!most||out.n<3)return out; // too few to call anything usual
+  const side=(l,nm)=>l.sides.findIndex(x=>x.name===nm),up=o.kind==='spreads'?o.home:'Under',down=o.kind==='spreads'?o.away:'Over';
+  for(const b in own){const ln=own[b].ln;if(ln===most||on(most,b))continue;
+    // a higher line helps the home team in a spread, and the Under in a total
+    const nm=ln.line>most.line?up:down,i=side(ln,nm);if(i<0)continue;
+    // the best anyone else pays for the same side at the usual, harder line
+    let other=null;const j=side(most,nm);
+    for(const c in most.sides[j].prices){const q=most.sides[j].prices[c];if(c!==b&&!SHARP[c]&&o.ok(c,q,o.at)&&(!other||q.p>other.p))other={p:q.p,b:c}}
+    own[b].diff=true;const price=ln.sides[i].prices[b].p;
+    out.diff.push({b,ln,i,name:nm,gap:Math.abs(ln.line-most.line),p:price,other,beats:!!other&&price>=other.p});
+  }
+  return out;
+}
+const api={lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 // ── SCREEN ──
@@ -278,7 +304,7 @@ const KINDS={...MARKETS,players:'Players',more:'Halves'};
 const BOOST_OK=.2;       // a boost this big usually beats the margin in a multi
 const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg Pick'em
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,tool:'arbs',saved:[],f:FIND};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,tool:'arbs',cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -290,7 +316,7 @@ const tile=b=>{const t=TILE[b]||[bookName(b).slice(0,2),'#4a5059','#fff'];return
 const I={back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',fresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',warn:'<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',tick:'<path d="M5 12l5 5 9-11"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',swap:'<path d="M4 8h15l-4-4M20 16H5l4 4"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',save:'<path d="M6 4h12v16l-6-4-6 4z"/>',out:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',down:'<path d="M5 9l7 7 7-7"/>'};
 const ic=n=>`<svg class="od-i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const CSS=`
-#od-root{max-width:1080px;margin:0 auto;--r:18px;padding-bottom:20px}
+#od-root{--od-solid:var(--surf);max-width:1080px;margin:0 auto;--r:18px;padding-bottom:20px}
 #od-root *{box-sizing:border-box}
 #od-root button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #od-root button:disabled{cursor:default;opacity:.55}
@@ -360,6 +386,31 @@ const CSS=`
 .od-tour{padding:16px;margin-bottom:16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--ev) 45%,transparent);background:color-mix(in srgb,var(--ev) 12%,var(--card))}
 .od-tour small{color:var(--tx3)}.od-tour h2{font-size:19px;margin:8px 0 4px;outline:none}.od-tour p{color:var(--tx2);font-size:14px;line-height:1.5;margin:0}
 .od-tnav{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-top:14px;font-size:13px;color:var(--tx3)}
+.od-look{margin:4px 2px 12px}.od-look h2{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--tx)}.od-look p{margin-top:3px!important;font-size:13px;line-height:1.5;color:var(--tx3)}
+.od-pickers{display:grid;gap:8px;margin-bottom:16px}.od-p1{display:grid;gap:8px}.od-p2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.od-p2 select{width:100%;min-height:46px;margin:0;font-size:16px;font-weight:600;color:var(--tx)}
+@media(min-width:900px){.od-p1{grid-template-columns:1.5fr 1fr}.od-p2{max-width:560px}}
+#od-root.od-full{max-width:1560px}
+.od-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 2px 10px;font-size:12.5px;color:var(--tx2)}.od-key span{display:inline-flex;align-items:center;gap:7px}
+.od-key i{width:16px;height:16px;border-radius:5px;border:1px solid var(--line)}.od-key .win{background:color-mix(in srgb,var(--up) 34%,transparent);border-color:var(--up)}.od-key .best{border:2px solid var(--up)}.od-key .diff{background:color-mix(in srgb,var(--warn,#e8b84a) 30%,transparent);border-color:var(--warn,#e8b84a)}
+.od-board{overflow:auto;max-height:76vh;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--shadow);scrollbar-width:thin}
+.od-board table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;color:var(--tx);table-layout:auto}
+.od-board th,.od-board td{padding:0;text-align:center;border-bottom:1px solid var(--line);font-weight:600}
+.od-board thead th{position:sticky;top:0;z-index:3;padding:9px 4px 7px;background:var(--od-solid);font-size:12px;color:var(--tx3);vertical-align:bottom}
+.od-board thead small{display:block;max-width:74px;margin:4px auto 0;font-size:10.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.od-board thead th:first-child{left:0;z-index:4;text-align:left;padding-left:14px}
+.od-board tbody th[scope=row]{position:sticky;left:0;z-index:2;min-width:112px;max-width:170px;padding:8px 8px 8px 14px;background:var(--od-solid);text-align:left;border-right:1px solid var(--line)}
+.od-board tbody th[scope=row] b{display:block;color:var(--tx);height:20px;font-size:12.5px;font-weight:800;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od-board th span,.od-board td span{display:flex;align-items:center;justify-content:center;gap:5px;height:28px;font-size:13.5px;font-weight:700}.od-board tbody th span{justify-content:flex-start;font-weight:600;color:var(--tx2)}
+.od-board td b{display:block;height:20px}.od-board td small{font-size:10.5px;font-weight:600;color:var(--tx3);min-width:24px;text-align:right}
+.od-board td.top{min-width:108px;padding:8px 6px;background:var(--soft)}.od-board td.top span{justify-content:flex-start}.od-board td.fair{min-width:54px;padding:8px 2px;color:var(--ev)}.od-board .no{height:56px;color:var(--tx3)}
+.od-board td button{display:block;width:100%;min-width:78px;padding:8px 5px;border:0;background:none;color:inherit}
+.od-board td button span{border-radius:7px;border:2px solid transparent;height:28px}.od-board .best{border-color:color-mix(in srgb,var(--up) 70%,transparent)!important}.od-board .win{background:color-mix(in srgb,var(--up) 30%,transparent);border-color:var(--up)!important}
+.od-board td.sharp{color:var(--ev)}.od-board td.diff{background:color-mix(in srgb,var(--warn,#e8b84a) 20%,transparent)}.od-board td.diff small{color:var(--warn,#e8b84a);font-weight:800;font-size:11.5px}
+.od-board tr.g th{position:static;background:var(--soft2);text-align:left}.od-board tr.g button{position:sticky;left:0;display:inline-block;min-height:36px;padding:0 14px;border:0;background:none;color:var(--tx3);font-size:12.5px;font-weight:600}.od-board tr.g b{color:var(--tx)}
+@media(hover:hover){.od-board td button:hover{background:var(--soft2)}}
+.od-vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 11px}.od-vs>div{display:grid;gap:3px;padding:11px 13px;border-radius:13px;background:var(--soft);border:1px solid var(--line);min-width:0}.od-vs .on{border-color:color-mix(in srgb,var(--warn,#e8b84a) 65%,transparent);background:color-mix(in srgb,var(--warn,#e8b84a) 13%,transparent)}
+.od-vs small{font-size:12px;color:var(--tx3)}.od-vs .od-big{font-size:23px;line-height:1.2}.od-vs b{font-size:13.5px;color:var(--tx2)}.od-diff .od-val b{font-size:15px;line-height:1.35}.od-diff .od-btn{min-height:44px;margin-top:13px}
+.od-off{width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left}.od-off .od-num small{color:var(--warn,#e8b84a)}
 .od-alert{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;padding:13px 15px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--warn,#e8b84a) 13%,transparent);color:var(--tx2);font-size:13px;line-height:1.5}
 .od-alert .od-i{color:var(--warn,#e8b84a);margin-top:1px}
 .od-empty{padding:30px 20px;text-align:center;font-size:14px;line-height:1.6;color:var(--tx3)}
@@ -406,6 +457,7 @@ label.od-set{cursor:pointer}
 .od-bar{position:sticky;bottom:16px;z-index:40;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;margin-top:18px;padding:0 18px;border:0;border-radius:17px;background:var(--main);color:var(--on-main);font-size:15px;font-weight:800;box-shadow:0 12px 34px -8px #000b}
 .od-foot{margin:16px 2px 0!important;font-size:12.5px;line-height:1.6;color:var(--tx3)}
 .od-more{display:grid;gap:15px;padding-top:15px;border-top:1px solid var(--line)}
+@media(max-width:680px){.od-board{max-height:66vh}.od-board .fair{display:none}.od-board tbody th[scope=row]{min-width:84px;max-width:112px;padding-left:10px;padding-right:4px}.od-board td.top{min-width:72px;padding:8px 2px}.od-board td.top small{display:none}.od-board td.top span{justify-content:center}.od-board td button{min-width:72px;padding:8px 1px}.od-board td button span{gap:3px;font-size:13px}.od-board thead th:first-child{padding-left:10px}}
 @media(max-width:680px){.od-bar{bottom:calc(env(safe-area-inset-bottom) + 84px)}}
 @media(max-width:389px){.od-bd{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,62px));gap:5px}.od-nav button{font-size:12.5px}}
 @media(min-width:900px){
@@ -718,9 +770,98 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
         return`<div class="od-side"><small>${esc(label(y))}</small><span class="od-big">${p.p?p.p.toFixed(2):'-'}</span><span class="od-who">${p.p?tile(p.b).replace('od-tile','od-tile sm')+esc(bookName(p.b)):'No price'}</span>${e==null?'':`<span class="od-tag ${e>0?'g':''}" style="justify-self:start">${pct(e)} edge${f.rough?', rough':''}</span>`}
           ${p.p?`<button type="button" class="od-btn" data-act="leg" data-v="${esc(lid)}" aria-pressed="${on}">${ic(on?'tick':'plus')}${on?'In multi':'Add to multi'}</button>`:''}</div>`}).join('')+`</div><p class="od-foot">${src?'Fair price from '+esc(from(src.used))+', with the bookie margin taken out.':'No fair price for this line.'}</p></div><div>
       <h3 class="od-h" ><span>Bookies</span></h3><div class="od-card od-rows">${hd}${(all?bk:bk.slice(0,8)).map(row).join('')||'<p class="od-mut">None of your chosen bookies price this.</p>'}${bk.length>8?`<button type="button" class="od-btn" style="margin-top:10px" data-act="all">${all?'Show fewer':'Show all '+bk.length}</button>`:''}</div>
+      ${pro()?otherLines(g,lines,mk,id,t,ln):''}
       ${sharps.length||src?`<h3 class="od-h"><span>Sharp prices</span></h3><div class="od-card od-rows">${hd}${sharps.map(row).join('')}${src?`<div class="od-r fair${c2}"><span class="od-tile" style="background:var(--ev);color:#fff">F</span><span>Fair price</span>${o.map(i=>`<span class="od-num">${fr[i]?(1/fr[i].p).toFixed(2):'-'}</span>`).join('')}</div>`:''}</div>`:''}</div></div>`;
   }
 
+  // Everyone who isn't on the line being looked at, so nobody is missed
+  function otherLines(g,lines,mk,id,t,ln){
+    if(mk==='h2h')return'';const m=lineMap(lines,{kind:mk,home:g.home,away:g.away,at:t,ok:okPrice}),nm=mk==='spreads'?[g.home,g.away]:['Over','Under'];
+    const off=Object.keys(m.books).filter(b=>allowed(b)&&m.books[b].ln!==ln&&!ln.sides.some(y=>y.prices[b]&&okPrice(b,y.prices[b],t)));if(!off.length)return'';
+    return`<h3 class="od-h"><span>${ln===m.most?'On a different line':'On other lines'}</span><small>${off.length}</small></h3><div class="od-card od-rows">${off.sort((a,b)=>m.books[a].ln.line-m.books[b].ln.line).map(b=>{const l=m.books[b].ln;return`<button type="button" class="od-r c2 od-off" data-act="step" data-k="${esc(id)}" data-v="${l.line}" aria-label="Show ${esc(bookName(b))}'s line">${tile(b)}<span>${esc(bookName(b))}</span>${nm.map(n=>{const y=l.sides.find(z=>z.name===n);return`<span class="od-num">${y.prices[b].p.toFixed(2)}<small>${mk==='spreads'?sg(y.own):(n==='Over'?'O ':'U ')+l.line}</small></span>`}).join('')}</button>`}).join('')}</div>`;
+  }
+  // ── Compare ── (Starter) Every bookie in one table: a row for each bet, a column for each bookie, each on its own line.
+  const VIEWS=[['all','Every price'],['diff','Different lines'],['fair','Beats fair']];
+  const cmpMk=()=>kinds().some(x=>x[0]===S.market)?S.market:'h2h';
+  const okPrice=(b,x,t)=>!stale(x,t);
+  // what is being compared right now: { g, mk, stat, player, kind, at, lines }
+  function subjects(){
+    const mk=cmpMk(),out=[],gs=upcoming().filter(g=>!S.cg||g.id===S.cg);
+    if(mk==='players'){const has=Object.keys(PLAYERS).filter(k=>gs.some(g=>props[g.id]&&props[g.id].d&&props[g.id].d[k]));if(!has.includes(stat))stat=has[0]||'';
+      for(const g of gs){const p=props[g.id],d=p&&p.d&&p.d[stat];if(d)for(const player in d)out.push({g,mk,stat,player,kind:'players',at:p.at,lines:d[player]})}
+      return{list:out,has}}
+    if(mk==='more'){const has=Object.keys(MORE).filter(k=>gs.some(g=>halves[g.id]&&halves[g.id].d&&halves[g.id].d[k]));if(!has.includes(part_))part_=has[0]||'';
+      for(const g of gs){const h=halves[g.id],l=h&&h.d&&h.d[part_];if(l)out.push({g,mk,stat:part_,player:'',kind:MORE[part_][1],at:h.at,lines:l})}
+      return{list:out,has}}
+    for(const g of gs)if(g.markets[mk])out.push({g,mk,stat:'',player:'',kind:mk,at:data.at,lines:g.markets[mk]});
+    return{list:out,has:[]};
+  }
+  const partName=k=>MORE[k][0].replace('Home team','Home').replace('Away team','Away')+(/team$/.test(MORE[k][0])?' total':' '+MARKETS[MORE[k][1]].toLowerCase());
+  const mapOf=x=>x.map=x.map||lineMap(x.lines,{kind:x.kind,home:x.g.home,away:x.g.away,at:x.at,ok:okPrice});
+  const names=x=>x.kind==='h2h'||x.kind==='spreads'?[x.g.away,x.g.home]:['Over','Under'];
+  const lineOf=(x,sd,ln)=>x.kind==='spreads'?sg(sd.own):x.kind==='h2h'?'':(sd.name==='Over'?'O ':'U ')+ln.line;
+  // the line every other bookie is measured against. Ladders (20+, 25+) have no usual line, so the best covered one is used.
+  const usual=x=>mapOf(x).most||mainLine(x.lines,x.at);
+  function compareRes(){
+    if(!data)return waiting();
+    const{list}=subjects(),mk=cmpMk();
+    if(!list.length)return scan?bones():(mk==='players'||mk==='more')&&canPlayers()&&upcoming().some(g=>!freshProps(g.id))?playersCta(upcoming().filter(g=>!S.cg||g.id===S.cg).slice(0,6),'Get these prices'):empty('No prices for this yet','Bookies usually add them closer to the game.');
+    return S.cv==='diff'?diffRes(list,mk):board(list);
+  }
+  function cols(list){
+    const n={};for(const x of list)for(const l of x.lines)for(const sd of l.sides)for(const b in sd.prices)if(!SHARP[b]&&okPrice(b,sd.prices[b],x.at))n[b]=(n[b]||0)+1;
+    const only=S.book==='mine',a=Object.keys(n).filter(b=>!only||mine(b));
+    return a.sort((p,q)=>(q===S.book)-(p===S.book)||mine(q)-mine(p)||n[q]-n[p]||p.localeCompare(q));
+  }
+  function board(list){
+    const soft_=cols(list),bk=soft_.length?[...soft_,...Object.keys(SHARP).filter(b=>list.some(x=>x.lines.some(l=>l.sides.some(y=>y.prices[b]&&okPrice(b,y.prices[b],x.at)))))]:[];let rows='',last='',shown_=0;if(!bk.length)return empty('None of your bookies price this','Choose All bookies to see everyone else.');
+    for(const x of list){
+      const u=usual(x),m=mapOf(x),nm=names(x),at_=(l,n)=>l.sides.find(y=>y.name===n);
+      const cells=bk.map(b=>{const l=m.books[b]&&(m.books[b].diff||!m.most)?m.books[b].ln:u,got=nm.map(n=>{const sd=at_(l,n),q=sd&&sd.prices[b];return q&&okPrice(b,q,x.at)?{sd,q,i:l.sides.indexOf(sd)}:null});return{b,l,diff:!!(m.books[b]&&m.books[b].diff),got}});
+      const fr=nm.map(n=>{const sd=at_(u,n);return sd?fairOf(u,u.sides.indexOf(sd),fo(),x.at):null});
+      const top=nm.map((n,k)=>cells.filter(c=>c.l===u&&c.got[k]&&!SHARP[c.b]).reduce((a,c)=>c.got[k].q.p>a.p?{p:c.got[k].q.p,b:c.b}:a,{p:0}));
+      // an edge is only claimed from a real sharp price, never the feed's guess
+      let any=false;for(const c of cells)c.win=c.got.map(q=>{if(!q||SHARP[c.b])return false;const f=fairOf(c.l,q.i,fo(),x.at),w=!!f&&!f.rough&&ev(q.q.p,f.p)*100>=S.minEv;any=any||w;return w});
+      if(S.cv==='fair'&&!any)continue;shown_++;
+      if(x.g.id!==last){last=x.g.id;rows+=`<tr class="g"><th colspan="${bk.length+3}" scope="colgroup"><button type="button" data-act="cgame" data-v="${esc(x.g.id)}"><b>${esc(nick(x.g.away)+' at '+nick(x.g.home))}</b> ${short(x.g.start)}</button></th></tr>`}
+      const key=x.g.id+'|'+(x.stat||'')+'|'+(x.player||'');
+      rows+=`<tr><th scope="row">${x.player?`<b>${esc(x.player)}</b>`:''}${nm.map(n=>`<span>${esc(x.kind==='h2h'||x.kind==='spreads'?nick(n):n)}</span>`).join('')}</th>
+        <td class="top">${x.player?'<b></b>':''}${nm.map((n,k)=>{const sd=at_(u,n);return`<span>${top[k].p?`<small>${esc(sd?lineOf(x,sd,u):'')}</small>${top[k].p.toFixed(2)}${tile(top[k].b).replace('od-tile','od-tile sm')}`:'-'}</span>`}).join('')}</td>
+        <td class="fair">${x.player?'<b></b>':''}${fr.map(f=>`<span>${f?(f.rough?'~':'')+(1/f.p).toFixed(2):'-'}</span>`).join('')}</td>`+
+        cells.map(c=>c.got.some(Boolean)?`<td class="${c.diff?'diff':SHARP[c.b]?'sharp':''}"><button type="button" data-act="cell" data-k="${esc(key)}" data-v="${c.l.line==null?'':c.l.line}" aria-label="${esc(bookName(c.b)+', '+(x.player||title(x.g))+', '+nm.map((n,k)=>c.got[k]?n+' '+lineOf(x,c.got[k].sd,c.l)+' '+c.got[k].q.p.toFixed(2):'').join(', ')+(c.diff?', different line':''))}">${x.player?'<b></b>':''}${c.got.map((q,k)=>q?`<span class="${c.win[k]?'win':c.l===u&&!SHARP[c.b]&&q.q.p===top[k].p?'best':''}"><small>${esc(lineOf(x,q.sd,c.l))}</small>${q.q.p.toFixed(2)}</span>`:'<span>-</span>').join('')}</button></td>`:'<td><span class="no">-</span></td>').join('')+'</tr>';
+    }
+    if(!shown_)return empty('Nothing beats fair by '+S.minEv+'% here','Try another market or sport, or lower the smallest edge in settings.');
+    return`<div class="od-key"><span><i class="win"></i>Beats fair by ${S.minEv}%</span><span><i class="best"></i>Best price</span>${cmpMk()==='h2h'||cmpMk()==='more'&&MORE[part_]&&MORE[part_][1]==='h2h'?'':'<span><i class="diff"></i>Different line</span>'}</div>
+      <div class="od-board" tabindex="0" role="region" aria-label="Every bookie's prices"><table><thead><tr><th scope="col">${shown_} ${shown_===1?'bet':'bets'}</th><th scope="col">Best</th><th scope="col" class="fair">Fair</th>${bk.map(b=>`<th scope="col">${tile(b)}<small>${esc(bookName(b))}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="od-foot">Best and Fair are for the line most bookies use. ~ means the fair price is a guess. The last columns are the sharp prices. Swipe sideways for more, tap a price to open that bet.</p>`;
+  }
+  const easierBy=(x,d)=>x.kind==='spreads'?nick(d.name)+' get '+d.gap+' '+(d.gap===1?goals().slice(0,-1):goals())+' more start':d.name+' is '+d.gap+' easier';
+  function diffRes(list,mk){
+    const out=[];for(const x of list)for(const d of mapOf(x).diff)if(allowed(d.b)){const f=fairOf(d.ln,d.i,fo(),x.at);out.push({x,d,e:f?ev(d.p,f.p):null,rough:f&&f.rough})}
+    if(!out.length)return empty(mk==='h2h'?'Win bets have no line':'Every bookie is on the same line',mk==='h2h'?'Choose Line, Total, Players or Halves above.':'Try another market, or All bookies.');
+    // better line and a better price first, then by edge over fair, or by how little the easier line costs
+    const worth=o=>o.e!=null?o.e:o.d.other?o.d.p/o.d.other.p-1:-1;out.sort((a,b)=>b.d.beats-a.d.beats||worth(b)-worth(a));
+    const good=out.filter(o=>o.d.beats),rest=out.filter(o=>!o.d.beats);
+    const card=({x,d,e,rough})=>{const sd=d.ln.sides[d.i],u=mapOf(x).most,us=u.sides.find(y=>y.name===d.name),leg={g:x.g,mk:x.mk,stat:x.stat,player:x.player,ln:d.ln,side:sd},ln=(s_,l)=>x.kind==='spreads'?sg(s_.own):String(l.line);
+      return`<article class="od-card od-diff"><div class="od-top"><div class="od-val"><b>${esc(nameOf(leg))}</b><small>${esc(nick(x.g.away)+' at '+nick(x.g.home))}, ${short(x.g.start)}</small></div>${tile(d.b)}</div>
+        <div class="od-vs"><div class="on"><small>${esc(bookName(d.b))}</small><span class="od-big">${esc(ln(sd,d.ln))}</span><b>${d.p.toFixed(2)}</b></div><div><small>Most bookies (${mapOf(x).n})</small><span class="od-big">${esc(ln(us,u))}</span><b>${d.other?d.other.p.toFixed(2)+' at '+esc(bookName(d.other.b)):'-'}</b></div></div>
+        <div class="od-tags"><span class="od-tag ${d.beats?'g':''}">${esc(easierBy(x,d))}</span><span class="od-tag ${d.beats?'g':''}">${d.beats?d.p>d.other.p?'and pays more':'for the same price':d.other?'but pays '+(d.other.p-d.p).toFixed(2)+' less':''}</span>${e==null?'':`<span class="od-tag ${e>0?'g':''}">${pct(e)} against fair${rough?', rough':''}</span>`}</div>
+        <button type="button" class="od-btn" data-act="cell" data-k="${esc(x.g.id+'|'+(x.stat||'')+'|'+(x.player||''))}" data-v="${d.ln.line}">See every bookie</button></article>`};
+    return(good.length?`<h2 class="od-h"><span>Easier line, same or better price</span><small>${good.length}</small></h2><div class="od-list wide">${good.slice(0,20).map(card).join('')}</div>`:'')+
+      (rest.length?`<h2 class="od-h"><span>Easier line, lower price</span><small>${rest.length}</small></h2><div class="od-list wide">${rest.slice(0,all?80:6).map(card).join('')}</div>${rest.length>6?`<button type="button" class="od-btn" style="margin-top:12px" data-act="all">${all?'Show fewer':'Show all '+rest.length}</button>`:''}`:'');
+  }
+  // the sentence at the top that says what is on screen
+  function looking(){
+    const mk=cmpMk(),g=S.cg&&data&&data.events.find(x=>x.id===S.cg),what=mk==='players'?(stat?'Player '+(PLAYERS[stat]==='Pts + Reb + Ast'?'points + rebounds + assists':PLAYERS[stat].toLowerCase()):'Players'):mk==='more'?(part_?partName(part_):'Halves'):{h2h:'Who wins',spreads:'The line (head start)',totals:'Total '+goals()}[mk];
+    return`<div class="od-look"><h2>${esc(what)}</h2><p>${esc(g?title(g):'Every '+sports.find(x=>x[0]===S.sport)[1]+' game')}, ${S.book==='mine'?'your bookies':S.book?esc(bookName(S.book))+' first, then everyone else':'all bookies'}. ${{all:'Each column is one bookie, showing its own line and price.',diff:'Bookies whose line is not the one most of them use.',fair:'Only bets where a bookie beats the fair price.'}[S.cv]}</p></div>`;
+  }
+  function comparePage(){
+    if(!VIEWS.some(v=>v[0]===S.cv))S.cv='all';if(S.cg&&data&&!upcoming().some(g=>g.id===S.cg))S.cg='';
+    const mk=cmpMk(),{has}=data?subjects():{has:[]};
+    return`<div class="od-pickers"><div class="od-p1">${seg('market',mk,kinds(),'Market')}${seg('view',S.cv,VIEWS,'Show')}</div>
+      ${has.length?`<div class="od-chips" role="group" aria-label="${mk==='players'?'Stat':'Part of the game'}">${has.map(k=>mk==='players'?chip('stat',k,PLAYERS[k],k===stat):chip('part',k,esc(partName(k)),k===part_)).join('')}</div>`:''}
+      <div class="od-p2"><select data-s="cg" aria-label="Game"><option value="">All games</option>${upcoming().map(g=>`<option value="${esc(g.id)}"${g.id===S.cg?' selected':''}>${esc(nick(g.away)+' at '+nick(g.home))}</option>`).join('')}</select><select data-s="book" aria-label="Bookies"><option value="">All bookies</option><option value="mine"${S.book==='mine'?' selected':''}>Only mine</option>${bookOpts(S.book)}</select></div></div><div id="od-res">${data?looking():''}${compareRes()}</div>`;
+  }
   // ── Players ──
   function playersList(g){
     const p=props[g.id];if(scan&&!(p&&p.d))return bones();
@@ -764,7 +905,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let plan=null,arm=false,boosts=null,picks=null,watch=null,placed=null,doing='';
   const pro=()=>!!plan&&Array.isArray(plan.categories)&&plan.categories.includes('alternate')&&!(plan.unlock&&Date.parse(plan.unlock.until)<=Date.now());
   const page=()=>S.page==='extras'&&!pro()?'multis':S.page;
-  const pages=()=>pro()?[...PAGES,['extras','Extras']]:PAGES;
+  const pages=()=>pro()?[PAGES[0],PAGES[1],['games','Compare'],['extras','Extras']]:PAGES;
   const kinds=()=>Object.entries(KINDS).filter(([k])=>k==='players'?canPlayers():k!=='more'||pro()&&canPlayers());
   const TOOLS=[['arbs','Arbs'],['middles','Middles'],['boosts','Boosts'],['pickem',"Pick'em"],['closing','Closing price']];
   async function getPlan(){
@@ -858,7 +999,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const extrasRes=()=>data?{arbs:arbsRes,middles:middlesRes,boosts:boostsRes,pickem:picksRes,closing:closingRes}[S.tool]():waiting();
   function extrasPage(){
     const pair=S.tool==='arbs'||S.tool==='middles';
-    return`<div class="od-chips" role="group" aria-label="Tool" style="margin-bottom:12px">${TOOLS.map(([k,t])=>chip('tool',k,t,k===S.tool)).join('')}</div>`+
+    return`<div class="od-chips" role="group" aria-label="Tool" style="margin-bottom:12px">${TOOLS.map(([k,t])=>chip('tool',k,t,k===S.tool)).join('')}</div><div class="od-look"><h2>${esc({pickem:"Dabble Pick'em",boosts:'Boosts and specials',arbs:'Arbs and low holds'}[S.tool]||TOOLS.find(x=>x[0]===S.tool)[1])}</h2><p>${{arbs:'Back both sides of one bet at two bookies, so the result doesn\'t matter.',middles:'Back two different lines at two bookies. If the result lands between them, both win.',boosts:'How much each boost really adds to the normal price.',pickem:'Dabble\'s board checked against what other bookies think.',closing:'How your bets compare with the last price before the game.'}[S.tool]}</p></div>`+
       (pair?`<div class="od-card od-form" style="margin-bottom:12px"><div class="od-grid">${bookSel()}<label class="od-fl">Total stake ($)<input type="number" inputmode="decimal" data-s="total" value="${S.total}" min="1" step="10"></label></div></div>`:'')+
       (pair||S.tool==='pickem'?playersCta(upcoming().slice(0,6),'Add player and half prices'):'')+`<div id="od-res">${extrasRes()}</div>`;
   }
@@ -868,7 +1009,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function openDemo(){
     if(!root.oddsDemo){
       if(doing)return;doing='demo';draw();
-      const s=document.createElement('script');s.src='odds-demo.js?v=1';
+      const s=document.createElement('script');s.src='odds-demo.js?v=2';
       s.onload=()=>{doing='';draw();openDemo()};s.onerror=()=>{s.remove();doing='';draw();say('Could not load the preview. Check your connection and try again.')};
       document.body.appendChild(s);return;
     }
@@ -880,9 +1021,9 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function tour(i){
     step_=i;const t=host.demo.tour[i];trail.length=0;try{history.replaceState({od:0},'')}catch(e){} // so the next back swipe works
     detail=null;all=false;slip=[];
-    const{f,part:pt,...x}=t.set||{},sport=x.sport||S.sport,same=sport===S.sport&&data;
-    Object.assign(S,x,{f:{...FIND,more:false,book:'bet365',...f}});if(pt)part_=pt;
-    const go_=()=>{if(step_!==i||S.sport!==sport)return;draw(true);window.scrollTo(0,0);for(const q of t.tap||[]){const b=box.querySelector(q);if(b)b.click()}focusOn('#od-tour')};
+    const{f,part:pt,stat:st0,cg,...x}=t.set||{},sport=x.sport||S.sport,same=sport===S.sport&&data;
+    Object.assign(S,x,{f:{...FIND,more:false,book:'bet365',...f}});if(pt)part_=pt;if(st0)stat=st0;S.cg='';
+    const go_=()=>{if(step_!==i||S.sport!==sport)return;if(typeof cg==='number'&&upcoming()[cg])S.cg=upcoming()[cg].id;draw(true);window.scrollTo(0,0);for(const q of t.tap||[]){const b=box.querySelector(q);if(b)b.click()}focusOn('#od-tour')};
     if(same)return go_();
     S.sport=sport;data=null;props={};halves={};draw();return load().then(go_);
   }
@@ -917,7 +1058,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
 
   // ── Drawing ──
-  const PAGE={multis:multisPage,bets:betsPage,games:gamesPage,settings:settingsPage,extras:extrasPage},OPEN={combo:comboPage,game:gamePage,player:playerPage};
+  const PAGE={multis:multisPage,bets:betsPage,games:()=>pro()?comparePage():gamesPage(),settings:settingsPage,extras:extrasPage},OPEN={combo:comboPage,game:gamePage,player:playerPage};
   const bar=()=>slip.length&&!(detail&&detail.slip)&&!(S.page==='settings'&&!detail)?`<button type="button" class="od-bar" data-act="slip"><span>My multi, ${slip.length} leg${slip.length===1?'':'s'}</span>${ic('go')}</button>`:'';
   let drawing=false; // taking away a box being typed in fires its change event; that must not start another draw
   function draw(enter){
@@ -928,12 +1069,13 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function renumber(){const n=document.createElement('div');n.innerHTML=comboPage();for(const q of['#od-nums','#od-dl']){const a=box.querySelector(q),b=n.querySelector(q);if(a&&b)a.innerHTML=b.innerHTML}
     const a=box.querySelector('#od-go'),b=n.querySelector('#od-go');if(a&&b&&a.children.length!==b.children.length)a.innerHTML=b.innerHTML}
   function paint(enter){
+    box.classList.toggle('od-full',page()==='games'&&pro()&&!detail);
     const keepX=[...box.querySelectorAll('.od-chips')].map(c=>c.scrollLeft);
     box.innerHTML=(host.demo?tourBar():'')+`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
     box.querySelectorAll('.od-chips').forEach((c,i)=>{if(!enter)c.scrollLeft=keepX[i]||0;const on=c.querySelector('[aria-pressed=true]');if(on&&(on.offsetLeft-c.offsetLeft<c.scrollLeft||on.offsetLeft-c.offsetLeft+on.offsetWidth>c.scrollLeft+c.clientWidth))c.scrollLeft=on.offsetLeft-c.offsetLeft-20});
   }
   // only the list under a form, so what is being typed in stays put
-  const redo=()=>{const r=box.querySelector('#od-res');if(r)r.innerHTML={multis:results,bets:betsRes,games:gamesRes,extras:extrasRes}[page()]()};
+  const redo=()=>{const r=box.querySelector('#od-res');if(r)r.innerHTML={multis:results,bets:betsRes,games:()=>pro()?looking()+compareRes():gamesRes(),extras:extrasRes}[page()]()};
   let soon=0;const later=()=>{clearTimeout(soon);soon=setTimeout(redo,250)};
   const again=(act,v)=>{const f=[...box.querySelectorAll(`[data-act="${act}"]`)].find(b=>v==null||b.dataset.v===String(v));if(f)f.focus({preventScroll:true})};
   const typing=()=>{const a=document.activeElement;return!!a&&box.contains(a)&&/INPUT|SELECT/.test(a.tagName)};
@@ -981,6 +1123,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='save'){const s={...f,game:'',more:false,name:searchName(f)};const i=S.saved.findIndex(x=>sameSearch(x,s));if(i>=0){S.saved.splice(i,1);say('Search removed.')}else{S.saved=[s,...S.saved].slice(0,8);say('Search saved. It is at the top of this form.')}save();draw();return again('save')}
     if(a==='load'){const{name,...x}=S.saved[+v];S.f={...FIND,...x,more:f.more};save();return draw()}
     if(a==='mine'){f.book='mine';save();return draw()}
+    if(a==='view'){S.cv=v;all=false;save();draw();return again(a,v)}
+    if(a==='cgame'){S.cg=S.cg===v?'':v;save();return draw()}
+    if(a==='cell'){const[id,st,player]=t.dataset.k.split('|'),mk=cmpMk();if(player){pick[id+st+player]=v;return show({kind:'player',id,stat:st,player},t)}
+      pick[id+(st||mk)]=v;if(st)part_=st;S.market=mk;return show({kind:'game',id},t)}
     if(a==='tool'){S.tool=v;save();draw();return again(a,v)}
     if(a==='part'){part_=v;all=false;draw();return again(a,v)}
     if(a==='arm'||a==='disarm'){arm=a==='arm';return draw()}
@@ -1031,7 +1177,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   };
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
-    else if(d.s&&t.tagName==='SELECT'){S[d.s]=d.s==='book'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
+    else if(d.s&&t.tagName==='SELECT'){S[d.s]=d.s==='book'||d.s==='cg'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.w2){watch.every=+t.value;draw();back_('[data-w2]')}
     else if(d.c==='promo'){detail.promo=t.value;draw();back_('[data-c=promo]')}
     else if(t.name==='od-preset'){S.preset=t.value;save();draw();back_('[name=od-preset]:checked')}

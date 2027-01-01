@@ -1967,7 +1967,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=5';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=6';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2301,12 +2301,14 @@ function askCoachAbout(q){
 }
 // One plain sentence on profit against EV. Settled bets only, with unused bonus bets counted at the student's own conversion
 // rate, because EV already counts them. The range is what the odds alone would throw up about 2 times in 3 (1x) or 19 in 20 (2x).
+const unlogged=b=>b.result==='Cleared'&&!!b.notLogged;
 function luckOf(bets,bonuses,extR,ev1=b=>betEV(b)||0){
-  const done=bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void'&&b.fixedOdds>1&&b.stake>0);
+  // A losing bet costs its stake whether or not its odds were saved, and the bonus it earned is counted below. A win needs its odds.
+  const done=bets.filter(b=>b.stake>0&&(b.result==='Loss'||b.result==='Bonus'||(b.result==='Win'&&b.fixedOdds>1)));
   const r=(extR||0)/100;
-  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+bonuses.filter(b=>b.result==='Pending'||b.result==='Cleared').reduce((s,b)=>s+(b.sourceType==='deposit_match'?depositVal(b,r):(+b.bonusAmount||0)*r),0);   // no result to go on, so worth what a bonus usually is: neither good nor bad luck
+  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+bonuses.filter(b=>b.result==='Pending'||unlogged(b)).reduce((s,b)=>s+(b.sourceType==='deposit_match'?depositVal(b,r):(+b.bonusAmount||0)*r),0);   // no result to go on, so worth what a bonus usually is: neither good nor bad luck. Older Cleared ones were split and logged as separate bonuses, so their results are already in
   const ev=done.reduce((s,b)=>s+ev1(b),0)+depositEV(bonuses,r);
-  const sd=Math.sqrt(done.reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
+  const sd=Math.sqrt(done.filter(b=>b.fixedOdds>1).reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
   return{n:done.length,diff:got-ev,sd};
 }
 function renderLuck(bets,bonuses,extR,ev1){
@@ -2318,7 +2320,7 @@ function renderLuck(bets,bonuses,extR,ev1){
   const why=diff<0
     ?(z<=1?'That is an ordinary run of luck.':z<=2?'That is a bad run, but still within what luck can do.':'That is more than luck usually explains, so go through your recent bets with your coach.')
     :(z<=1?'That is an ordinary run of luck.':'Some of that is good luck, so don\'t raise your stakes because of it.');
-  const has=x=>bonuses.some(b=>b.result===x),held=has('Pending')?', counting the bonus bets you haven\'t used'+(has('Cleared')?' or logged':' yet'):has('Cleared')?', counting the bonus bets you didn\'t log':'';
+  const nl=bonuses.some(unlogged),held=bonuses.some(b=>b.result==='Pending')?', counting the bonus bets you haven\'t used'+(nl?' or logged':' yet'):nl?', counting the bonus bets you didn\'t log':'';
   el.innerHTML=lead+' '+on+held+'. '+why;
 }
 function getMonthlyRows(bets,bonuses,n){
