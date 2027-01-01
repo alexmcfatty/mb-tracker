@@ -75,8 +75,8 @@ function placed(){
   return out.filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i)}
 
 const TOUR=[
-  {name:'Everything worth a look',text:'Every sport and every way of making money, in one list. Pick a way to see all of it. Filters work the same everywhere. A real day is usually quieter than these made-up prices.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
-  {name:"Today's list",text:'Say how much you want to bet today. It picks the best ones, splits the money, and groups them by bookie so you place them in one go.',set:{page:'find',every:true,way:'',list:[],lBud:400,lMix:'both'},tap:['[data-act=list]','[data-act=lfill]']},
+  {name:'Everything worth a look',text:'Every sport and every way of making money, in one list. Pick a way to see all of it. One set of filters covers the lot. A real day is usually quieter than these made-up prices.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
+  {name:"Today's list",text:'Say how much you want to bet today. It picks the best ones, splits the money, and groups them by bookie so you place them in one go.',set:{page:'find',every:true,way:'',list:[],lBud:400,lMix:'both',lBook:'',lCash:0},tap:['[data-act=list]','[data-act=lfill]']},
   {name:'Value bets',text:'Every price that beats fair. A blue tag means two sharp prices both say so. Tap one for the stake and every other bookie.',set:{page:'find',every:true,way:'value'}},
   {name:'Arbs',text:'Both sides at two bookies, with the stake for each, so you win whoever wins. Change the total stake in Filters.',set:{page:'find',every:true,way:'arbs'}},
   {name:'Easier lines',text:'Most bookies have 26.5 and one has 24.5 at the same price. This finds them and says which side it helps.',set:{page:'find',every:true,way:'lines'}},
