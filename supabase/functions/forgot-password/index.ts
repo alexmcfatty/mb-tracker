@@ -38,6 +38,24 @@ function overLimit(id: string) {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// The app's look for an email: dark card, white button, ProfitLab logo. Tables and inline styles because mail apps
+// ignore most other styling. Everything passed in except the link must already be safe to put in HTML.
+function emailHtml(title: string, intro: string, button: string, link: string, notes: string[]) {
+  const font = "font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#0a0b0e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a0b0e" style="background:#0a0b0e"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
+<tr><td style="padding:0 4px 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="https://matchedbtracker.com/icon-192.png?v=3" width="34" height="34" alt="" style="display:block;border-radius:10px"></td><td style="${font}padding-left:10px;font-size:20px;font-weight:800;letter-spacing:-.6px;color:#ffffff">Profit<span style="color:#ff4a3d">Lab</span></td></tr></table></td></tr>
+<tr><td bgcolor="#15171c" style="${font}background:#15171c;border:1px solid #292d35;border-radius:22px;padding:30px 26px">
+<div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.6px;color:#f6f7f9">${title}</div>
+<div style="font-size:16px;line-height:1.6;color:#d9dce1;padding:12px 0 24px">${intro}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#f1f3f6" style="background:#f1f3f6;border-radius:14px"><a href="${esc(link)}" style="${font}display:block;padding:16px 20px;font-size:16px;font-weight:700;color:#0b0c0e;text-decoration:none">${button}</a></td></tr></table>
+${notes.map((n, i) => `<div style="font-size:14px;line-height:1.6;color:#aab0ba;padding-top:${i ? 12 : 24}px">${n}</div>`).join("")}
+</td></tr>
+<tr><td style="${font}padding:20px 6px 0;font-size:13px;line-height:1.6;color:#969ca7">Please do not reply to this email, it is not monitored. Stuck? Message us on Telegram.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 async function findUser(email: string) {
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -67,12 +85,13 @@ async function sendLink(email: string) {
   const key = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("WELCOME_FROM");
   if (!key || !from) throw new Error("Email is not set up (RESEND_API_KEY or WELCOME_FROM is missing)");
   const name = String(user.user_metadata?.display_name || "there");
-  const text = `Hi ${name},\n\nOpen this link to choose a new password for the matched betting tracker:\n${link}\n\nIt works once, for one hour. Your bets and everything else in your account stay as they are.\n\nIf you didn't ask for this, ignore this email and your password stays the same.\n\nPlease do not reply to this email, it is not monitored. Stuck? Message us on Telegram.`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#14213D"><p>Hi ${esc(name)},</p><p>Choose a new password for the matched betting tracker.</p><p><a href="${esc(link)}" style="background:#0b0c0e;color:#ffffff;text-decoration:none;padding:14px 26px;font-weight:bold;display:inline-block">Choose a new password</a></p><p style="font-size:13px;color:#4A5A75">The link works once, for one hour. Your bets and everything else in your account stay as they are.</p><p style="font-size:13px;color:#4A5A75">If you didn't ask for this, ignore this email and your password stays the same.</p><p style="font-size:12px;color:#4A5A75">Please do not reply to this email, it is not monitored. Stuck? Message us on Telegram.</p></div>`;
+  const text = `Hi ${name},\n\nOpen this link to choose a new password for ProfitLab:\n${link}\n\nIt works once, for one hour. Your bets and everything else in your account stay as they are.\n\nIf you didn't ask for this, ignore this email and your password stays the same.\n\nPlease do not reply to this email, it is not monitored. Stuck? Message us on Telegram.`;
+  const html = emailHtml("Choose a new password", `Hi ${esc(name)}, tap the button to pick a new password for ProfitLab.`, "Choose a new password", link,
+    ["The link works once, for one hour. Your bets and everything else in your account stay as they are.", "Didn't ask for this? Ignore this email and your password stays the same."]);
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [user.email], subject: "Choose a new password", text, html }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [user.email], subject: "Choose a new password", text, html }),
   });
   if (!resp.ok) {
     const d = await resp.json().catch(() => ({}));
