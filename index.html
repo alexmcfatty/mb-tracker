@@ -292,7 +292,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--inp);color:var(--tx)}
 body.cv-edit #cv-bar button{background:#ffffff2e}
 /* Someone else's results: no welcome or set-up buttons, only a line when there is nothing to show */
-#onb-other{display:none}:is(.cv,.shv) #onboarding>*{display:none}:is(.cv,.shv) #onboarding>#onb-other{display:block}:is(.cv:not(.cv-edit),.shv) #tab-balances .empty .btn{display:none}
+#onb-other{display:none}:is(.cv,.shv,.waiting) #onboarding>*{display:none}:is(.cv,.shv,.waiting) #onboarding>#onb-other{display:block}:is(.cv:not(.cv-edit),.shv,.waiting) #tab-balances .empty .btn{display:none}
 .shv :is(.pinputs,#bonus-calc-card,#tab-bonuses .section>.card:has(#adj-date),[onclick^=showDMForm],[onclick^=clearAllPending],[onclick^=editCompletedBonus],[onclick^=deleteCompletedBonus],[onclick^=removeAdj],[onclick^=balInline],[onclick^=bankInline],[onclick^=deleteTxn],[onclick^=deleteBankTxn]){display:none!important}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
@@ -1987,7 +1987,7 @@ supa.auth.onAuthStateChange(async(event,session)=>{
   }else if(event==='SIGNED_IN'){
     toast('Syncing your data…','info');
     await supaLoad();if(!localStorage.getItem('mb_bonus_method')){const _bm=ls(K.settings,{}).bonusTurnoverMethod;if(_bm)localStorage.setItem('mb_bonus_method',_bm);}init();renderDashboard(true);maybeFreeMode();
-    toast('Data loaded','ok');
+    if(!_waiting())toast('Data loaded','ok');
     setupRealtimeSync();
   }
 });
@@ -2149,7 +2149,19 @@ function setChart2(mode){window._chart2Mode=mode;renderChart2();}
 // Everything the dashboard is drawn from. Opening the app draws it straight away, then again once the account has loaded:
 // with ifChanged, that second time is skipped when the load brought nothing new.
 let _dashKey=null;
-function _dashFrom(){return [K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k)).concat(today(),READONLY,COACHVIEW,document.body.classList.contains('cv-edit'),!!document.getElementById('tab-course'))}
+function _dashFrom(){return [K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k)).concat(today(),READONLY,COACHVIEW,document.body.classList.contains('cv-edit'),!!document.getElementById('tab-course'),_waiting())}
+// Signed in, but the account's saved copy hasn't reached this device yet. With nothing here to show, Home says so rather than
+// greeting someone with hundreds of bets as if they were new. Only reads; the loading itself is supaLoad and RowSync.
+let _authKnown=false,_waitFrom=0;
+supa.auth.onAuthStateChange(()=>{_authKnown=true});
+function _waiting(){return !COACHVIEW&&!SHAREVIEW&&!FRONT&&(_syncUser?_loadedFor!==_syncUser.id:!_authKnown&&!!_signedInNow())}
+function showWaiting(on){
+  document.body.classList.toggle('waiting',on);
+  if(!on){_waitFrom=0;return}
+  _waitFrom=_waitFrom||Date.now();
+  document.getElementById('onb-other').textContent=Date.now()-_waitFrom<8000?'Getting your bets…':"Can't reach your account right now. Your bets are saved there, and they will show here as soon as it connects.";
+  clearTimeout(showWaiting.t);showWaiting.t=setTimeout(()=>{if(_waiting())showWaiting(true);else renderDashboard()},700);
+}
 // Sorts a list into groups once, instead of going through all of it again for every month or day
 function groupBy(list,key){const g=new Map();list.forEach(x=>{const k=key(x);if(k===null)return;const l=g.get(k);if(l)l.push(x);else g.set(k,[x])});return g}
 // Reading a date is slow and most bets share theirs with others, so each different one is read once
@@ -2161,6 +2173,7 @@ function renderDashboard(ifChanged){
   _dashKey=null;
   const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg={...DEF_SETTINGS,...ls(K.settings,{})};
   const hasData=bets.length>0||bonuses.length>0;
+  if(!COACHVIEW&&!SHAREVIEW)showWaiting(!hasData&&_waiting());
   document.getElementById('onboarding').style.display=hasData?'none':'block';
   document.getElementById('dashboard-main').style.display=hasData?'block':'none';
   if(!hasData){document.getElementById('next-btn').hidden=true;return}
