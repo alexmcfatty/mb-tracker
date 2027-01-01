@@ -84,7 +84,8 @@ main input:not([type=checkbox]){width:100%;color:var(--tx);font:inherit;font-siz
     <a class="btn btn-p wide" id="go" href="/?signin=">Sign in</a>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script>if(!window.supabase)document.write('<script src="/lib/supabase-2.121.0.js"><\/script>')</script>
 <script>
 // Two steps: ask for an email (the forgot-password function sends it), then choose a password from the link in it.
 // This page never reads or changes anything the tracker saves on the device. Its sign-in lives in memory only, so a
