@@ -327,7 +327,7 @@ const KINDS={...MARKETS,players:'Players',more:'Halves'};
 const BOOST_OK=.2;       // a boost this big usually beats the margin in a multi
 const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg Pick'em
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:0,way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:0,q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -495,7 +495,7 @@ label.od-set{cursor:pointer}
 .od-sheet{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:86dvh;margin:0;padding:18px 16px 0;overflow:auto;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--surf);color:var(--tx);overscroll-behavior:contain}.od-sheet::backdrop{background:#000a}
 .od-sheet h2{font-size:19px;font-weight:800}.od-sheet .od-foot2{position:sticky;bottom:0;margin:18px -16px 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--surf);border-top:1px solid var(--line)}
 .od-cfb{display:flex;gap:14px;margin-left:auto;flex:none}.od-cfb [aria-pressed=true]{color:var(--up)!important}.od-find .od-list{align-items:stretch}.od-find .od-list>.od-card{display:flex;flex-direction:column}.od-find .od-list>.od-card>.od-cf{margin-top:auto;padding-top:6px}.od-find .od-list>.od-card>.od-in2{width:100%}
-.od-tips{display:grid;gap:10px;grid-template-columns:1fr 1fr}.od-tips .od-tip{padding:12px 14px;gap:6px}@media(max-width:699px){.od-tips svg{display:none}}.od-vs>div{align-content:start}@media(min-width:700px){.od-tips{grid-template-columns:1fr 1fr}}.od-drop{display:grid;gap:8px;margin-top:14px;max-width:320px;margin-inline:auto}
+.od-on:empty{display:none}.od-tips{display:grid;gap:10px;grid-template-columns:1fr 1fr}.od-tips .od-tip{padding:12px 14px;gap:6px}@media(max-width:699px){.od-tips svg{display:none}}.od-vs>div{align-content:start}@media(min-width:700px){.od-tips{grid-template-columns:1fr 1fr}}.od-drop{display:grid;gap:8px;margin-top:14px;max-width:320px;margin-inline:auto}
 .od-do{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.od-do:first-child{border-top:0}.od-do b{display:block;font-size:14.5px;line-height:1.3;color:var(--tx);overflow-wrap:anywhere}.od-do small{font-size:12.5px;line-height:1.4;color:var(--tx3)}.od-do .amt{text-align:right}.od-do .amt strong{display:block;font-size:16px;font-variant-numeric:tabular-nums}.od-3>:nth-child(3){grid-column:1/-1}.od-la .od-link{min-height:36px}.od-do.done b{text-decoration:line-through;color:var(--tx3)}
 .od-check{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.od-check i{width:26px;height:26px;border-radius:50%;border:2px solid var(--tx5);display:grid;place-items:center;color:transparent}.od-check[aria-pressed=true] i{background:var(--up);border-color:var(--up);color:#fff}.od-check svg{width:15px;height:15px}
 .od-bh{display:flex;align-items:center;gap:10px;margin-bottom:4px}.od-bh b{font-size:15.5px;color:var(--tx)}.od-bh span{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;color:var(--tx2)}.od-la{grid-column:2/4;display:flex;gap:18px;align-items:center;min-height:32px}.od-la .od-tag{margin-right:auto}
@@ -1039,11 +1039,11 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let sheet=false,openOff=false,openTop=false;
   const shut=()=>{sheet=false;draw();again('sheet')};
   // what can be filtered: [setting, its usual value, words for a filter that is on]
-  const filters=()=>[['book','',S.book==='mine'?'My bookies':bookName(S.book||'')],['betMk','',KINDS[S.betMk]],['hours',DEF.hours,'Next '+(S.hours>=48?S.hours/24+' days':S.hours+' hours')],['minEv',DEF.minEv,S.minEv?S.minEv+'% edge or more':'Any edge'],['maxOdds',DEF.maxOdds,S.maxOdds>=50?'Any odds':'Odds up to '+S.maxOdds],['off','',S.off.length+' left out'],['agree',0,'2 sharp prices agree'],['sort','best',S.sort==='soon'?'Soonest first':'Likeliest first']];
+  const filters=()=>[['q','','\u201c'+S.q+'\u201d'],['book','',S.book==='mine'?'My bookies':bookName(S.book||'')],['betMk','',KINDS[S.betMk]],['hours',DEF.hours,'Next '+(S.hours>=48?S.hours/24+' days':S.hours+' hours')],['minEv',DEF.minEv,S.minEv?S.minEv+'% edge or more':'Any edge'],['maxOdds',DEF.maxOdds,S.maxOdds>=50?'Any odds':'Odds up to '+S.maxOdds],['off','',S.off.length+' left out'],['agree',0,'2 sharp prices agree'],['sort','best',S.sort==='soon'?'Soonest first':'Likeliest first']];
   const filtersOn=()=>filters().filter(([k,d])=>k==='off'?S.off.length:(S[k]==null?'':S[k])!==d);
   const opts=(k,list)=>`<div class="od-seg" role="group">${list.map(([v,t])=>`<button type="button" data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${(S[k]==null?'':S[k])===v}">${t}</button>`).join('')}</div>`;
   const own=(k,list,t)=>list.some(x=>x[0]===S[k])?list:[...list,[S[k],t]].sort((a,b)=>a[0]-b[0]); // a number typed in settings still shows here
-  const filterForm=(top='')=>`<div class="od-filters">${top}
+  const filterForm=(top='')=>`<div class="od-filters">${top}<div><span>Team or player</span><input type="search" data-q value="${esc(S.q)}" placeholder="Any" aria-label="Team or player" autocomplete="off" enterkeyhint="search"></div>
       <div><span>Bookies</span><select data-s="book" aria-label="Bookies"><option value="">All bookies</option><option value="mine"${S.book==='mine'?' selected':''}>Only mine</option>${bookOpts(S.book)}</select>
         <details data-open2${openOff?' open':''}><summary>Leave some out${S.off.length?' ('+S.off.length+')':''}</summary><p class="od-mut" style="margin:2px 0 8px">Tap any bookie that limits you.</p><div class="od-wrap">${books().filter(b=>S.book!=='mine'||mine(b)).map(b=>`<button type="button" class="od-bkb" data-act="off" data-v="${esc(b)}" aria-pressed="${S.off.includes(b)}" aria-label="Leave out ${esc(bookName(b))}" title="${esc(bookName(b))}">${tile(b)}</button>`).join('')}</div></details></div>
       <div><span>Type of bet</span><div class="od-wrap" role="group" aria-label="Type of bet">${[['','All'],...Object.entries(KINDS)].map(([k,t])=>`<button type="button" class="od-chip" data-act="set" data-k="betMk" data-v="${k}" aria-pressed="${(S.betMk||'')===k}">${t}</button>`).join('')}</div></div>
@@ -1067,20 +1067,20 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
   // everything worth showing right now, by way
   function gather(){
-    const end=now()+S.hours*3600000,its=items().filter(x=>Date.parse(x.g.start)<=end&&(!S.betMk||x.mk===S.betMk)),soonest=(a,b)=>Date.parse(a.g.start)-Date.parse(b.g.start);
+    const end=now()+S.hours*3600000,want=plainName(S.q),hit=(...a)=>!want||a.some(t=>plainName(t).includes(want)),its=items().filter(x=>Date.parse(x.g.start)<=end&&(!S.betMk||x.mk===S.betMk)&&hit(x.g.home,x.g.away,x.player)),soonest=(a,b)=>Date.parse(a.g.start)-Date.parse(b.g.start);
     const by=(list,best,sure)=>list.sort(S.sort==='soon'?(a,b)=>soonest(a,b)||best(a,b):S.sort==='likely'&&sure?(a,b)=>sure(b)-sure(a)||best(a,b):best);
     const pairs=findArbs(its,{ok:pairOk,min:-.025}),lines=[];
     for(const x of its){if(x.kind==='h2h')continue;const m=lineMap(x.lines,{kind:x.kind,home:x.g.home,away:x.g.away,at:x.at,ok:okPrice});x.map=m;
       for(const d of m.diff)if(d.beats&&allowed(d.b)&&d.p<=S.maxOdds&&realAge(d.ln.sides[d.i].prices[d.b])<=WARN_MIN){const f=fairOf(d.ln,d.i,fo(),x.at),e=f?ev(d.p,f.p):null;
         // when there is a fair price it has to agree, or the easier line is only a bookie who sees the game differently
         if(e!=null&&e*100<S.minEv||S.agree&&sharpsFor(d.ln,d.i,d.p,x.at).length<S.agree)continue;lines.push({g:x.g,x,d,e,rough:f&&f.rough,prob:f?f.p:0})}}
-    const up=boosts&&!S.betMk?boosts.list.filter(x=>x.was_price>1&&Date.parse(x.commence_time)>now()&&Date.parse(x.commence_time)<=end&&allowed(x.bookmaker)&&(wide()||x.sport===S.sport)).map(x=>({...x,g:{start:x.commence_time},b:x.price/x.was_price-1})).filter(x=>x.b>=.1):[];
+    const up=boosts&&!S.betMk?boosts.list.filter(x=>x.was_price>1&&Date.parse(x.commence_time)>now()&&Date.parse(x.commence_time)<=end&&allowed(x.bookmaker)&&(wide()||x.sport===S.sport)&&hit(x.event_name,x.title,...(x.legs||[]))).map(x=>({...x,g:{start:x.commence_time},b:x.price/x.was_price-1})).filter(x=>x.b>=.1):[];
     const gone=new Set(S.hid.map(x=>x[0])),show_=(k,l)=>gone.size?l.filter(c=>!gone.has(groupKey(k,c))):l,out={
       value:by(valueBets(its),(a,b)=>a.odd-b.odd||b.e-a.e,x=>x.prob),
       arbs:by(pairs.filter(c=>c.profit>0),(a,b)=>(a.profit>.08)-(b.profit>.08)||b.profit-a.profit),
       lines:by(lines,(a,b)=>!!a.rough-!!b.rough||(a.e>TOO_GOOD)-(b.e>TOO_GOOD)||(b.e==null?-1:b.e)-(a.e==null?-1:a.e),x=>x.prob),
       boosts:by(up,(a,b)=>b.b-a.b),
-      pickem:S.book&&S.book!=='dabble'&&!(S.book==='mine'&&mine('dabble'))||S.betMk&&S.betMk!=='players'?[]:by(pickLegs().legs.filter(l=>l.score>0&&Date.parse(l.g.start)<=end),(a,b)=>!!a.rough-!!b.rough||b.score-a.score,x=>x.prob),
+      pickem:S.book&&S.book!=='dabble'&&!(S.book==='mine'&&mine('dabble'))||S.betMk&&S.betMk!=='players'?[]:by(pickLegs().legs.filter(l=>l.score>0&&hit(l.g.home,l.g.away,l.player)&&Date.parse(l.g.start)<=end),(a,b)=>!!a.rough-!!b.rough||b.score-a.score,x=>x.prob),
       middles:by(findMiddles(its,{ok:pairOk,min:-.08,fair:(ln,i,t)=>fairOf(ln,i,fo(),t)}).filter(c=>c.e>0),(a,b)=>!!a.rough-!!b.rough||(a.e>TOO_GOOD)-(b.e>TOO_GOOD)||b.e-a.e,x=>x.hit),
       turn:by(pairs.filter(c=>c.profit<=0&&c.legs.every(l=>l.p>=1.5)),(a,b)=>b.profit-a.profit)};
     for(const k in out)out[k]=show_(k,out[k]);
@@ -1112,11 +1112,11 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let found=null,foundN=0;
   const waysNav=(g,phone)=>[['','Everything'],...WAYS].map(([k,t])=>{const l=k?g[k]:null,n=k?l.length:foundN;return phone?`<button type="button" class="od-chip" data-act="way" data-v="${k}" aria-pressed="${S.way===k}">${t} <i>${n}</i></button>`:`<button type="button" data-act="way" data-v="${k}" aria-pressed="${S.way===k}"><span>${t}</span><i>${n}</i></button>`}).join('');
   let lookKey='';
-  function look(){const k=JSON.stringify([ver,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,Math.floor(now()/30000)]);if(found&&k===lookKey)return;lookKey=k;found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
+  function look(){const k=JSON.stringify([ver,S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,Math.floor(now()/30000)]);if(found&&k===lookKey)return;lookKey=k;found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
   function findRes(){
     if(!scopes().length)return waiting();
     look();const g=found,w=WAYS.find(x=>x[0]===S.way),on=filtersOn();
-    const nav=box.querySelector('.od-ways'),chips=box.querySelector('.od-find .od-chips');if(!drawing){if(nav)nav.innerHTML=waysNav(g);if(chips)chips.innerHTML=waysNav(g,true)}
+    const nav=box.querySelector('.od-ways'),chips=box.querySelector('.od-find .od-chips');if(!drawing){if(nav)nav.innerHTML=waysNav(g);if(chips)chips.innerHTML=waysNav(g,true);const c=box.querySelector('.od-on');if(c)c.innerHTML=onChips(on)}
     const others=S.way?foundN:0,count=x=>S.way?x[S.way].length:WAYS.reduce((a,[k])=>a+(k==='turn'?0:x[k].length),0),drops=()=>on.map(([k,d,t])=>{const was=S[k];S[k]=k==='off'?[]:d;let n=0;try{n=count(gather())}finally{S[k]=was}return[k,t,n]}).filter(x=>x[2]).sort((a,b)=>b[2]-a[2]).slice(0,3);
     const bare=w&&!(w[0]==='boosts'&&!boosts||w[0]==='pickem'&&!picks)?!g[w[0]].length:!w&&!foundN,dr=bare&&on.length>1?drops():[],none=!bare?'':empty(on.length?'Nothing fits these filters':'Nothing here right now',on.length?dr.length?'Take one off to see more.':'Clear them, or look at every sport.':'Prices move all day, so refresh to look again.',on.length?`<div class="od-drop">${dr.map(([k,t,n])=>`<button type="button" class="od-btn" data-act="unset" data-v="${k}">Without “${esc(t)}” (${n})</button>`).join('')}<button type="button" class="od-btn${dr.length?'':' main'}" data-act="unset" data-v="">Clear every filter</button></div>`:others?`<button type="button" class="od-btn" data-act="way" data-v="">See the other ${others}</button>`:'');
     if(w){const l=g[w[0]],max=all?200:24;say2(l.length+' '+w[1]);
@@ -1125,6 +1125,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const secs=WAYS.filter(([k])=>g[k].length&&k!=='turn').map(([k,t,d])=>`<section class="od-sec"><div class="od-sech"><div><h2>${t}</h2><p>${d}</p></div><button type="button" class="od-link" data-act="way" data-v="${k}" aria-label="See all ${esc(t)}">All ${g[k].length}${ic('go')}</button></div><div class="od-list wide od-few">${g[k].slice(0,6).map(CARD[k]).join('')}</div></section>`).join('');
     const todo=listLeft();return`<div class="od-tips"><button type="button" class="od-card od-tap od-tip" data-act="list"><span><b>${S.list.length?'My list':"Make today's list"}</b><small>${S.list.length?todo.n?`${todo.n} to place, ${cash(todo.sum).replace('.00','')} in total`:'All placed':'It picks bets to fit your money.'}</small></span>${ic('go')}</button><button type="button" class="od-card od-tap od-tip" data-act="page" data-v="promos"><span><b>Use a promo</b><small>Do these first, they pay most.</small></span>${ic('go')}</button></div>`+(secs||none)+(wideNow||scan?`<p class="od-foot">Still checking ${esc(wideNow||'players')}. More will show up.</p>`:'');
   }
+  const onChips=on=>on.map(([k,,t])=>`<button type="button" data-act="unset" data-v="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}${ic('x')}</button>`).join('');
   function findPage(){
     if(S.way&&!WAYS.some(x=>x[0]===S.way))S.way='';
     const res=findRes(),g=found||Object.fromEntries(WAYS.map(([k])=>[k,[]])),on=filtersOn(),big=!window.matchMedia||matchMedia('(min-width:900px)').matches;
@@ -1133,7 +1134,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return`<div class="od-find">${big?`<aside class="od-stick"><div class="od-card" style="padding:8px"><div class="od-ways" role="group" aria-label="Ways to make money">${waysNav(g)}</div></div><div class="od-card"><h2 class="od-h" style="margin:0 0 12px!important"><span>Filters</span>${clear}</h2>${filterForm()}</div></aside>`:''}<div>
       <div class="od-chips od-phone" role="group" aria-label="Ways to make money">${waysNav(g,true)}</div>
       <div class="od-tools"><select class="od-phone" data-sport aria-label="Sport">${canWide()?`<option value="">All sports</option>`:''}${sports.map(([v,t])=>`<option value="${v}"${!wide()&&v===S.sport?' selected':''}>${t}</option>`).join('')}</select><button type="button" class="od-btn od-phone" data-act="sheet" aria-haspopup="dialog">${ic('set')}Filters${on.length?' ('+on.length+')':''}</button>${big?sorts:''}<button type="button" class="od-sq" data-act="refresh" aria-label="Refresh prices"${busy||wideNow?' disabled':''}>${ic('fresh')}</button></div>
-      ${on.length?`<div class="od-on">${on.map(([k,,t])=>`<button type="button" data-act="unset" data-v="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}${ic('x')}</button>`).join('')}</div>`:''}
+      <div class="od-on">${onChips(on)}</div>
       <p class="od-mut od-when">${wideNow?'Checking '+esc(wideNow)+'…':busy||!data?'Getting odds…':ageText()}</p><div id="od-res">${res}</div>${S.hid.length?`<p class="od-foot">${S.hid.length} hidden. <button type="button" class="od-link" data-act="unhide">Bring back</button></p>`:''}</div></div>`+
       (sheet&&!big?`<dialog class="od-sheet${sheet===true?' new':''}" aria-label="Filters"><div class="od-top" style="margin-bottom:14px"><h2>Filters</h2>${clear}</div>${filterForm(`<div><span>Order</span>${opts('sort',SORTS)}</div>`)}<div class="od-foot2"><button type="button" class="od-btn main" data-act="shut">Show ${S.way?g[S.way].length:foundN}</button></div></dialog>`:'')+((sheet=sheet&&'open'),'');
   }
@@ -1316,7 +1317,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     S.sport=sport;data=null;props={};halves={};draw();return load().then(go_);
   }
   let slim=false; // once someone wanders off by themselves, the tour shrinks to one line
-  const tourBar=()=>{const t=host.demo.tour[step_],n=host.demo.tour.length;if(slim)return`<section class="od-tour slim" aria-label="Preview"><small>Preview, made-up prices</small><button type="button" class="od-link" data-act="tourback">Tour, ${step_+1} of ${n}</button><button type="button" class="od-link" data-act="demoend">${ic('x')}Close</button></section>`;return`<section class="od-tour" aria-label="Preview"><div class="od-top"><small>Preview, every price is made up</small><button type="button" class="od-link" data-act="demoend">${ic('x')}Close</button></div>
+  const tourBar=()=>{const t=host.demo.tour[step_],n=host.demo.tour.length;if(slim)return`<section class="od-tour slim" aria-label="Preview"><small>Made-up prices</small><button type="button" class="od-link" data-act="tourback">Tour, ${step_+1} of ${n}</button><button type="button" class="od-link" data-act="demoend">${ic('x')}Close</button></section>`;return`<section class="od-tour" aria-label="Preview"><div class="od-top"><small>Preview, every price is made up</small><button type="button" class="od-link" data-act="demoend">${ic('x')}Close</button></div>
     <h2 id="od-tour" tabindex="-1">${esc(t.name)}</h2><p>${esc(t.text)}</p><div class="od-tnav"><button type="button" class="od-btn" data-act="tour" data-v="${step_-1}"${step_?'':' disabled'}>Back</button><select data-tour aria-label="Jump to a screen">${host.demo.tour.map((x,i)=>`<option value="${i}"${i===step_?' selected':''}>${i+1} of ${n}: ${esc(x.name)}</option>`).join('')}</select><button type="button" class="od-btn main" data-act="${step_<n-1?'tour':'demoend'}" data-v="${step_+1}">${step_<n-1?'Next':'Finish'}</button></div></section>`};
   function planCard(){
     if(!host.feed)return'';
@@ -1486,12 +1487,14 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   el.oninput=e=>{
     if(!box.contains(e.target))return; // the preview sits in here too
     const t=e.target,d=t.dataset,n=parseFloat(t.value);
+    if(d.q!=null){S.q=t.value.trim();save();clearTimeout(soon);soon=setTimeout(()=>{redo();const b=box.querySelector('.od-sheet [data-act=shut]');if(b)b.textContent='Show '+(S.way?found[S.way].length:foundN)},200);return}
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
     else if(d.s&&(t.type==='number'||t.type==='range')){if(n>=0){S[d.s]=n;save();if(t.type==='range'){const o=box.querySelector(`[data-o="${d.s}"]`);if(o)o.textContent=sliderText(d.s)}if(/^c[A-Z]/.test(d.s)){const c=box.querySelector('#od-calc');if(c)c.innerHTML=layText()}else if(/^(total$|[pg][A-Z])/.test(d.s))later()}}
     else if(d.wt){S.custom={...S.custom,[d.wt]:+t.value};box.querySelector(`[data-w="${d.wt}"]`).textContent=t.value;save()}
   };
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
+    if(d.q!=null)return; // oninput has done it, and a redraw here would swallow a tap elsewhere
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
     else if(d.s&&t.tagName==='SELECT'){S[d.s]=typeof DEF[d.s]==='string'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.tour!=null)tour(+t.value);
