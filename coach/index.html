@@ -628,6 +628,17 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
   </div>
 </div>
 
+<!-- Questions, one-line answers and text to copy, instead of the browser's own boxes. See ask() -->
+<div class="modal" id="askmodal" style="z-index:250" onclick="if(event.target===this)askDone(null)">
+  <div class="mbox" role="alertdialog" aria-labelledby="ask-q" aria-describedby="ask-more" style="max-width:420px">
+    <div class="mtitle" id="ask-q" style="line-height:1.4"></div>
+    <div class="msub" id="ask-more" style="white-space:pre-line;font-size:13px;line-height:1.6;margin-top:8px"></div>
+    <input type="text" id="ask-in" inputmode="decimal" autocomplete="off" aria-labelledby="ask-q" style="margin-top:14px" onkeydown="if(event.key==='Enter'){event.preventDefault();askYes()}">
+    <div class="lform"><textarea id="ask-text" readonly aria-labelledby="ask-q" style="min-height:150px;margin:14px 0 0"></textarea></div>
+    <div style="display:flex;gap:8px;margin-top:18px"><button type="button" class="btn btn-p" id="ask-yes" style="padding:10px 18px" onclick="askYes()"></button><button type="button" class="btn btn-s" id="ask-no" style="padding:10px 18px" onclick="askDone(null)">Cancel</button></div>
+  </div>
+</div>
+
 <!-- A student's own app, on top of the dashboard -->
 <div id="appview" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);padding-top:env(safe-area-inset-top)"></div>
 
@@ -1650,8 +1661,8 @@ function renderAccount(s){
 }
 async function upgradeFree(){
   const s=_detail;if(!s)return;
-  if(!confirm('Give '+s.displayName+' the full tracker and AI coach, and email them? Same login, and what they have logged stays.'))return;
-  const amtRaw=prompt('How much did they pay? Leave blank to skip recording the payment.');
+  if(!await ask('Give '+s.displayName+' the full tracker and AI coach, and email them? Same login, and what they have logged stays.','Upgrade'))return;
+  const amtRaw=await ask('How much did they pay? Leave blank to skip recording the payment.','Upgrade','input');
   if(amtRaw===null)return;
   const amt=amtRaw.trim()===''?null:parseFloat(amtRaw);
   if(amt!==null&&(!isFinite(amt)||amt<0)){toast('Enter the amount as a number, or leave it blank','err');return;}
@@ -1669,7 +1680,7 @@ async function upgradeFree(){
 async function toggleAi(){
   const s=_detail,a=s&&_acct[s.userId];if(!a)return;
   const enable=!a.ai_access;
-  if(!enable&&!confirm('Turn off the AI coach for '+s.displayName+'? They keep their tracker and data. You can turn it back on any time.'))return;
+  if(!enable&&!await ask('Turn off the AI coach for '+s.displayName+'? They keep their tracker and data. You can turn it back on any time.','Turn off'))return;
   const r=await adminCall({action:'set_ai_access',user_id:s.userId,enabled:enable});
   if(r.error){toast('Error: '+r.error,'err');return;}
   a.ai_access=enable;if(_detail&&_detail.userId===s.userId)renderAccount(s);
@@ -1678,7 +1689,7 @@ async function toggleAi(){
 async function toggleLogin(){
   const s=_detail,a=s&&_acct[s.userId];if(!a)return;
   const disable=!a.disabled;
-  if(disable&&!confirm('Block '+s.displayName+' from signing in? Their data is kept and you can allow it again any time. If they are signed in right now it can take up to an hour to take effect.'))return;
+  if(disable&&!await ask('Block '+s.displayName+' from signing in? Their data is kept and you can allow it again any time. If they are signed in right now it can take up to an hour to take effect.','Block'))return;
   const r=await adminCall({action:'set_disabled',user_id:s.userId,disabled:disable});
   if(r.error){toast('Error: '+r.error,'err');return;}
   a.disabled=disable;if(_detail&&_detail.userId===s.userId)renderAccount(s);
@@ -1855,7 +1866,10 @@ async function adjCP(delta){
   if(!_detail)return;
   const s=_detail,newCp=Math.max(1,(s.checkpoint||1)+delta);
   if(newCp===s.checkpoint)return;
-  if(!confirm(`Move ${s.displayName} ${delta>0?'up':'back'} to checkpoint ${newCp}?`))return;
+  const had=(_students.find(x=>x.userId===s.userId)||s).checkpoint||1;
+  if(!await ask(`Move ${s.displayName} ${delta>0?'up':'back'} to checkpoint ${newCp}?`,'Move'))return;
+  const live=_students.find(x=>x.userId===s.userId);
+  if(live&&(live.checkpoint||1)!==had){toast('Their checkpoint just changed. Close and open them again','err');return;}
   // Server-side change of ONLY settings.checkpoint, so the rest of the student's data can never be overwritten
   const{error}=await supa.rpc('coach_set_student_settings',{target:s.userId,new_checkpoint:newCp});
   if(error){toast('Error: '+error.message,'err');return;}
@@ -1958,7 +1972,7 @@ function closeUserBackups(){document.getElementById('ubkmodal').classList.remove
 async function restoreUserBackup(b,nowBets,nowBon){
   const s=_detail;if(!s)return;
   const when=new Date(b.taken_at).toLocaleString('en-AU');
-  if(!confirm('Restore '+s.displayName+' to the snapshot from '+when+'?\n\nSnapshot: '+(b.bets||0)+' bets, '+(b.bonuses||0)+' bonuses.\nNow: '+nowBets+' bets, '+nowBon+' bonuses.\n\nTheir current data is saved first, so you can undo this. If their phone has entries newer than the snapshot, the app may add them back when it syncs.'))return;
+  if(!await ask('Restore '+s.displayName+' to the snapshot from '+when+'?\n\nSnapshot: '+(b.bets||0)+' bets, '+(b.bonuses||0)+' bonuses.\nNow: '+nowBets+' bets, '+nowBon+' bonuses.\n\nTheir current data is saved first, so you can undo this. If their phone has entries newer than the snapshot, the app may add them back when it syncs.','Restore'))return;
   const{error}=await supa.rpc('restore_user_data',{p_backup:b.id});
   if(error){toast('Restore failed: '+error.message,'err');return;}
   toast('Restored. Ask them to close and reopen the app.','ok');
@@ -1985,7 +1999,7 @@ async function copyPayMsg(){
   if(!tpl.trim()){toast('Write your payment message first (Payment message button)','err');return;}
   const text=tpl.split('{name}').join(name);
   try{await navigator.clipboard.writeText(text);toast('Payment message copied','ok');}
-  catch(e){prompt('Copy this message:',text);}
+  catch(e){await ask('Copy this message','Copy','copy',text);}
 }
 
 // ── REFERRALS ─────────────────────────────────────────────────────────────
@@ -2043,12 +2057,12 @@ async function referCopy(id,what){
   const text=what==='link'?refLink(s):refFill(what==='ask'?_refer.ask||REFER_ASK:_refer.mate||REFER_MATE,s);
   const early=what==='ask'&&s.stats.totalPnl<Number(_refer.mark);
   try{await navigator.clipboard.writeText(text);toast(early?'Copied, but they haven\'t passed '+refDollars(_refer.mark)+' yet, so change the first line':'Copied',early?'err':'ok');}
-  catch(e){prompt('Copy this:',text);}
+  catch(e){await ask('Copy this','Copy','copy',text);}
   if(what==='ask'&&!_referLog.asked[id]&&await referLog('asked',id)){renderToday();if(_detail===s)renderRefer(s);}
 }
 async function referThanked(id){
   const l=_leads.find(x=>x.id===id),s=l&&refSender(l);if(!s)return;
-  if(confirm('Have you sent '+s.displayName+' their '+refDollars(_refer.reward)+'?')&&await referLog('thanked',id)){renderToday();payThanked(l,s,Number(_refer.reward));}
+  if(await ask('Have you sent '+s.displayName+' their '+refDollars(_refer.reward)+'?','Yes, sent')&&await referLog('thanked',id)){renderToday();payThanked(l,s,Number(_refer.reward));}
 }
 // Reads the saved copy first, so two coaches don't wipe each other's ticks
 async function referLog(kind,id){
@@ -2069,7 +2083,7 @@ function openRefer(){
   document.getElementById('refermodal').classList.add('open');formOpened('refermodal');
 }
 function closeRefer(){document.getElementById('refermodal').classList.remove('open');}
-function leaveRefer(){if(formLeaveOk('refermodal'))closeRefer();}
+async function leaveRefer(){if(await formLeaveOk('refermodal'))closeRefer();}
 async function saveRefer(){
   const g=id=>document.getElementById(id).value.trim(),err=document.getElementById('rf-err');err.textContent='';
   const n=id=>g(id)===''?null:Number(g(id)),on=g('rf-on')==='1';
@@ -2440,7 +2454,7 @@ async function copyNudge(id){
   const l=_leads.find(x=>x.id===id),st=l&&freeStage(l);if(!st)return;
   const text='Hey '+String(l.name||'').trim().split(' ')[0]+', '+st.msg;
   try{await navigator.clipboard.writeText(text);toast('Message copied','ok');}
-  catch(e){prompt('Copy this message:',text);}
+  catch(e){await ask('Copy this message','Copy','copy',text);}
 }
 function renderLeads(){
   fillLeadSelects();renderToday();
@@ -2484,7 +2498,7 @@ async function markLeadAccess(email){
 }
 async function approveLead(id){
   const l=_leads.find(x=>x.id===id);if(!l)return;
-  if(!confirm('Approve '+l.name+'? They can then sign in to the free course.'))return;
+  if(!await ask('Approve '+l.name+'? They can then sign in to the free course.','Approve'))return;
   const r=await adminCall({action:'approve',email:l.email});
   if(r.error==='NO_ACCOUNT'){toast('No account from the form yet, so create one for them','err');freeFromLead(id);return;}
   if(r.error){toast('Error: '+r.error,'err');return;}
@@ -2495,7 +2509,7 @@ async function approveLead(id){
 }
 async function resendSetup(id){
   const l=_leads.find(x=>x.id===id);if(!l)return;
-  if(!confirm('Email '+l.name+' a fresh link to choose their password?'))return;
+  if(!await ask('Email '+l.name+' a fresh link to choose their password?','Send'))return;
   const r=await adminCall({action:'resend_setup',email:l.email});
   if(r.error){toast(r.error==='NO_ACCOUNT'?'They have no form account, so use Add student instead':'Error: '+r.error,'err');return;}
   const res=r.data||{};
@@ -2506,9 +2520,10 @@ async function resendSetup(id){
 const _formWas={};
 const formNow=id=>JSON.stringify([...document.querySelectorAll('#'+id+' input,#'+id+' select,#'+id+' textarea')].map(e=>e.type==='checkbox'?e.checked:e.value));
 function formOpened(id){_formWas[id]=formNow(id);}
-function formLeaveOk(id){return formNow(id)===_formWas[id]||confirm('Close without saving your changes?');}
+function formLeaveOk(id){return formNow(id)===_formWas[id]||ask('Close without saving your changes?','Close');}
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||_appId)return;
+  if(_ask){askDone(null);return;}
   const open=[...document.querySelectorAll('.modal.open')].pop();
   if(open)open.querySelector('.mclose')?.click();
 });
@@ -2536,7 +2551,7 @@ function openLead(id){
   if(!l)setTimeout(()=>document.getElementById('l-name').focus(),50);
 }
 function closeLead(){document.getElementById('leadmodal').classList.remove('open');}
-function leaveLead(){if(formLeaveOk('leadmodal'))closeLead();}
+async function leaveLead(){if(await formLeaveOk('leadmodal'))closeLead();}
 function leadStatusChanged(){
   const st=document.getElementById('l-status').value;
   if(st==='Joined'&&!document.getElementById('l-joined').value)document.getElementById('l-joined').value=todayISO();
@@ -2579,9 +2594,9 @@ async function quickLeadStatus(id,status){
 }
 async function deleteLead(){
   if(!_leadEditId)return;
-  const l=_leads.find(x=>x.id===_leadEditId);
-  if(!confirm('Delete '+(l?l.name:'this lead')+'? This cannot be undone.'))return;
-  const{error}=await supa.from('leads').delete().eq('id',_leadEditId);
+  const id=_leadEditId,l=_leads.find(x=>x.id===id);
+  if(!await ask('Delete '+(l?l.name:'this lead')+'? This cannot be undone.','Delete'))return;
+  const{error}=await supa.from('leads').delete().eq('id',id);
   if(error){document.getElementById('l-err').textContent=error.message;return;}
   closeLead();toast('Lead deleted','ok');loadLeads();
 }
@@ -2691,7 +2706,7 @@ function openPipe(id){
   if(!p)setTimeout(()=>document.getElementById('p-name').focus(),50);
 }
 function closePipe(){document.getElementById('pipemodal').classList.remove('open');}
-function leavePipe(){if(formLeaveOk('pipemodal'))closePipe();}
+async function leavePipe(){if(await formLeaveOk('pipemodal'))closePipe();}
 function pipePaidChanged(){
   if(document.getElementById('p-paid').value==='1'&&!document.getElementById('p-paiddate').value)document.getElementById('p-paiddate').value=todayISO();
 }
@@ -2728,9 +2743,9 @@ async function savePipe(){
 }
 async function deletePipe(){
   if(!_pipeEditId)return;
-  const p=_pipe.find(x=>x.id===_pipeEditId);
-  if(!confirm('Remove '+(p?p.name:'this person')+' from the pipeline? Their student login and app data are not touched. This cannot be undone.'))return;
-  const{error}=await supa.from('pipeline').delete().eq('id',_pipeEditId);
+  const id=_pipeEditId,p=_pipe.find(x=>x.id===id);
+  if(!await ask('Remove '+(p?p.name:'this person')+' from the pipeline? Their student login and app data are not touched. This cannot be undone.','Remove'))return;
+  const{error}=await supa.from('pipeline').delete().eq('id',id);
   if(error){document.getElementById('p-err').textContent=error.message;return;}
   closePipe();toast('Removed from the pipeline','ok');loadPipeline();
 }
@@ -3000,6 +3015,34 @@ document.querySelectorAll('.lbar').forEach(bar=>{
   box.after(b);bar.addEventListener('change',markFilters);
 });
 let _tt;
+// Our own version of the browser's question boxes. await ask(question,button) gives true or false. With kind 'input' it gives what
+// was typed, or null if they cancelled. With kind 'copy' it shows text to copy. The page keeps running while it is open, so read
+// anything that could have changed again after it answers.
+let _ask=null;
+function ask(msg,yes,kind,text){
+  if(_ask)askDone(null);
+  const $=id=>document.getElementById(id),m=/^([^?]*\?)\s+([^]*)$/.exec(msg);
+  $('ask-q').textContent=m?m[1]:msg;$('ask-more').textContent=m?m[2]:'';$('ask-more').style.display=m?'':'none';
+  $('ask-in').value='';$('ask-in').style.display=kind==='input'?'':'none';
+  $('ask-text').value=text||'';$('ask-text').parentElement.style.display=kind==='copy'?'':'none';
+  $('ask-yes').textContent=yes;$('ask-no').textContent=kind==='copy'?'Close':'Cancel';
+  const from=document.activeElement;
+  $('askmodal').classList.add('open');
+  const f=$(kind==='input'?'ask-in':kind==='copy'?'ask-text':'ask-no');f.focus();if(kind==='copy')f.select();
+  return new Promise(go=>{_ask={kind,done:v=>{go(kind?v:!!v);if(from&&from.isConnected)from.focus();}};});
+}
+function askDone(v){
+  const a=_ask;if(!a)return;
+  _ask=null;document.getElementById('askmodal').classList.remove('open');a.done(v);
+}
+async function askYes(){
+  const a=_ask;if(!a)return;
+  if(a.kind!=='copy')return askDone(a.kind==='input'?document.getElementById('ask-in').value:true);
+  const t=document.getElementById('ask-text');let ok=true;
+  try{await navigator.clipboard.writeText(t.value);}catch(e){t.focus();t.select();ok=document.execCommand('copy');}
+  if(!ok){toast('Could not copy. Hold on the text and choose Copy','err');return;}
+  toast('Copied','ok');if(_ask===a)askDone(null);
+}
 function toast(msg,type='ok'){
   const el=document.getElementById('toast');el.textContent=msg;
   el.className='toast show '+(type==='err'?'terr':'tok');
