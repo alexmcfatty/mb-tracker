@@ -33,13 +33,13 @@
 <p>The easiest version pays you in a bonus bet, and you only have to bet your deposit once. Deposit $100, get a $100 bonus bet.</p>
 <div class="tw"><table><tbody>
 <tr><td>Put $100 on each team at $1.90, at two bookies. Whoever wins, you get $190 back</td><td><span class="neg">-$10</span></td></tr>
-<tr><td>Cover both teams again with the $100 bonus bet</td><td><span class="pos">About +$57</span></td></tr>
+<tr><td>Put the $100 bonus bet on a team paying $3.00, and $143 of your own on the other team at $1.40. Whoever wins, $200 comes back</td><td><span class="pos">+$57</span></td></tr>
 <tr><td><b>You're ahead, whoever wins</b></td><td><b class="pos">About $47</b></td></tr></tbody></table></div>
 <p>About 10 minutes of work once you know how, and it is the most basic kind there is. Our example, yours will differ. Other deals ask for more betting first, so here is how to check one.</p>
 <h2>Work out the turnover</h2>
 <div class="calc" id="tcalc">
-<div class="fields" style="margin-top:0"><div><label for="dep">Your deposit ($)</label><input type="number" inputmode="decimal" id="dep" min="0" step="any" value="100"></div><div><label for="pct">Match (%)</label><input type="number" inputmode="decimal" id="pct" min="0" step="any" value="100"></div><div><label for="cap">Maximum bonus ($), if any</label><input type="number" inputmode="decimal" id="cap" min="0" step="any" value="100"></div><div><label for="times">Turnover (times)</label><input type="number" inputmode="decimal" id="times" min="0" step="any" value="1"></div>
-<div style="grid-column:1/-1"><label for="base">Turnover is counted on</label><select id="base"><option value="both">Deposit plus bonus</option><option value="bonus">The bonus only</option></select></div></div>
+<div class="fields" style="margin-top:0"><div><label for="dep">Your deposit ($)</label><input type="number" inputmode="decimal" id="dep" min="0" step="any" value="100"></div><div><label for="pct">Match (%)</label><input type="number" inputmode="decimal" id="pct" min="0" step="any" value="100"></div><div><label for="cap">Maximum bonus ($), if any</label><input type="number" inputmode="decimal" id="cap" min="0" step="any" value="100"></div><div><label for="times">How many times over</label><input type="number" inputmode="decimal" id="times" min="0" step="any" value="1"></div>
+<div style="grid-column:1/-1"><label for="base">What you have to bet through</label><select id="base"><option value="deposit">Your deposit only</option><option value="bonus">The bonus only</option><option value="both">Deposit plus bonus</option></select></div></div>
 <div class="answer" aria-live="polite"><div id="tout"><table style="margin:0 0 12px"><tbody>
 <tr><td>Bonus you get</td><td id="tb" style="text-align:right;padding-right:0"></td></tr>
 <tr><td>You have to bet</td><td id="tt" style="text-align:right;padding-right:0"></td></tr>
@@ -78,6 +78,6 @@
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
 </div></footer>
 <script src="/site.js?v=3"></script>
-<script src="/deposit-bonus/turnover.js?v=1"></script>
+<script src="/deposit-bonus/turnover.js?v=2"></script>
 </body>
 </html>

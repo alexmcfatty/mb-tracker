@@ -41,7 +41,7 @@
   function slide(n){
     const r=ROUND[n];
     show(n===1?3:5,`<h2>${n===1?'Cover the other side':'Now use the bonus bet'}</h2>
-      <p>${n===1?`You put <b>$100 cash on the ${r.b}</b> at $${r.back.toFixed(2)} with Bookie One.`:`New match. You put the <b>$100 bonus bet on the ${r.b}</b> at $${r.back.toFixed(2)} with Bookie One. If it loses, it costs you nothing. If it wins, you get $200, because you don't get the $100 itself.`} Slide until it <b>doesn't matter who wins</b>.</p>
+      <p>${n===1?`You put <b>$100 cash on the ${r.b}</b> at $${r.back.toFixed(2)} with Bookie One.`:`New match, and this time the two teams don't pay the same. A bonus bet turns into more cash on the team that pays more, so you put the <b>$100 bonus bet on the ${r.b}</b> at $${r.back.toFixed(2)} with Bookie One. If it loses, it costs you nothing. If it wins, you get $200, because you don't get the $100 itself.`} Slide until it <b>doesn't matter who wins</b>.</p>
       <label for="sl" class="sl">Your cash on the ${r.a} at $${r.other.toFixed(2)}, Bookie Two<output id="amt"></output></label>
       <div class="nudge"><button type="button" data-n="-1" aria-label="$1 less">−</button><input type="range" id="sl" min="0" max="${r.max}" step="1" value="20"><button type="button" data-n="1" aria-label="$1 more">+</button></div>
       <table><tbody><tr><td>If the ${r.b} win</td><td id="vb"></td></tr><tr><td>If the ${r.a} win</td><td id="va"></td></tr></tbody></table>
@@ -66,7 +66,8 @@
       ${n===1?'<p>You have done what the offer asked, so Bookie One gives you the $100 bonus bet. Time to turn it into cash.</p>'
       :`<div class="total"><span>Both rounds together</span><b class="${cls(total)}">${m(total)}</b></div>
        <p style="margin-top:18px">${lucky?'You left at least one match to luck, so this total is a gamble and not matched betting. Have another go, and get both sides level each time.':total>0?'You knew the numbers before you bet, and it never mattered who won. That is matched betting in its most basic form, and there is a lot more to learn after it.':''}</p>
-       <p class="muted">With real money this is about 10 minutes of work once you know the steps. Real prices move, real offers have terms, and a mistake costs real money. Profit is not guaranteed.</p>`}`);
+       <p class="muted">With real money this is about 10 minutes of work once you're set up. Real prices move, real offers have terms, and a mistake costs real money. Profit is not guaranteed.</p>`}`);
+    if(n===2)$('after').hidden=!(total>0&&!lucky);
     if(n===1)next('Use the bonus bet',()=>slide(2));
     else{
       const a=document.createElement('a');a.className='cta';a.href=$('go-join').getAttribute('href');a.textContent='Do it with a real offer, with help';box.appendChild(a);
