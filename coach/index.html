@@ -27,6 +27,14 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 .hmenu>div button{font:inherit;font-size:14px;font-weight:600;text-align:left;padding:12px;background:none;border:0;border-radius:12px;color:var(--tx);cursor:pointer}.hmenu>div button:hover{background:var(--soft)}
 .d-more{border-top:1px solid var(--bdr);margin-top:14px;padding-top:12px;font-size:12px}
 .d-more summary{cursor:pointer;font-weight:700;color:var(--tx3);margin-bottom:8px}
+.d-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}.d-acts .btn{padding:10px 8px;min-width:0;margin:0}
+.folds{border:1px solid var(--line);border-radius:16px;background:var(--soft);overflow:hidden;font-size:13px;line-height:1.6;color:var(--tx2)}
+#d-weekly,#d-audits,#d-refer{display:contents}
+.fold{border-bottom:1px solid var(--line);padding:0 14px}.folds>.fold:last-child{border-bottom:0}.fold[open]{padding-bottom:14px}.fold .fold{padding:0}.fold .fold:last-child{border-bottom:0}.fold .fold[open]{padding-bottom:10px}
+.fold>summary{display:flex;align-items:center;gap:10px;min-height:50px;padding:0!important;margin:0;cursor:pointer;font-size:14px;font-weight:600;color:var(--tx);white-space:nowrap}
+.fold-v{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500;color:var(--tx4)}.fold-v:has(.btn){overflow:visible}.folds .fold-v .btn{min-height:36px;padding:6px 14px;margin:0}
+.fold p{margin:0 0 10px}.fold p:last-child{margin-bottom:0}.fold p>b{display:block;font-size:12px;color:var(--tx4);font-weight:600}.fold-when{font-size:12px;color:var(--tx4);margin-bottom:8px}
+.fold-note{padding:13px 14px;color:var(--tx4);border-bottom:1px solid var(--line)}.fold-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}.fold-btns .btn{padding:8px 6px;margin:0}.fold-btns .btn:last-child{grid-column:1/-1}
 .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
 .btn{padding:7px 14px;border-radius:7px;border:none;cursor:pointer;font-weight:600;font-size:12px;transition:all .15s}
 .btn-p{background:#2f86ff;color:#fff}.btn-p:hover{background:#1463ff}
@@ -268,11 +276,12 @@ html,#main>.content{overflow-x:clip}#auth-wrap.checking :is(.a-in,.auth-box),#au
   .sc{flex-wrap:wrap;gap:12px;padding:15px 14px;align-items:flex-start}.sc-main{flex:1 1 60%}.sc-side{width:100%;gap:12px}.sc-pnl{text-align:left}.sc-pnl small{display:inline;margin-left:5px}.sc-side .btn{margin-left:auto}
   .stbar-l{width:62px}.stbar-v{width:128px}
   .lwrap.st{overflow:hidden}.lwrap.st thead,.lwrap.st .late,.lwrap.st .xtra{display:none}.lwrap.st table,.lwrap.st tbody{display:block}
-  .lwrap.st tr,.lwrap.st.all .late{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:14px;border-bottom:1px solid var(--line)}.lwrap.st tr:last-child{border-bottom:0}
+  .lwrap.st tr,.lwrap.st.all .late{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:13px 40px 13px 14px;border-bottom:1px solid var(--line);position:relative}.lwrap.st tr:last-child{border-bottom:0}
   .lwrap.st td{display:block;padding:0;border:0;font-size:14px;white-space:normal;overflow-wrap:anywhere;background:none!important}.lwrap.st tr.open .xtra{display:block}
-  .lwrap.st td[data-l]:not(:first-child):before{content:attr(data-l);display:block;font-size:11.5px;color:var(--tx4);margin-bottom:2px}
-  .lwrap.st td:first-child:not(.empty){grid-column:1/3;font-size:15px;align-self:center}.lwrap.st td:nth-child(2){font-weight:700;font-size:15px}.lwrap.st .empty{grid-column:1/-1}
-  .st-x{grid-column:1/-1;padding:0!important}.st-x button,.st-all{font:inherit;font-size:13px;font-weight:600;color:var(--bl);background:none;border:0;padding:4px 0;min-height:32px;margin-bottom:-6px;cursor:pointer}.st-all{display:block;width:100%;min-height:46px;margin:0;border-top:1px solid var(--line)}.lwrap.st td.st-x{display:block}
+  .lwrap.st .xtra:before{content:attr(data-l);display:block;font-size:11.5px;color:var(--tx4);margin-bottom:2px}
+  .lwrap.st td:first-child:not(.empty){grid-column:1/3;font-size:15px;align-self:center}.lwrap.st td:nth-child(2){font-weight:700;font-size:15px;text-align:right;align-self:center}.lwrap.st .empty{grid-column:1/-1}
+  .lwrap.st td.st-x{display:block;position:absolute;inset:0 0 auto}.st-x button{display:block;position:relative;width:100%;height:48px;background:none;border:0;cursor:pointer}.st-x button:after{content:'';position:absolute;right:17px;top:18px;width:8px;height:8px;border:solid var(--tx4);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}.lwrap.st tr.open .st-x button:after{transform:translateY(4px) rotate(-135deg)}
+  .st-all{font:inherit;font-size:13px;font-weight:600;color:var(--bl);background:none;border:0;cursor:pointer;display:block;width:100%;min-height:46px;margin:0;border-top:1px solid var(--line)}
   .flt{display:inline-flex;align-items:center;gap:7px;min-height:44px}.flt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.flt.used{color:var(--bl)}
   .lbar:has(.flt) input[type=text]{flex:1 1 0;min-width:0}.lbar:has(.flt):not(.open)>:is(select,label){display:none}
   .sc-side .cp-badge{min-width:54px}.sc-side .spark{display:none}.sc-side{gap:8px}.sc-side .btn{white-space:nowrap}.sc-side .btn~.btn{margin-left:0}
@@ -281,7 +290,7 @@ html,#main>.content{overflow-x:clip}#auth-wrap.checking :is(.a-in,.auth-box),#au
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
 <link rel="stylesheet" href="/look.css?v=15">
-<script src="/keyboard.js?v=4"></script>
+<script src="/keyboard.js?v=5"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
@@ -625,31 +634,30 @@ function authShown(){document.getElementById('auth-wrap').classList.remove('chec
   <div class="mbox">
     <button class="mclose" onclick="closeDetail()">✕</button>
     <div class="who" style="margin-bottom:16px"><span id="d-av"></span><div><div class="mtitle" id="d-name"></div><div class="msub" id="d-email" style="margin:0"></div></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">
-      <button class="btn btn-p" style="padding:10px 14px" onclick="openStudentApp(_detail.userId)">Open their app</button>
-      <button class="btn btn-s" style="padding:10px 14px;flex:1" onclick="openHi(_detail&&_detail.userId)">Check in</button>
-      <button id="d-contacted-btn" class="btn btn-s" style="padding:10px 14px;flex:1" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
+    <div class="d-acts">
+      <button class="btn btn-p" onclick="openStudentApp(_detail.userId)">Open their app</button>
+      <button id="d-review-btn" class="btn btn-s" onclick="reviewNow(_detail)">Review now</button>
+      <button class="btn btn-s" onclick="openHi(_detail&&_detail.userId)">Check in</button>
+      <button id="d-contacted-btn" class="btn btn-s" onclick="markContacted(_detail&&_detail.userId)">Contacted</button>
     </div>
-    <div id="d-refer" style="margin:0 0 10px;font-size:12px;line-height:1.7"></div>
     <div class="cpbox"><b>Checkpoint</b>
       <span class="cp-badge" id="d-cp">CP 1</span>
       <button class="btn btn-s btn-xs" onclick="adjCP(-1)">Back</button>
       <button class="btn btn-p btn-xs" onclick="adjCP(1)">Forward</button>
       <button id="d-cp-done-btn" class="btn btn-xs btn-s" onclick="toggleCpDone()" style="border:1px solid var(--bdr);color:var(--tx4)">✓ Done</button>
     </div>
-    <div id="d-weekly" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
-    <div id="d-audits" style="margin:14px 0 4px;font-size:12px;line-height:1.6"></div>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:18px 0 7px">
-      <div class="stitle" style="margin:0">Red flags and coaching notes</div>
-      <button class="btn btn-s btn-xs" id="d-unresolve" onclick="clearAllResolved()">Reset all resolved</button>
-    </div>
+    <div class="folds">
+    <div id="d-weekly"></div>
+    <div id="d-audits"></div>
+    <details class="fold" id="d-flagbox"><summary><span>Red flags and notes</span><span class="fold-v" id="d-flag-count"></span></summary>
     <div class="flag-list" id="d-flags"></div>
-
-    <details class="d-more" id="d-chatbox"><summary>AI coach chat <span id="d-agent-count"></span></summary>
+      <button class="btn btn-s btn-xs" id="d-unresolve" style="margin-top:10px" onclick="clearAllResolved()">Reset all resolved</button>
+    </details>
+    <details class="fold" id="d-chatbox"><summary><span>AI coach chat</span><span class="fold-v" id="d-agent-count"></span></summary>
       <div class="agent-chat" id="d-agent-chat"></div>
     </details>
-    <details class="d-more"><summary>Account and login</summary>
+    <div id="d-refer"></div>
+    <details class="fold"><summary><span>Account and login</span><span class="fold-v"></span></summary>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--tx4);margin:4px 0 12px">
         <span>Status <select id="d-lb-status" class="lstat-sel" onchange="saveLabel(_detail.userId,{status:this.value})"></select></span>
         <span>Coach <select id="d-lb-owner" class="lstat-sel" onchange="saveLabel(_detail.userId,{coach_email:this.value||null})"></select></span>
@@ -657,6 +665,7 @@ function authShown(){document.getElementById('auth-wrap').classList.remove('chec
       </div>
       <div id="d-account" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx4)">Checking account…</div>
     </details>
+    </div>
   </div>
 </div>
 
@@ -1107,6 +1116,8 @@ function renderFlags(s){
   const resolvedFlags=s.flags.filter(f=>resolved.has(f.key));
   const all=[...unresolved,...resolvedFlags];
   document.getElementById('d-unresolve').style.display=resolvedFlags.length?'':'none';
+  const todo=unresolved.filter(f=>f.sev!=='ok'),fc=document.getElementById('d-flag-count');
+  fc.textContent=todo.length?todo.length+' to look at':'All clear';fc.style.color=todo.some(f=>f.sev!=='warn')?'var(--r)':todo.length?'var(--am)':'';
 
   document.getElementById('d-flags').innerHTML=all.map(f=>{
     const isRes=resolved.has(f.key);
@@ -1842,23 +1853,37 @@ function _auditBlock(r){
 }
 function renderAudits(s){
   const el=document.getElementById('d-audits'),l=_audits&&_audits[s.userId]||[];
-  el.innerHTML=!_audits?'':`<div style="font-size:13px;font-weight:700;color:var(--tx2)">Self-audits</div>`+(l.length?_auditBlock(l[0])+(l.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--tx4)">Earlier weeks (${l.length-1})</summary>${l.slice(1).map(_auditBlock).join('')}</details>`:''):'<div style="color:var(--tx5)">They haven\'t done one yet.</div>');
+  el.innerHTML=!_audits?'':`<details class="fold"><summary><span>Self-audits</span><span class="fold-v">${l.length?'Last '+daysAgoText(l[0].done_at):'None yet'}</span></summary>${l.length?l.map(_auditBlock).join(''):'<div>They haven\'t done one yet. It shows here once they do.</div>'}</details>`;
 }
-function _reportBlock(r,full){
-  const box=document.createElement('div');box.style.cssText='margin-top:6px';
-  const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'];
-  const head=document.createElement('div');
-  const b=document.createElement('b');b.style.color=v[1];b.textContent=v[0];
-  head.append(b,document.createTextNode(' · '+(r.week_of?'week of '+new Date(r.week_of+'T00:00:00').toLocaleDateString('en-AU'):'reviewed '+new Date(r.created_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+(r.checkpoint?' · CP'+r.checkpoint:'')));
-  const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;color:var(--tx2,var(--tx))';t.textContent=r.summary;
-  box.append(head,t);
-  if(r.student_message){
-    const m=document.createElement('div');m.style.cssText='white-space:pre-wrap;margin-top:8px;padding:8px 10px;border-left:2px solid var(--bdr);color:var(--tx2,var(--tx))';m.textContent=r.student_message;
-    const c=document.createElement('button');c.className='btn btn-s btn-xs';c.style.marginTop='6px';c.textContent='Copy message for them';
-    c.onclick=async()=>{try{await navigator.clipboard.writeText(r.student_message);toast('Copied','ok');}catch(e){toast('Could not copy. Select the text instead.','warn');}};
-    box.append(m,c);
-  }
+// A line on a student's page that opens on a tap. key keeps it open when the page redraws.
+function _fold(key,title,value,colour){
+  const d=document.createElement('details');d.className='fold';d.dataset.k=key;
+  const sm=document.createElement('summary'),t=document.createElement('span'),v=document.createElement('span');
+  t.textContent=title;v.className='fold-v';v.textContent=value||'';if(colour)v.style.color=colour;
+  sm.append(t,v);d.append(sm);return d;
+}
+const _reviewDay=r=>new Date(r.week_of?r.week_of+'T00:00:00':r.created_at).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+// A review is written as "Done: … Left: … Breaches: … Coach action: …", one to a line. Each gets its own small heading.
+function _reviewText(r){
+  const box=document.createElement('div'),when=document.createElement('div');when.className='fold-when';
+  when.textContent=(r.week_of?'Week of '+_reviewDay(r):'Reviewed '+new Date(r.created_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+(r.checkpoint?' · CP'+r.checkpoint:'');
+  box.append(when);
+  String(r.summary||'').split('\n').filter(l=>l.trim()).forEach(l=>{
+    const m=l.match(/^(Done|Left|Breaches|Coach action|Ready|Not yet|Check in):\s*(.*)$/),p=document.createElement('p');
+    if(m){const b=document.createElement('b');b.textContent=/^(Ready|Not yet|Check in)$/.test(m[1])?'In short':m[1];p.append(b,document.createTextNode(m[2].charAt(0).toUpperCase()+m[2].slice(1)));}else p.textContent=l;
+    box.append(p);
+  });
   return box;
+}
+function _reviewFolds(r){
+  const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'],d=_fold('review','Review',v[0]+' · '+_reviewDay(r),v[1]);
+  d.append(_reviewText(r));
+  if(!r.student_message)return[d];
+  const m=_fold('msg','Message for them',''),c=document.createElement('button'),t=document.createElement('p');
+  c.className='btn btn-s btn-xs';c.textContent='Copy';c.setAttribute('aria-label','Copy message for them');
+  c.onclick=async e=>{e.preventDefault();try{await navigator.clipboard.writeText(r.student_message);toast('Copied','ok');}catch(x){m.open=true;toast('Could not copy. Select the text instead.','warn');}};
+  m.querySelector('.fold-v').append(c);t.style.whiteSpace='pre-wrap';t.textContent=r.student_message;m.append(t);
+  return[d,m];
 }
 // Fresh review of one student, for when they ask to move up mid-week. It only recommends: Forward still moves them.
 async function reviewNow(s){
@@ -1874,30 +1899,28 @@ async function reviewNow(s){
   _reviewing.delete(s.userId);
   renderToday();
   if(msg)toast(msg,'err');
-  if(_detail&&_detail.userId===s.userId)renderWeekly(_detail);
+  if(_detail&&_detail.userId===s.userId){renderWeekly(_detail);if(!msg){const d=document.querySelector('#d-weekly [data-k="review"]');if(d)d.open=true;}}   // show what they asked for
 }
-function renderWeekly(s){
+function renderWeekly(s,fresh){
   const el=document.getElementById('d-weekly');if(!el)return;
+  const busy=_reviewing.has(s.userId),btn=document.getElementById('d-review-btn');
+  btn.style.display=isRemoved(s.userId)||_reportsErr?'none':'';btn.disabled=busy;btn.textContent=busy?'Reviewing…':'Review now';
   if(_reportsErr){el.textContent='';return;}
-  const list=_reports[s.userId]||[];
-  const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px';
-  const ht=document.createElement('div');ht.style.cssText='font-size:13px;font-weight:700;color:var(--tx2)';ht.textContent='Reviews';
-  head.append(ht);
-  const parts=[head],busy=_reviewing.has(s.userId);
-  if(!isRemoved(s.userId)){
-    const b=document.createElement('button');b.className='btn btn-s btn-xs';b.disabled=busy;b.textContent=busy?'Reviewing…':'Review now';b.onclick=()=>reviewNow(s);head.append(b);
-  }
-  if(busy){const w=document.createElement('div');w.style.color='var(--tx4)';w.textContent='Checking their last 7 days against their checkpoint. This can take a minute.';parts.push(w);}
+  const open=fresh?[]:[...el.querySelectorAll('details[open]')].map(d=>d.dataset.k);
+  const list=_reports[s.userId]||[],parts=[];
+  if(busy){const w=document.createElement('div');w.className='fold-note';w.textContent='Checking their last 7 days against their checkpoint. This can take a minute.';parts.push(w);}
   // A mid-week review shows until the next Sunday report replaces it
-  const now=_nowReviews[s.userId];
-  if(now&&(!list.length||new Date(now.created_at)>new Date(list[0].created_at)))parts.push(_reportBlock(now));
-  if(!list.length){const n=document.createElement('div');n.style.color='var(--tx5)';n.textContent='No weekly report yet. They are written each Sunday.';el.replaceChildren(...parts,n);return;}
-  parts.push(_reportBlock(list[0]));
-  if(list.length>1){
-    const d=document.createElement('details');d.style.marginTop='6px';
-    const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;color:var(--tx4)';sm.textContent='Earlier weeks ('+(list.length-1)+')';
-    d.appendChild(sm);list.slice(1).forEach(r=>d.appendChild(_reportBlock(r)));parts.push(d);
+  const now=_nowReviews[s.userId],all=now&&(!list.length||new Date(now.created_at)>new Date(list[0].created_at))?[now,...list]:list;
+  if(all.length)parts.push(..._reviewFolds(all[0]));
+  else if(!busy){const n=document.createElement('div');n.className='fold-note';n.textContent='No weekly review yet. They are written each Sunday.';parts.push(n);}
+  if(all.length>1){
+    const d=_fold('earlier','Earlier reviews',String(all.length-1));
+    all.slice(1).forEach((r,i)=>{const v=VERDICTS[r.verdict]||[r.verdict,'var(--tx3)'],x=_fold('e'+i,_reviewDay(r),v[0],v[1]);x.append(_reviewText(r));
+      if(r.student_message){const q=document.createElement('p'),b=document.createElement('b');q.style.whiteSpace='pre-wrap';b.textContent='Message for them';q.append(b,document.createTextNode(r.student_message));x.append(q);}
+      d.append(x);});
+    parts.push(d);
   }
+  parts.forEach(p=>{[p,...p.querySelectorAll('details')].forEach(d=>{if(open.includes(d.dataset.k))d.open=true;});});
   el.replaceChildren(...parts);
 }
 function renderAccount(s){
@@ -2065,7 +2088,8 @@ async function refreshStudent(id){
 function openDetail(idx){
   _detail=_students[idx];
   const s=_detail;
-  renderWeekly(s);renderAudits(s);
+  document.querySelectorAll('#dmodal details[open]').forEach(d=>d.open=false);   // everything starts as one line each
+  renderWeekly(s,true);renderAudits(s);
   document.getElementById('d-av').innerHTML=av(s.displayName);
   document.getElementById('d-name').textContent=s.displayName;
   document.getElementById('d-email').textContent=(s.email||'ID: '+s.userId)+(s.updatedAt?' · last active '+daysAgoText(s.updatedAt):'');
@@ -2080,7 +2104,7 @@ function openDetail(idx){
   document.getElementById('d-chatbox').style.display=(s.agentHistory||[]).length?'':'none';
 
   const ah=s.agentHistory||[];
-  document.getElementById('d-agent-count').textContent=ah.length?`${ah.filter(m=>m.role==='user').length} question${ah.filter(m=>m.role==="user").length===1?"":"s"} · ${ah.length} messages total`:'No conversations yet';
+  document.getElementById('d-agent-count').textContent=ah.length?`${ah.filter(m=>m.role==='user').length} question${ah.filter(m=>m.role==="user").length===1?"":"s"}`:'No conversations yet';
   document.getElementById('d-agent-chat').innerHTML=ah.length?ah.map(m=>{
     const isUser=m.role==='user';
     const txt=(m.content||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -2304,10 +2328,12 @@ function renderRefer(s){
   const el=document.getElementById('d-refer');
   if(!_refer.on||!refAny(s)){el.innerHTML='';return;}
   const sent=_leads.filter(l=>refSender(l)===s),at=_referLog.asked[s.userId];
-  el.innerHTML=`<button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','ask')">Copy referral ask</button>
-    <button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','mate')">Copy message for their mate</button>
+  const was=el.querySelector('details[open]');
+  el.innerHTML=`<details class="fold"${was?' open':''}><summary><span>Referrals</span><span class="fold-v">${sent.length?'Sent '+sent.length+', '+sent.filter(l=>l.status==='Joined').length+' joined':at?'Asked '+_quiet(_daysOld(at)):'Not asked yet'}</span></summary>
+    <div class="fold-btns"><button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','ask')">Copy referral ask</button>
     <button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','link')">Copy their link</button>
-    <div style="color:var(--tx5)">${at?'Asked for a referral '+_quiet(_daysOld(at)):'Not asked for a referral yet'}${sent.length?' · sent '+sent.length+', '+sent.filter(l=>l.status==='Joined').length+' joined':''}</div>`;
+    <button class="btn btn-s btn-xs" onclick="referCopy('${s.userId}','mate')">Copy message for their mate</button></div>
+    ${sent.length&&at?`<div>Asked for a referral ${_quiet(_daysOld(at))}</div>`:''}</details>`;
 }
 async function referCopy(id,what){
   const s=_students.find(x=>x.userId===id);if(!s)return;
@@ -3116,10 +3142,10 @@ function windowStudents(studs){
     return w;
   }).filter(w=>w.bets.length||w.bonuses.length);
 }
-// One stats table. On a phone each row is a block: the name, its main figure, then the rest; long lists and wide rows open on a tap.
+// One stats table. On a phone each row is a block: one line with the name and its main figure, and the rest opens on a tap. Long lists too.
 function stTable(head,rows,empty){
-  const wide=head.length>5,many=rows.length>8;
-  return`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map((c,n)=>`<tr${n>7?' class="late"':''}>${c.map((v,i)=>`<td data-l="${head[i]}"${i>4?' class="xtra"':''}${i?'':' style="font-weight:600;color:var(--tx)"'}>${v}</td>`).join('')}${wide?'<td class="st-x"><button onclick="const o=this.closest(\'tr\').classList.toggle(\'open\');this.textContent=o?\'Less\':\'More\';this.setAttribute(\'aria-expanded\',o)" aria-expanded="false">More</button></td>':''}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table>${many?`<button class="st-all" onclick="this.parentElement.classList.add('all');this.remove()">Show all ${rows.length}</button>`:''}</div>`;
+  const wide=head.length>2,many=rows.length>8;
+  return`<div class="lwrap st"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map((c,n)=>`<tr${n>7?' class="late"':''}>${c.map((v,i)=>`<td data-l="${head[i]}"${i>1?' class="xtra"':''}${i?'':' style="font-weight:600;color:var(--tx)"'}>${v}</td>`).join('')}${wide?`<td class="st-x"><button onclick="this.setAttribute('aria-expanded',this.closest('tr').classList.toggle('open'))" aria-expanded="false" aria-label="More numbers"></button></td>`:''}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">${empty||'Nothing yet.'}</td></tr>`}</tbody></table>${many?`<button class="st-all" onclick="this.parentElement.classList.add('all');this.remove()">Show all ${rows.length}</button>`:''}</div>`;
 }
 function renderStats(){
   const el=document.getElementById('stbody');
