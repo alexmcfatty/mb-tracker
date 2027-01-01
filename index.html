@@ -73,6 +73,8 @@ body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSyst
 .content{max-width:1300px;margin:0 auto;padding:18px 14px}
 .tab-pane{display:none}.tab-pane.active{display:block}
 .card{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px}
+#hk-sum,.hk-line,.hk-note{line-height:1.45;color:var(--tx2)}#hk-sum{margin:0 0 12px;padding:12px 14px;border:1.5px solid var(--acc);border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:13px}#hk-sum[hidden]{display:none}#hk-sum b.big{display:block;font-size:20px;color:var(--tx);font-variant-numeric:tabular-nums}
+.hk-line{flex:1 0 100%;order:9;font-size:13px}.hk-line b{color:var(--tx)}.hk-note{font-size:12px;white-space:normal}#hk-picked{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}#hk-picked:empty{display:none}#hk-add{width:100%;max-width:320px;min-height:44px;font-size:16px}
 #good-bet{margin:2px 0 12px}#good-bet[hidden]{display:none}.gb-row{display:flex;align-items:center;gap:12px}.gb-row input{flex:0 0 150px;width:150px}#gb-out{flex:1;min-width:0;font-size:13px;line-height:1.4;color:var(--tx2)}
 .section{margin-bottom:18px}
 h2{font-size:15px;font-weight:600;color:var(--tx);margin-bottom:12px}
@@ -497,8 +499,9 @@ applyTabs();
       <div class="fg" id="fg-nonpromo" style="display:none"><label class="lbl">Non-Promo Type</label><input type="text" id="f-nonpromo-type" placeholder="Type to search…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="_acFieldKey(event,'f-nonpromo-type')"><datalist id="nonpromo-list"></datalist></div>
       <div class="fg"><label class="lbl">Stake ($)</label><input type="number" id="f-stake" placeholder="50" step="0.01" min="0" onkeydown="_logFieldNav(event,'f-stake')" oninput="updateEVPreview()"></div>
       <div class="fg"><label class="lbl">Fixed Odds</label><input type="number" id="f-odds" placeholder="3.40" step="0.01" min="1.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-odds')"></div>
-      <div class="fg"><label class="lbl">BSP <span class="mu" id="bsp-opt-label">(optional)</span></label><input type="number" id="f-bsp" placeholder="Post-race" step="0.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-bsp')"><div id="kelly-display" style="display:none;margin-top:5px;font-size:12px;color:var(--up);font-weight:700"></div></div>
+      <div class="fg"><label class="lbl"><span id="bsp-name">BSP</span> <span class="mu" id="bsp-opt-label">(optional)</span></label><input type="number" id="f-hk" inputmode="decimal" placeholder="Before the sum" aria-label="Original price" step="0.01" hidden onfocus="this.select()" oninput="hkType()" onkeydown="_logFieldNav(event,'f-hk')"><input type="number" id="f-bsp" placeholder="Post-race" step="0.01" onfocus="this.select()" oninput="updateKellyDisplay();updateEVPreview()" onkeydown="_logFieldNav(event,'f-bsp')"><div id="kelly-display" style="display:none;margin-top:5px;font-size:12px;color:var(--up);font-weight:700"></div></div>
     </div>
+    <div id="hk-sum" role="status" hidden></div>
     <div id="good-bet" hidden>
       <label class="lbl" for="gb-lay">Good bet? <span class="mu">(optional)</span></label>
       <div class="gb-row"><input type="number" id="gb-lay" inputmode="decimal" placeholder="Betfair lay price" step="0.01" min="1.01" onfocus="this.select()" oninput="drawGoodBet()"><div id="gb-out" role="status"></div></div>
@@ -875,6 +878,16 @@ applyTabs();
         <input type="text" id="new-npt-name" placeholder="Type name" style="width:195px">
         <button class="btn btn-s btn-sm" onclick="addNPT()">Add</button>
       </div>
+    </div>
+  </div>
+
+  <div class="acc-card" id="acc-hk">
+    <div class="acc-hdr" onclick="toggleAcc('hk')"><span>Hong Kong racing</span><span class="acc-chev"></span></div>
+    <div class="acc-body" style="display:none">
+      <p style="font-size:13px;color:var(--tx4);margin-bottom:12px">Which of your non-promo types is Hong Kong racing? For that one you type the original price, and the tracker does the sum and saves the BSP.</p>
+      <div id="hk-picked"></div>
+      <select id="hk-add" aria-label="Pick your Hong Kong racing type" onchange="hkPick(this.value,true)"></select>
+      <div id="hk-says" class="hk-note" style="margin-top:10px"></div>
     </div>
   </div>
 
@@ -1440,7 +1453,66 @@ function goodBet(odds,lay,cat,promo){
   if(odds>4.5)return cat==='promo'?{ok:1,t:'Yes, at half stake',d:`The price is good, but ${$2(odds)} is over $4.50.`}:{t:'Skip it',d:`${$2(odds)} is over $4.50.`};
   return{ok:1,t:'Yes',d:`You're getting ${pct}% of the lay price.`};
 }
+// ── HONG KONG RACING ──────────────────────────────────────────────────────────
+// For the non-promo types picked in Settings, people type the original price and only the final BSP is saved, in bsp as always.
+// The original price is never saved, so a saved BSP always means the final number and must never go through hkTimes() again.
+// The number itself is a setting in the database (coach_settings, read through bsp_times()). Don't write it in this file.
+let _hkX=parseFloat(localStorage.getItem('mb_bsp_times'))||null,_hkAsked=false;
+async function hkLoad(){
+  if(_hkAsked)return;_hkAsked=true;
+  try{const{data,error}=await supa.rpc('bsp_times');if(error)throw error;const x=parseFloat(data);_hkX=x>0?x:null;
+    if(_hkX)localStorage.setItem('mb_bsp_times',_hkX);else localStorage.removeItem('mb_bsp_times');
+    if(hkIds().length){drawHk();renderTodayBets();renderPendingBets()}hkSettings();
+  }catch(e){_hkAsked=false}
+}
+function hkIds(){const a=ls(K.settings,DEF_SETTINGS).hkTypes;return Array.isArray(a)?a:[]}
+function hkTypes(){const ids=hkIds();return ids.length?ls(K.npt,[]).filter(t=>ids.includes(t.id)):[]}
+function isHk(cat,type){const n=String(type||'').trim().toLowerCase();return cat==='non-promo'&&!!n&&hkTypes().some(t=>t.name.trim().toLowerCase()===n)}
+const hkTimes=v=>Math.round(v*_hkX*100+1e-6)/100;
+const hkSumText=v=>`${v.toFixed(2)} × ${_hkX} = ${hkTimes(v).toFixed(2)}`;
+const HK_OFF="The sum couldn't load, so the BSP is saved exactly as you type it.";
+function hkPick(id,on){
+  const ids=hkIds().filter(x=>x!==id);if(on&&id)ids.push(id);
+  const s=ls(K.settings,DEF_SETTINGS);s.hkTypes=ids;ss(K.settings,s);hkSettings();
+}
+function hkSettings(){
+  const box=document.getElementById('hk-picked');if(!box)return;
+  const on=hkTypes(),left=ls(K.npt,[]).filter(t=>!on.includes(t)).sort((a,b)=>a.name.localeCompare(b.name));
+  box.innerHTML=on.map(t=>`<button class="btn btn-p btn-sm" style="min-height:44px" aria-label="Stop using ${esc(t.name)}" onclick="hkPick('${ej(t.id)}',false)">${esc(t.name)} ✕</button>`).join('');
+  document.getElementById('hk-add').innerHTML=`<option value="">${on.length?'Add another':'Pick your type'}</option>`+left.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  document.getElementById('hk-says').innerHTML=!on.length?'None picked, so nothing changes. Not in the list? Add it under Non-Promo Types first.':_hkX?`Example: you type 10.00, and <b>${hkSumText(10)}</b> is saved as the BSP.`:HK_OFF;
+}
+function hkOn(){return isHk(betCat,document.getElementById('f-nonpromo-type').value)}
+const bspBox=()=>document.getElementById(hkOn()&&_hkX?'f-hk':'f-bsp');
+function hkType(){
+  const v=parseFloat(document.getElementById('f-hk').value);
+  document.getElementById('f-bsp').value=v>0?hkTimes(v):'';
+  updateKellyDisplay();updateEVPreview();
+}
+// Swaps the BSP box for the original price box. Leaving or arriving empties both, so a number typed for one is never used as the other.
+function drawHk(){
+  const hk=document.getElementById('f-hk'),bsp=document.getElementById('f-bsp'),sum=document.getElementById('hk-sum'),pick=hkOn(),on=pick&&!!_hkX,v=parseFloat(hk.value);
+  if(hk.hidden===on){hk.hidden=!on;bsp.hidden=on;hk.value='';bsp.value='';updateKellyDisplay();return updateEVPreview()}
+  if(on&&parseFloat(bsp.value||0)!==(v>0?hkTimes(v):0)){hk.value='';bsp.value=''}
+  document.getElementById('bsp-name').textContent=on?'Original price':'BSP';document.getElementById('bsp-opt-label').hidden=on;
+  sum.hidden=!pick;if(!pick)return;
+  const w=parseFloat(hk.value);
+  sum.innerHTML=!on?HK_OFF:w>0?`Hong Kong racing<b class="big">${hkSumText(w)}</b><b>${hkTimes(w).toFixed(2)}</b> gets saved as the BSP.`:`<b>Hong Kong racing.</b> Type the original price. The tracker times it by ${_hkX} and saves that as the BSP.`;
+}
+// The same swap for a bet already in the list. id is the box the save buttons read.
+function hkBox(b,id,plain){
+  if(!isHk(b.betCategory,b.nonPromoType))return plain;
+  if(!_hkX)return plain+`<div class="hk-line">${HK_OFF}</div>`;
+  const i=esc(id),none=b.bsp?`BSP already saved: <b>${esc(b.bsp)}</b>. Leave this blank to keep it.`:`Type the original price, the tracker times it by ${_hkX}.`;
+  return`<input class="inp-sm" type="number" id="hk-${i}" inputmode="decimal" placeholder="Original" aria-label="Original price" step="0.01" style="width:76px" data-none="${esc(none)}" oninput="hkRow('${ej(id)}')"><input type="hidden" id="${i}"><div class="hk-line" id="hkl-${i}" role="status">${none}</div>`;
+}
+function hkRow(id){
+  const el=document.getElementById('hk-'+id),v=parseFloat(el.value);
+  document.getElementById(id).value=v>0?hkTimes(v):'';
+  document.getElementById('hkl-'+id).innerHTML=v>0?`<b>${hkSumText(v)}</b>, saved as the BSP.`:el.dataset.none;
+}
 function drawGoodBet(){
+  drawHk();
   const box=document.getElementById('good-bet');if(!box)return;
   const cfg=ls(K.settings,DEF_SETTINGS),promo=document.getElementById('f-promo').value;
   // Multis and free hits over several legs are judged against other bookies, not one lay price
@@ -2331,6 +2403,7 @@ function renderLogBet(){
   setupAC('f-promo',()=>ls(K.promos,[]).map(p=>p.name));
   setupAC('f-nonpromo-type',()=>ls(K.npt,[]).map(t=>t.name));
   _attachLogFieldNav();
+  hkLoad();const ft=document.getElementById('f-nonpromo-type');['input','change'].forEach(e=>{ft.removeEventListener(e,drawHk);ft.addEventListener(e,drawHk)});
   const fp=document.getElementById('f-promo');fp.removeEventListener('input',drawGoodBet);fp.removeEventListener('change',drawGoodBet);fp.addEventListener('input',drawGoodBet);fp.addEventListener('change',drawGoodBet);
   drawGoodBet();
   if(!window._fpDate){
@@ -2356,15 +2429,15 @@ function rbKey(e,r){
   }else if(e.key==='ArrowLeft'){
     e.preventDefault();
     if(i>0)document.getElementById('rb-'+vis[i-1])?.focus();
-    else document.getElementById('f-bsp')?.focus();
+    else bspBox().focus();
   }else if(e.key==='ArrowUp'){
-    e.preventDefault();const b=document.getElementById('f-bsp');if(b){b.focus();b.select();}
+    e.preventDefault();const b=bspBox();b.focus();b.select();
   }
 }
 // Tab from BSP → first result button; ArrowRight/ArrowDown in BSP → first result button
 function _logFieldOrder(){
   const typeId=betCat==='promo'?'f-promo':'f-nonpromo-type';
-  return['f-bookie',typeId,'f-stake','f-odds','f-bsp'];
+  return['f-bookie',typeId,'f-stake','f-odds',bspBox().id];
 }
 // _acFieldKey: keydown handler for autocomplete text fields (bookie, promo type, non-promo type)
 function _acFieldKey(e,id){
@@ -2391,13 +2464,13 @@ function _logFieldNav(e,id){
       const nxt=i<order.length-1?order[i+1]:null;
       (nxt?document.getElementById(nxt):document.getElementById('rb-Win'))?.focus();
     }else{if(i>0)document.getElementById(order[i-1])?.focus();}
-  }else if(e.key==='ArrowDown'&&(id==='f-bsp'||id==='f-odds')){
+  }else if(e.key==='ArrowDown'&&(id==='f-bsp'||id==='f-hk'||id==='f-odds')){
     e.preventDefault();document.getElementById('rb-Pending')?.focus();
-  }else if(e.key==='ArrowUp'&&(id==='f-bsp'||id==='f-odds')){
+  }else if(e.key==='ArrowUp'&&(id==='f-bsp'||id==='f-hk'||id==='f-odds')){
     e.preventDefault();
   }else if(e.key==='Enter'){
     e.preventDefault();_focusNext(id);
-  }else if(e.key==='Tab'&&id==='f-bsp'&&!e.shiftKey){
+  }else if(e.key==='Tab'&&(id==='f-bsp'||id==='f-hk')&&!e.shiftKey){
     e.preventDefault();document.getElementById('rb-Win')?.focus();
   }
 }
@@ -2552,7 +2625,7 @@ function saveBet(){
   let promoId=null,nonPromoType=null;
   if(betCat==='promo'){const pName=document.getElementById('f-promo').value.trim();const allP=ls(K.promos,[]);const fp=allP.find(p=>p.name.toLowerCase()===pName.toLowerCase());promoId=fp?fp.id:null;if(!promoId){toast('Promo type not found — check spelling','warn');return}}
   else{nonPromoType=document.getElementById('f-nonpromo-type').value.trim()||'Other'}
-  if(betCat==='non-promo'&&!bsp&&(selResult||'Pending')!=='Pending'){toast('BSP is required for non-promo bets','warn');document.getElementById('f-bsp')?.focus();return}
+  if(betCat==='non-promo'&&!bsp&&(selResult||'Pending')!=='Pending'){toast('BSP is required for non-promo bets','warn');bspBox().focus();return}
   if(!date||!bookieId||!stake||!fixedOdds){toast(bookieId?'Fill date, stake and odds':'Bookie not found — check spelling','warn');return}
   const bad=badNumbers(stake,fixedOdds,bsp,true);if(bad){toast(bad,'warn');return}
   const result=selResult||'Pending';
@@ -2593,7 +2666,7 @@ function editBet(id){
     <td data-l="Type"><input class="inp-sm" type="text" id="ed-type-${esc(id)}" value="${esc(typeVal)}" list="${b.betCategory==='promo'?'promo-datalist':'nonpromo-list'}" autocomplete="off" style="width:100px"></td>
     <td data-l="Stake"><input class="inp-sm" type="number" id="ed-stake-${esc(id)}" value="${esc(b.stake||'')}" style="width:55px"></td>
     <td data-l="Odds"><input class="inp-sm" type="number" id="ed-odds-${esc(id)}" value="${esc(b.fixedOdds||'')}" style="width:50px"></td>
-    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px"></td>
+    <td data-l="BSP"><input class="inp-sm" type="number" id="ed-bsp-${esc(id)}" value="${esc(b.bsp||'')}" style="width:50px">${_hkX&&isHk(b.betCategory,b.nonPromoType)?'<div class="hk-note">Final BSP, no sum here</div>':''}</td>
     <td colspan="3" class="bc-wide"><div class="flex gap-1 items-center flex-wrap" style="gap:6px">${['Win','Loss','Bonus','Void','Pending'].map(rbtn).join('')}</div></td>
     <td class="bc-act"><div class="flex gap-1" style="gap:6px"><button class="btn btn-p btn-xs" onclick="saveEditedBet('${ej(id)}')">Save</button><button class="btn btn-s btn-xs" onclick="renderTodayBets()">Cancel</button><button class="btn btn-d btn-xs" aria-label="Delete this bet" onclick="deleteBet('${ej(id)}')"><i class="ic ic-bin"></i></button></div></td>`;
 }
@@ -2744,7 +2817,7 @@ function renderTodayBets(){
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
   if(!bets.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}
   let _ts=0,_tl=null;
-  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=b.result==='Void'?null:betEV(b,cfg);return`<tr id="bet-row-${esc(b.id)}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center"><input class="inp-sm" type="number" id="bsp-${esc(b.id)}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01"><button class="btn btn-s btn-xs" onclick="saveBSP('${ej(b.id)}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${ej(b.id)}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
+  el.innerHTML=`<table class="bet-cards"><thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th><th>P&L</th><th>EV</th><th>Result</th><th>Quick BSP</th><th></th></tr></thead><tbody>${bets.slice(0,_shown.bets).map(b=>{if(b.bookieId!==_tl){_ts=1-_ts;_tl=b.bookieId;}const rbg=_ts?'background:var(--row-alt)':'';const p=betPnl(b);const ev=b.result==='Void'?null:betEV(b,cfg);return`<tr id="bet-row-${esc(b.id)}" style="${rbg}"><td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td><td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td><td data-l="P&amp;L" class="${clr(p)}">${fmt$(p)}</td><td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td><td>${badge(b.result)}</td><td class="bc-set"><div class="flex gap-2 items-center fw">${hkBox(b,'bsp-'+b.id,`<input class="inp-sm" type="number" id="bsp-${esc(b.id)}" value="${esc(b.bsp||'')}" placeholder="BSP" step="0.01">`)}<button class="btn btn-s btn-xs" onclick="saveBSP('${ej(b.id)}')">Set</button></div></td><td class="bc-act"><button class="btn btn-s btn-xs" onclick="editBet('${ej(b.id)}')">Edit</button></td></tr>`}).join('')}</tbody></table>${moreRows('bets',bets.length)}`;
 }
 
 function renderPendingBets(){
@@ -2760,8 +2833,8 @@ function renderPendingBets(){
     <td class="bc-tick"><input type="checkbox" onchange="toggleBetCheck('${ej(b.id)}')" ${window._sel.has(b.id)?'checked':''} style="cursor:pointer;accent-color:#6366f1;width:15px;height:15px"></td>
     <td>${fmtD(b.date)}</td><td class="bc-name">${esc(bkName(b.bookieId))}</td><td>${esc(betType(b))}</td><td data-l="Stake">${fmt$(b.stake)}</td><td data-l="Odds">${esc(b.fixedOdds||'-')}</td><td data-l="BSP">${esc(b.bsp||'-')}</td>
     <td data-l="EV" class="am">${ev!=null?fmt$(ev):'-'}</td>
-    <td class="bc-wide"><div class="flex gap-1 items-center" style="gap:6px">
-      <input class="inp-sm" type="number" id="sbsp-${esc(b.id)}" placeholder="BSP" step="0.01" style="width:58px">
+    <td class="bc-wide"><div class="flex gap-1 items-center fw" style="gap:6px">
+      ${hkBox(b,'sbsp-'+b.id,`<input class="inp-sm" type="number" id="sbsp-${esc(b.id)}" placeholder="BSP" step="0.01" style="width:58px">`)}
       <button class="btn btn-sm" style="border:2px solid var(--up);color:var(--up);background:color-mix(in srgb,var(--up) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Win',document.getElementById('sbsp-${ej(b.id)}').value)">W</button>
       <button class="btn btn-sm" style="border:2px solid var(--down);color:var(--down);background:color-mix(in srgb,var(--down) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Loss',document.getElementById('sbsp-${ej(b.id)}').value)">L</button>
       ${b.betCategory==='promo'?`<button class="btn btn-sm" style="border:2px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)" onclick="settleBet('${ej(b.id)}','Bonus',document.getElementById('sbsp-${ej(b.id)}').value)">B</button>`:''}
@@ -2813,6 +2886,7 @@ function renderBatchForm(bets){
         <button class="btn btn-d btn-xs" onclick="clearBatch()">Clear</button>
       </div>
     </div>
+    ${_hkX&&hkTypes().length?'<p class="hk-note" style="margin-bottom:10px">Hong Kong racing: leave BSP blank here. You type the original price when you settle the bet.</p>':''}
     <div class="tw"><table id="batch-table">
       <thead><tr><th></th><th>Date</th><th>Bookie</th><th>Type</th><th>Stake</th><th>Odds</th><th>BSP</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
@@ -2875,7 +2949,7 @@ function settleBet(id,result,bspStr){
   if(b.result!=='Pending')return;   // already settled, for example a double tap
   if(result==='Win'&&!(b.fixedOdds>1)){toast('This bet has no odds. Press Edit in Bet History and add them first','warn');return;}
   if(bsp!=null&&bsp<=1){toast('BSP must be more than 1','warn');return;}
-  if(b.betCategory==='non-promo'&&!bsp){toast('BSP is required for non-promo bets','warn');document.getElementById('sbsp-'+id)?.focus();return;}
+  if(b.betCategory==='non-promo'&&!bsp){toast('BSP is required for non-promo bets','warn');(document.getElementById('hk-sbsp-'+id)||document.getElementById('sbsp-'+id))?.focus();return;}
   b.result=result;if(bsp)b.bsp=bsp;b.updatedAt=now();
   ss(K.bets,bets);
   applyBetPnlToBalance(b,1);
@@ -4031,6 +4105,7 @@ function renderSettings(){
     <button class="btn btn-d btn-xs" onclick="removeNPT('${ej(t.id)}')">Remove</button>
   </div>`).join('');
   if(document.getElementById('btypes-list'))document.getElementById('btypes-list').innerHTML=(Array.isArray(btypes)?btypes:[]).map((t,i)=>`<div class="srow"><span style="flex:1;color:var(--tx2);font-size:12px">${esc(t)}</span><button class="btn btn-d btn-xs" onclick="removeBonusType(${i})">Remove</button></div>`).join('');
+  hkLoad();hkSettings();
   document.getElementById('s-offset').value=cfg.profitOffset||0;
   const tt=document.getElementById('theme-toggle');if(tt)tt.checked=document.body.classList.contains('light');
   document.getElementById('s-kelly-bank').value=cfg.kellyBank||0;
