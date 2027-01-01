@@ -28,9 +28,9 @@ for(const sp in SPORT)GAMES[sp]=SPORT[sp].games.map(([away,home,mu],i)=>({id:'de
   players:[0,1,2,3,4,5,6,7,8,9].map(n=>({name:FIRST[(i*5+n*3+sp.length)%16]+' '+LAST[(i*7+n*5+sp.charCodeAt(1))%16],k:[1.1,.95,.8,1.05,.9,.7,.62,.55,.84,.48][n]}))}));
 
 const prices=(ps,o)=>{
-  const out=ps.map(()=>[]),add=(b,vig,sd,t)=>{const sh=gauss()*sd,slow=!SHARP.includes(b)&&rnd()<.0015?.04*(rnd()<.5?1:-1):0;
-    const off=o.off&&o.off[b]===o.i,pull=off?.012+.05*o.slip[b]:0;ps.forEach((p0,i)=>{const p=p0+Math.sign(.5-p0)*Math.min(pull,Math.abs(.5-p0)),q=Math.min(.97,Math.max(.02,p+(i?-1:1)*(sh+slow)*Math.sqrt(p*(1-p))*1.6))*(1+vig),pr=tick(1/q);if(pr>1.01)out[i].push({bookmaker:b,price:pr,read_at:iso(now()-t*1000)})})};
-  for(const b of SOFT)if(o.has?o.has[b]:rnd()<.94)add(b,b==='bet365'?.045:.045+rnd()*.025,.004,10+rnd()*80);
+  const out=ps.map(()=>[]),add=(b,vig,sd,t)=>{const sh=gauss()*sd,slow=!SHARP.includes(b)&&rnd()<.0022?.033*(rnd()<.5?1:-1):0;
+    const off=o.off&&o.off[b]===o.i,pull=off?.006+.048*o.slip[b]:0;ps.forEach((p0,i)=>{const p=p0+Math.sign(.5-p0)*Math.min(pull,Math.abs(.5-p0)),q=Math.min(.97,Math.max(.02,p+(i?-1:1)*(sh+slow)*Math.sqrt(p*(1-p))*1.6))*(1+vig),pr=tick(1/q);if(pr>1.01)out[i].push({bookmaker:b,price:pr,read_at:iso(now()-t*1000)})})};
+  for(const b of SOFT)if(o.has?o.has[b]:rnd()<.94)add(b,b==='bet365'?.045:.045+rnd()*.025,.0035,10+rnd()*80);
   for(const b of SHARP)if(rnd()<(b==='pinnacle'?.97:o.thin?.3:.8))add(b,b==='pinnacle'?.022:.015,.004,5+rnd()*20);
   return out};
 const market=(key,category,sides,ps,o={})=>{const pr=prices(ps,o);return sides.map((x,i)=>({...x,label:(x.player?x.player+' ':'')+x.name,prices:pr[i]}))};
@@ -75,7 +75,7 @@ function placed(){
   return out.filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i)}
 
 const TOUR=[
-  {name:'Everything worth a look',text:'Every sport and every way of making money, in one list. Pick a way to see all of it. Filters work the same everywhere.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
+  {name:'Everything worth a look',text:'Every sport and every way of making money, in one list. Pick a way to see all of it. Filters work the same everywhere. A real day is usually quieter than these made-up prices.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
   {name:"Today's list",text:'Say how much you want to bet today. It picks the best ones, splits the money, and groups them by bookie so you place them in one go.',set:{page:'find',every:true,way:'',list:[],lBud:400,lMix:'both'},tap:['[data-act=list]','[data-act=lfill]']},
   {name:'Value bets',text:'Every price that beats fair. A blue tag means two sharp prices both say so. Tap one for the stake and every other bookie.',set:{page:'find',every:true,way:'value'}},
   {name:'Arbs',text:'Both sides at two bookies, with the stake for each, so you win whoever wins. Change the total stake in Filters.',set:{page:'find',every:true,way:'arbs'}},
@@ -91,7 +91,7 @@ const TOUR=[
   {name:'Find a 2 leg multi at bet365',text:'The finder you have now, with live prices, halves and team totals added.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}}},
   {name:'Same game multi with a bonus bet',text:'Three legs from one game, 5 to 9 odds, ranked by how much of the bonus you keep.',set:{page:'multis',sport:'nba',f:{n:3,lo:5,hi:9,same:true,promo:'bonus',mk:['h2h','spreads','totals','players','more']}}},
   {name:'Inside one multi',text:'Swap a leg, or type the price bet365 really gives you. Log it fills your bet form.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}},tap:['#od-res [data-act=multi]']},
-  {name:'What could this make?',text:'Move the sliders for an average month, a bad month, and the chance of losing. Under it is which ways really hold up.',set:{page:'plan',ptab:'expect',gBets:10,gStake:50,gEdge:4,gHold:50,gOdds:2.4}},
+  {name:'What could this make?',text:'Move the sliders for an average month, a bad month, and the chance of losing. Under it is which ways really hold up.',set:{page:'plan',ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4}},
   {name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}},
   {name:'Phone alerts',text:'A Telegram message when a good bet turns up, so you do not have to sit here refreshing. Try the switch, it does nothing in the preview.',set:{page:'settings',sport:'nba',minEv:2,maxOdds:4}}];
 
