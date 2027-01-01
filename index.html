@@ -1461,7 +1461,7 @@ let _hkX=parseFloat(localStorage.getItem('mb_bsp_times'))||null,_hkAsked=false;
 async function hkLoad(){
   if(_hkAsked)return;_hkAsked=true;
   try{const{data,error}=await supa.rpc('bsp_times');if(error)throw error;const x=parseFloat(data);_hkX=x>0?x:null;
-    if(_hkX)localStorage.setItem('mb_bsp_times',_hkX);else localStorage.removeItem('mb_bsp_times');
+    if(_hkX)localStorage.setItem('mb_bsp_times',_hkX);else{localStorage.removeItem('mb_bsp_times');_hkAsked=false}
     if(hkIds().length){drawHk();renderTodayBets();renderPendingBets()}hkSettings();
   }catch(e){_hkAsked=false}
 }
@@ -1470,7 +1470,9 @@ function hkTypes(){const ids=hkIds();return ids.length?ls(K.npt,[]).filter(t=>id
 function isHk(cat,type){const n=String(type||'').trim().toLowerCase();return cat==='non-promo'&&!!n&&hkTypes().some(t=>t.name.trim().toLowerCase()===n)}
 const hkTimes=v=>Math.round(v*_hkX*100+1e-6)/100;
 const hkSumText=v=>`${v.toFixed(2)} × ${_hkX} = ${hkTimes(v).toFixed(2)}`;
-const HK_OFF="The sum couldn't load, so the BSP is saved exactly as you type it.";
+const HK_OFF="The Hong Kong sum hasn't loaded yet. You can save the bet as pending, and add the price once it has.";
+// True when a BSP was typed for a picked type but the number isn't here. Saving it would pass an original price off as the final BSP.
+function hkWait(cat,type,typed){if(_hkX||!typed||!isHk(cat,type))return false;toast("The Hong Kong sum hasn't loaded, so this BSP wasn't saved. Try again in a moment",'warn');hkLoad();return true}
 function hkPick(id,on){
   const ids=hkIds().filter(x=>x!==id);if(on&&id)ids.push(id);
   const s=ls(K.settings,DEF_SETTINGS);s.hkTypes=ids;ss(K.settings,s);hkSettings();
@@ -2625,6 +2627,7 @@ function saveBet(){
   let promoId=null,nonPromoType=null;
   if(betCat==='promo'){const pName=document.getElementById('f-promo').value.trim();const allP=ls(K.promos,[]);const fp=allP.find(p=>p.name.toLowerCase()===pName.toLowerCase());promoId=fp?fp.id:null;if(!promoId){toast('Promo type not found — check spelling','warn');return}}
   else{nonPromoType=document.getElementById('f-nonpromo-type').value.trim()||'Other'}
+  if(hkWait(betCat,nonPromoType,bsp))return;
   if(betCat==='non-promo'&&!bsp&&(selResult||'Pending')!=='Pending'){toast('BSP is required for non-promo bets','warn');bspBox().focus();return}
   if(!date||!bookieId||!stake||!fixedOdds){toast(bookieId?'Fill date, stake and odds':'Bookie not found — check spelling','warn');return}
   const bad=badNumbers(stake,fixedOdds,bsp,true);if(bad){toast(bad,'warn');return}
@@ -2945,6 +2948,7 @@ function settleBet(id,result,bspStr){
   const bets=ls(K.bets,[]);const b=bets.find(x=>x.id===id);if(!b)return;
   const bspFromParam=bspStr?parseFloat(bspStr):null;
   const bspFromEl=document.getElementById('sbsp-'+id)?.value?parseFloat(document.getElementById('sbsp-'+id).value):null;
+  if(hkWait(b.betCategory,b.nonPromoType,bspFromParam||bspFromEl))return;
   const bsp=bspFromParam||bspFromEl||b.bsp||null;
   if(b.result!=='Pending')return;   // already settled, for example a double tap
   if(result==='Win'&&!(b.fixedOdds>1)){toast('This bet has no odds. Press Edit in Bet History and add them first','warn');return;}
@@ -2965,6 +2969,7 @@ function saveBSP(id){
   const v=parseFloat(document.getElementById('bsp-'+id).value);
   if(!v){toast('Enter BSP','warn');return}
   const bets=ls(K.bets,[]);const b=bets.find(x=>x.id===id);
+  if(b&&hkWait(b.betCategory,b.nonPromoType,v!==b.bsp))return;
   if(b){b.bsp=v;b.updatedAt=now();ss(K.bets,bets);toast('BSP saved');renderTodayBets()}
 }
 
