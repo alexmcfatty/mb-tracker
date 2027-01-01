@@ -1790,7 +1790,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else maybeTour();return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=2';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=3';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }
