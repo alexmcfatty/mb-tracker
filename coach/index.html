@@ -280,8 +280,8 @@ html,#main>.content{overflow-x:clip}#auth-wrap.checking :is(.a-in,.auth-box),#au
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=14">
-<script src="/keyboard.js?v=4"></script>
+<link rel="stylesheet" href="/look.css?v=15">
+<script src="/keyboard.js?v=5"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
@@ -1141,7 +1141,17 @@ function withSplitTypes(all){
   };
   return all.map(b=>{const t=b.sourceType==='split'?typeOf(b,0):b.sourceType;return t===b.sourceType?b:{...b,sourceType:t}});
 }
+// One person's odd save must never stop everyone else's from showing. Theirs opens empty with a warning instead
 function buildStudent(row,authEmail){
+  try{return _buildStudent(row,authEmail);}catch(e){
+    console.warn('Unreadable save:',row.user_id,e);
+    const st=row.data&&row.data.settings||{},s=_buildStudent({...row,data:{settings:{email:typeof st.email==='string'?st.email:null,checkpoint:+st.checkpoint||1}}},authEmail);
+    s.unreadable=true;
+    s.flags=[{sev:'red',icon:'⚠️',key:'⚠️_unreadable',title:'This save could not be read',desc:'The numbers here are blank because something in their saved data is the wrong shape. Nothing has been changed or deleted. Open their app to check it.'}];
+    return s;
+  }
+}
+function _buildStudent(row,authEmail){
   const d=row.data||{};
   const settings=d.settings||{};
   const bets=(d.bets||[]).filter(b=>!b.deleted);
@@ -1826,7 +1836,7 @@ function _auditBlock(r){
   const row=(l,t)=>`<div><b>${l}:</b> ${escL(t)}</div>`;
   return`<div style="margin-top:8px"><div><b>Week of ${d}</b> · done ${new Date(r.done_at).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</div>
     ${a.last_goal?row('Last goal',a.last_goal+': '+String(a.last_how||'').toLowerCase()):''}
-    ${(Array.isArray(a.slips)?a.slips:[]).map(s=>`<div>• ${escL(s.t)}${s.why?'. They said: '+escL(s.why):''}</div>`).join('')||'<div>• Nothing slipped that the app could see</div>'}
+    ${(Array.isArray(a.slips)?a.slips:[]).filter(Boolean).map(s=>`<div>• ${escL(s.t)}${s.why?'. They said: '+escL(s.why):''}</div>`).join('')||'<div>• Nothing slipped that the app could see</div>'}
     ${n(a.missed)?row('Promos they missed',n(a.missed)):''}${n(a.expired)?row('Bonus bets that ran out',n(a.expired)):''}
     ${Array.isArray(a.fine)&&a.fine.length?row('Marked as fine',a.fine.join(', ')):''}${row('Goal',a.goal||'None')}</div>`;
 }
@@ -3371,6 +3381,6 @@ document.getElementById('pipemodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 <script src="/coach/payments.js?v=2"></script>
-<script src="/promos.js?v=3"></script>
+<script src="/promos.js?v=4"></script>
 </body>
 </html>

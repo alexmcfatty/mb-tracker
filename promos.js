@@ -49,7 +49,7 @@ button.pr-bk{border:0;background:none;padding:0;font-family:inherit;text-align:l
 .bk-stars{color:#e0a100;letter-spacing:1px;white-space:nowrap}.bk-stars i{font-style:normal;color:var(--tx4);opacity:.45}.id-grid{border-collapse:collapse;width:100%;font-size:13px}.id-grid th,.id-grid td{padding:7px 4px;text-align:center;border-top:1px solid var(--line)}.id-grid thead th{border:0}.id-grid tbody th{text-align:left;font-weight:600;white-space:nowrap}.id-grid td span{color:var(--tx4)}
 .bk-row{border-bottom:1px solid var(--line)}.bk-row>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 0;cursor:pointer;list-style:none;font-size:15px}.bk-row>summary::-webkit-details-marker{display:none}.bk-row>summary>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .bk-in{padding:0 0 14px}.bk-in h4{margin:14px 0 4px;font-size:13px;font-weight:800;color:var(--tx)}.bk-in p{margin:0;font-size:14px;line-height:1.55;color:var(--tx2);white-space:pre-line;overflow-wrap:anywhere}.bk-tag{display:inline-block;margin:3px 6px 0 0;padding:2px 8px;border-radius:99px;background:var(--soft2);color:var(--tx2);font-size:11.5px;font-weight:600}.bk-tag.todo{background:#e0a10026;color:var(--tx)}
-#pr-find{font-size:16px;margin-top:2px}
+#pr-find{font-size:16px;margin-top:2px}.bk-rate.sug button.on{color:transparent;-webkit-text-stroke:1.4px #e0a100}.bk-start .bk-item{align-items:center;flex-wrap:nowrap}.bk-start .bk-open{flex:1 1 90px;display:flex;align-items:center;cursor:default}.bk-start .bk-found p{margin-top:6px}.bk-start [data-ok=live]{flex:1 1 240px;min-height:46px}@media(max-width:430px){.bk-start .bk-rate button{width:33px}}@media(min-width:700px){.bk-start [data-ok=live]{flex:0 1 300px}}.bk-no{display:inline-block!important;min-width:26px;color:var(--tx4);font-weight:700}
 .bk-item{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.bk-open{flex:1 1 150px;min-width:0;min-height:44px;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer;overflow-wrap:anywhere}.bk-open>span{display:block}
 .bk-rate{display:flex;flex-shrink:0}.bk-rate button{width:36px;height:44px;padding:0;border:0;background:none;color:var(--tx4);opacity:.45;font-size:23px;line-height:1;cursor:pointer}.bk-rate button.on{color:#e0a100;opacity:1}
 .bk-filt{display:flex;gap:7px;overflow-x:auto;padding:12px 0 6px;scrollbar-width:none}.bk-filt button{flex-shrink:0;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--tx3);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}.bk-filt button[aria-pressed=true]{background:var(--main);color:var(--on-main);border-color:transparent}
@@ -213,17 +213,16 @@ function student(){
   const tp=$('today-promos'),dateKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
   const times=p=>{const m=p.promo.match(/^(\d+) ?x /i);return m?Math.max(1,Math.min(99,+m[1])):1};
   const ticks=()=>{try{const t=JSON.parse(localStorage.getItem('mb_today_'+user));if(t&&t.d===dateKey())return t.n}catch(er){}return{}};
-  const logBtn=p=>typeof window.logPromo==='function'?`<button type="button" class="btn btn-s btn-sm" style="margin-top:9px" data-log="${e(p.id)}" aria-label="Log ${e(p.bookie+' '+p.promo)}">Log</button>`:'';
   function drawToday(){
     const now=todayNo(),m=new Date().getMonth()+1,full=TEACH.includes(now);
     // An everyday promo isn't news on a quiet day, so only ones that run on particular days count as a main one
     const here=user?list.filter(p=>p.days.includes(now)&&inSeason(p,m)&&(full||p.days.length<6)).sort(byEv):[];
     tp.hidden=!here.length;if(!here.length){tp.innerHTML='';return}
     if(!full){
-      tp.innerHTML=`<div class="pd-quiet"><div><h3>${FULL[now-1]}'s main promo${here.length>1?'s':''}</h3>${here.slice(0,2).map(p=>`<p><b>${e(p.bookie)}</b> ${e(p.promo)}${p.sport?', '+e(p.sport):''}${p.app_only?' (app only)':''}</p>`).join('')}</div>${here.length===1?logBtn(here[0]):''}<button type="button" class="btn btn-s btn-sm" data-all="1">See all</button></div>`;return}
+      tp.innerHTML=`<div class="pd-quiet"><div><h3>${FULL[now-1]}'s main promo${here.length>1?'s':''}</h3>${here.slice(0,2).map(p=>`<p><b>${e(p.bookie)}</b> ${e(p.promo)}${p.sport?', '+e(p.sport):''}${p.app_only?' (app only)':''}</p>`).join('')}</div><button type="button" class="btn btn-s btn-sm" data-all="1">See all</button></div>`;return}
     const n=ticks(),have=mine(),got=p=>Math.min(times(p),n[p.id]||0),known=new Set(books.map(b=>canon(b.name)));
     const line=p=>{const t=times(p),g=got(p),name=e(p.bookie+' '+p.promo),tags=[p.sport,p.app_only&&'App only',p.max_stake&&'Max $'+p.max_stake].filter(Boolean);
-      return`<div class="pd-row${g>=t?' all':''}"><div class="pr-main">${known.has(canon(p.bookie))?`<button type="button" class="pr-bk" data-bk="${e(canon(p.bookie))}">${e(p.bookie)}</button>`:`<span class="pr-bk">${e(p.bookie)}</span>`}<b>${e(t>1?p.promo.replace(/^\d+ ?x /i,'').replace(/^./,c=>c.toUpperCase()):p.promo)}</b>${tags.length?`<div class="pr-tags">${tags.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${p.note?`<div class="pr-note">${e(p.note)}</div>`:''}${logBtn(p)}</div><div class="pd-acts">${t>1
+      return`<div class="pd-row${g>=t?' all':''}"><div class="pr-main">${known.has(canon(p.bookie))?`<button type="button" class="pr-bk" data-bk="${e(canon(p.bookie))}">${e(p.bookie)}</button>`:`<span class="pr-bk">${e(p.bookie)}</span>`}<b>${e(t>1?p.promo.replace(/^\d+ ?x /i,'').replace(/^./,c=>c.toUpperCase()):p.promo)}</b>${tags.length?`<div class="pr-tags">${tags.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${p.note?`<div class="pr-note">${e(p.note)}</div>`:''}</div><div class="pd-acts">${t>1
         ?`<button type="button" data-t="${e(p.id)}" data-by="-1" aria-label="One less: ${name}"${g?'':' disabled'}>−</button><span class="pd-n" aria-live="polite">${g} of ${t}</span><button type="button" data-t="${e(p.id)}" data-by="1" aria-label="Used one: ${name}"${g<t?'':' disabled'}>+</button>`
         :`<button type="button" data-t="${e(p.id)}" data-by="${g?-1:1}" aria-pressed="${!!g}" aria-label="Done: ${name}">✓</button>`}</div></div>`};
     const yours=here.filter(p=>have.has(canon(p.bookie))),rest=here.filter(p=>!have.has(canon(p.bookie)));
@@ -236,8 +235,7 @@ function student(){
     const b=ev.target.closest('button');if(!b)return;
     if(b.dataset.all)return open(TEACH.includes(todayNo())?'list':'day');
     if(b.dataset.bk){open('list');const d=modal.querySelector(`details[data-bk="${b.dataset.bk}"]`);if(d){d.open=true;d.scrollIntoView({block:'start'})}return}
-    const p=list.find(x=>x.id===(b.dataset.t||b.dataset.log));if(!p)return;
-    if(b.dataset.log)return window.logPromo({bookie:p.bookie,promo:p.promo});
+    const p=list.find(x=>x.id===b.dataset.t);if(!p)return;
     const n=ticks(),by=+b.dataset.by;n[p.id]=Math.max(0,Math.min(times(p),(n[p.id]||0)+by));
     try{localStorage.setItem('mb_today_'+user,JSON.stringify({d:dateKey(),n}))}catch(er){return toast('No room on this device to keep your ticks','warn')}
     drawToday();
@@ -263,7 +261,7 @@ function student(){
 
 // ── Coach dashboard ──────────────────────────────────────────────────────────
 function coach(){
-  let list=[],form=null,was='',books=[],found={},tab='bookies',filt='todo',bf=null;
+  let list=[],form=null,was='',books=[],found={},tab='bookies',filt='start',pick={},bf=null;
   const body=()=>$('pr-coach');
   const fail=er=>toast('Not saved: '+er.message,'err');
   async function who(){const{data}=await supa.auth.getSession();return data.session&&data.session.user.email||null}
@@ -278,7 +276,7 @@ function coach(){
       <textarea id="pr-words" placeholder="Bet365 app normally has a 2 leg free hit on a Monday on NFL"></textarea>
       <button class="btn btn-p" id="pr-add" style="margin-top:10px">Add to the list</button>
       <div class="msub" style="margin-top:10px">New ones stay hidden until you show them to students.</div><div id="pr-list"></div></div>`;$('bk-find').oninput=drawBooks;showTab()}
-    const[{data,error},b,r]=await Promise.all([supa.from('promo_routine').select(COLS+',source').order('bookie'),supa.from('bookies').select(BCOLS+',sort').order('sort').order('name'),supa.from('bookie_research').select('bookie_id,found,sources')]);
+    const[{data,error},b,r]=await Promise.all([supa.from('promo_routine').select(COLS+',source').order('bookie'),supa.from('bookies').select(BCOLS+',sort').order('sort').order('name'),supa.from('bookie_research').select('*')]);
     loadIdeas();
     if(b.error)$('bk-list').innerHTML=`<div class="pr-empty">The list didn't load. Check your signal, then open this tab again.</div>`;
     else{books=b.data||[];found={};(r.data||[]).forEach(x=>found[x.bookie_id]=x)}
@@ -394,12 +392,35 @@ function coach(){
   // ── The bookie list ──
   const TXT=['why','has','signup','care'],LBL={why:'Why join',has:'What it has: deposit matches, bonus offers',signup:'How to sign up',care:'How to look after the account'};
   const rate=(b,big)=>`<div class="bk-rate" role="group" aria-label="Stars for ${e(b.name)}">${[1,2,3,4,5].map(n=>`<button type="button" ${big?'data-star':`data-rate="${b.id}" data-n`}="${n}" class="${n<=(b.stars||0)?'on':''}" aria-label="${n} star${n>1?'s':''}" aria-pressed="${n===b.stars}">★</button>`).join('')}</div>`;
-  const FILT=[['todo','To fill in',b=>!b.checked_at&&b.status!=='closed'],['done','Filled in',b=>!!b.checked_at],['live','Students see',b=>b.live],['closed','Closed',b=>b.status==='closed'],['all','All',()=>true]];
+  // Start here: the few bookies most of the promo value comes from, each with a suggested rating to say yes to or change.
+  // The suggestion is ours and only coaches see it. Once a coach has set the stars or saved the bookie, theirs stands.
+  const top=b=>(found[b.id]||{}).rank>0,starting=b=>top(b)&&!b.checked_at&&b.status!=='closed';
+  const FILT=[['start','Start here',starting],['todo','To fill in',b=>!b.checked_at&&b.status!=='closed'],['done','Filled in',b=>!!b.checked_at],['live','Students see',b=>b.live],['closed','Closed',b=>b.status==='closed'],['all','All',()=>true]];
   const inFilt=()=>books.filter(FILT.find(f=>f[0]===filt)[2]);
+  function startCard(b){
+    const r=found[b.id],mine=b.stars,n=pick[b.id]||mine||r.sug_stars,st=`${n} star${n>1?'s':''}`,t=[['Why join',b.why],['What it has',b.has],['How to sign up',b.signup],['How to look after the account',b.care]].filter(x=>x[1]);
+    return`<div class="pr-card bk-start" data-card="${b.id}"><div class="bk-item" style="border:0;padding:8px 0 0"><div class="bk-open"><span class="bk-no">${r.rank}</span>${e(b.name)}</div><div class="bk-rate${mine||pick[b.id]?'':' sug'}" role="group" aria-label="Stars for ${e(b.name)}">${[1,2,3,4,5].map(i=>`<button type="button" data-pick="${i}" class="${i<=n?'on':''}" aria-label="${i} star${i>1?'s':''}" aria-pressed="${i===n}">★</button>`).join('')}</div></div>
+      <div class="pr-note" style="margin:2px 0 0">${mine?`<b>A coach gave it ${mine} star${mine>1?'s':''}.</b>`:`<b>Suggested: ${r.sug_stars} star${r.sug_stars>1?'s':''}.</b> ${e(r.sug_why)}`}</div><div class="pr-off" style="display:block">${e(r.worth)}</div>
+      ${t.length?`<details class="bk-found" open style="margin:10px 0 0"><summary>What students would read (draft)</summary>${t.map(([h,x])=>`<p><b>${h}</b>\n${e(x)}</p>`).join('')}</details>`:''}
+      <div class="pr-acts" style="margin-bottom:14px"><button class="btn btn-p btn-sm" data-ok="live" >Yes, ${st}. Show students</button><button class="btn btn-s btn-sm" data-ok="hide">Yes, keep hidden</button><button class="btn btn-s btn-sm" data-words="1">Change the words</button></div></div>`;
+  }
+  async function startTap(b){
+    const id=b.closest('[data-card]').dataset.card,x=books.find(y=>y.id===id);
+    if(b.dataset.pick){pick[id]=+b.dataset.pick;const c=b.closest('[data-card]'),o=c.querySelector('details').open;c.outerHTML=startCard(x);const d=document.querySelector(`[data-card="${id}"]`);d.querySelector('details').open=o;return d.querySelector(`[data-pick="${b.dataset.pick}"]`).focus({preventScroll:true})}
+    const n=pick[id]||x.stars||found[id].sug_stars;
+    if(b.dataset.words)return openBookie({...x,stars:n});
+    const row={stars:n,live:b.dataset.ok==='live',checked_at:new Date().toISOString()},all=b.parentElement.querySelectorAll('button');all.forEach(y=>y.disabled=true);
+    if(!await patch(row,id))return all.forEach(y=>y.disabled=false);
+    Object.assign(x,row);delete pick[id];drawBooks();toast(row.live?x.name+' saved. Students can see it':x.name+' saved. Students can\'t see it yet');
+  }
   function drawBooks(){
+    if(filt==='start'&&!books.some(starting))filt='todo';
     const at=$('bk-filt').scrollLeft;
-    $('bk-filt').innerHTML=FILT.map(([k,l,f])=>`<button data-filt="${k}" aria-pressed="${k===filt}">${l} ${books.filter(f).length}</button>`).join('');$('bk-filt').scrollLeft=at;
+    $('bk-filt').innerHTML=FILT.filter(([k,,f])=>k!=='start'||books.some(f)).map(([k,l,f])=>`<button data-filt="${k}" aria-pressed="${k===filt}">${l} ${books.filter(f).length}</button>`).join('');$('bk-filt').scrollLeft=at;
     const typed=$('bk-find').value.trim(),q=canon(typed),hit=typed?books.filter(b=>b.name.toLowerCase().includes(typed.toLowerCase())||q&&canon(b.name).includes(q)):inFilt();
+    if(filt==='start'&&!typed){
+      const tops=books.filter(top),left=hit.length;
+      $('bk-list').innerHTML=`<div class="msub" style="margin:12px 0 0">These ${tops.length} bookies are where most of the promo value your students logged in 2026 came from, biggest first. ${left} to go. The rest can wait.</div>`+hit.sort((a,b)=>found[a.id].rank-found[b.id].rank).map(startCard).join('');return}
     $('bk-list').innerHTML=hit.map(b=>{
       const tags=[b.live&&'Students see it',b.status==='closed'&&'Closed',b.status==='unsure'&&'Not sure it\'s open'].filter(Boolean).map(t=>`<span class="bk-tag">${t}</span>`).join('')+(b.checked_at?'':'<span class="bk-tag todo">Not checked</span>');
       return`<div class="bk-item"><button class="bk-open" data-bk="${b.id}">${e(b.name)}<span>${tags}</span></button>${b.general?'':rate(b)}</div>`}).join('')||`<div class="pr-empty">${typed?'No bookie by that name.':filt==='todo'&&books.length?'All filled in.':'None here.'}</div>`;
@@ -478,7 +499,7 @@ function coach(){
     if(ok){
       bf.id=id;bf.stale=false;const by=await who();
       if(bf.add.length){const{error}=await supa.from('promo_routine').insert(bf.add.map(p=>({...p,bookie:v.name,live:v.live,updated_by:by}))).select('id');if(error){ok=false;fail({message:'the bookie saved, but not its promos. '+error.message})}else bf.add=[]}
-      const todo=b.dataset.save==='next'?books.filter(FILT[0][2]):[],at=todo.findIndex(x=>x.id===id),next=ok&&todo.filter(x=>x.id!==id)[Math.max(0,at)%Math.max(1,todo.length-(at>-1))];
+      const todo=b.dataset.save==='next'?books.filter(FILT[1][2]):[],at=todo.findIndex(x=>x.id===id),next=ok&&todo.filter(x=>x.id!==id)[Math.max(0,at)%Math.max(1,todo.length-(at>-1))];
       await load();
       if(ok){bf=null;$('bk-words').value='';if(next){openBookie(books.find(x=>x.id===next.id)||next);toast('Saved. Next: '+next.name)}else{$('bk-form').classList.remove('open');toast(v.live?'Saved. Students can see it':'Saved. Students can\'t see it yet')}return}
     }
@@ -502,6 +523,7 @@ function coach(){
     const b=ev.target.closest('#pr-coach button,#bf-promos button');if(!b||b.dataset.drop)return;
     if(b.dataset.tab){tab=b.dataset.tab;return showTab()}
     if(b.dataset.yes||b.dataset.no||b.dataset.chg||b.dataset.back)return answer(b);
+    if(b.closest('[data-card]'))return startTap(b);
     if(b.dataset.filt){filt=b.dataset.filt;$('bk-find').value='';return drawBooks()}
     if(b.id==='bk-sort')return fromWords();
     if(b.dataset.new)return openBookie({name:$('bk-find').value.trim().slice(0,40)});

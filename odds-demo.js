@@ -24,7 +24,7 @@ const now=()=>Date.now(),iso=t=>new Date(t).toISOString(),tick=o=>o<5?Math.round
 
 // every game gets a fixed story (who is better, who plays), and each look at it gets slightly moved prices
 const GAMES={};
-for(const sp in SPORT)GAMES[sp]=SPORT[sp].games.map(([away,home,mu],i)=>({id:'demo'+sp+i,away,home,mu,total:Math.round((SPORT[sp].total*(1+gauss()*.03))*2)/2,start:now()+(1.4+i*2.3+(sp==='nfl'?20:0))*3600000,
+for(const sp in SPORT)GAMES[sp]=SPORT[sp].games.map(([away,home,mu],i)=>({id:'demo'+sp+i,away,home,mu,total:Math.round((SPORT[sp].total*(1+gauss()*.03))*2)/2,start:Math.ceil((now()+(1.4+i*2.3+(sp==='nfl'?20:0))*3600000)/1800000)*1800000,
   players:[0,1,2,3,4,5,6,7,8,9].map(n=>({name:FIRST[(i*5+n*3+sp.length)%16]+' '+LAST[(i*7+n*5+sp.charCodeAt(1))%16],k:[1.1,.95,.8,1.05,.9,.7,.62,.55,.84,.48][n]}))}));
 
 const prices=(ps,o)=>{
@@ -66,7 +66,7 @@ function promos(){
 function pickem(sp){
   const out=[];for(const g of GAMES[sp]||[])for(const p of g.players)for(const st of Object.keys(STATS[sp]||{}).filter(k=>WORDS[k])){
     const m=meanOf(sp,g,p,st),L=Math.max(.5,Math.floor(m)+.5),boost=rnd(),over=1-cdf((L-m)/Math.max(.7,m*STATS[sp][st][1]));if(Math.abs(over-.5)>.05)continue;
-    out.push({id:'pk'+out.length,bookmaker:'dabble',sport:sp,event_id:g.id,event_name:name(g),home:g.home,away:g.away,commence_time:iso(g.start),player:p.name,team:'',stat:WORDS[st],line:L,sides:[{label:'More',price:null,payout_factor:boost>.9?1.15:1,type:boost>.9?'boosted':'standard'},{label:'Less',price:null,payout_factor:boost<.1?.85:1,type:boost<.1?'shielded':'standard'}]})}
+    out.push({id:'pk'+out.length,bookmaker:'dabble',sport:sp,event_id:g.id,event_name:name(g),home:g.home,away:g.away,commence_time:iso(g.start),player:p.name,team:'',stat:WORDS[st],line:L,sides:[{label:'More',price:null,payout_factor:boost>.9?1.05:1,type:boost>.9?'boosted':'standard'},{label:'Less',price:null,payout_factor:boost<.1?.85:1,type:boost<.1?'shielded':'standard'}]})}
   return out}
 // bets "logged" over the last few weeks, some still waiting for a closing price
 function placed(){
@@ -74,26 +74,26 @@ function placed(){
     out.push({id:(done?'old'+i:g.id+(wait?'':'x'))+'|h2h||||'+g.home,eid:g.id+(wait?'':'x'),sport:sp,start:iso(wait?g.start:now()-(i-3)*7*3600000),book:pickOf(['bet365','sportsbet','tab','ladbrokes','dabble','pointsbet']),odds:win&&!done?tick(1/cdf(g.mu/SPORT[sp].sm)):o,name:win?g.home+' to win':p.name+' '+st,keys:['h2h'],...(done?{clv:.014+gauss()*.035}:{})})}
   return out.filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i)}
 
-const TOUR=[
-  {name:'Everything worth a look',text:'Every sport and every way of making money, in one list. Pick a way to see all of it. One set of filters covers the lot. A real day is usually quieter than these made-up prices.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
+const TOUR=[ // the short tour first. The ones marked extra are only in its menu
+  {name:'Everything worth a look',text:'Each card says what to bet, where, and what it makes. Tap Arbs or Value bets to see just those. A real day is quieter than this.',set:{page:'find',every:true,way:'',book:'',betMk:'',hours:24,minEv:2,maxOdds:4,agree:0,sort:'best',total:100}},
   {name:"Today's list",text:'Say how much you want to bet today. It picks the best ones, splits the money, and groups them by bookie so you place them in one go.',set:{page:'find',every:true,way:'',list:[],lBud:400,lMix:'both',lBook:'',lCash:0},tap:['[data-act=list]','[data-act=lfill]']},
   {name:'Value bets',text:'Every price that beats fair. A blue tag means two sharp prices both say so. Tap one for the stake and every other bookie.',set:{page:'find',every:true,way:'value'}},
   {name:'Arbs',text:'Both sides at two bookies, with the stake for each, so you win whoever wins. Change the total stake in Filters.',set:{page:'find',every:true,way:'arbs'}},
-  {name:'Easier lines',text:'Most bookies have 26.5 and one has 24.5 at the same price. This finds them and says which side it helps.',set:{page:'find',every:true,way:'lines'}},
-  {name:'Boosts',text:'bet365 boosts, by how much they were really boosted. Green ones are big enough to matter.',set:{page:'find',every:true,way:'boosts'}},
-  {name:"Dabble Pick'em",text:'The best legs on the board, checked against what other bookies think.',set:{page:'find',every:true,way:'pickem'}},
-  {name:'Middles',text:'Two lines with a gap between them. Most cost a little, and both bets win when it lands in the gap.',set:{page:'find',every:true,way:'middles'}},
   {name:'Cash in a bonus bet',text:'Say what you have and where. It finds the pair of bets that keeps the most of it, whoever wins.',set:{page:'promos',every:true,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pMine:0}},
-  {name:'Bonus back if it loses',text:'The same for the other kinds of offer: bonus back, odds boosts, and deposit turnover.',set:{page:'promos',every:true,pT:'lossback',pBook:'sportsbet',pAmt:50,pLo:1.8,pMine:0}},
   {name:'Every bookie on one screen',text:'One row for each game, one column for each bookie. Green beats fair. Amber is a different line. Swipe the table for more.',set:{page:'games',sport:'nba',market:'spreads',cv:'all',cg:'',book:''}},
-  {name:'Every player, every bookie',text:'Pick a stat, then a game. Tap any price to open that player.',set:{page:'games',sport:'nba',market:'players',stat:'player_points',cv:'all',cg:0,book:''}},
   {name:'One player up close',text:'The best price each side, every bookie on this line, and anyone on a different line underneath.',set:{page:'games',sport:'nba',market:'players',stat:'player_points',cv:'all',cg:0,book:''},tap:['.od-board td.diff button,.od-board td button']},
   {name:'Find a 2 leg multi at bet365',text:'The finder you have now, with live prices, halves and team totals added.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}}},
-  {name:'Same game multi with a bonus bet',text:'Three legs from one game, 5 to 9 odds, ranked by how much of the bonus you keep.',set:{page:'multis',sport:'nba',f:{n:3,lo:5,hi:9,same:true,promo:'bonus',mk:['h2h','spreads','totals','players','more']}}},
-  {name:'Inside one multi',text:'Swap a leg, or type the price bet365 really gives you. Log it fills your bet form.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}},tap:['#od-res [data-act=multi]']},
   {name:'What could this make?',text:'Move the sliders for an average month, a bad month, and the chance of losing. Under it is which ways really hold up.',set:{page:'plan',ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4}},
-  {name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}},
-  {name:'Phone alerts',text:'A Telegram message when a good bet turns up, so you do not have to sit here refreshing. Try the switch, it does nothing in the preview.',set:{page:'settings',sport:'nba',minEv:2,maxOdds:4}}];
+  {name:'Phone alerts',text:'A Telegram message when a good bet turns up, so you do not have to sit here refreshing. Try the switch, it does nothing in the preview.',set:{page:'settings',sport:'nba',minEv:2,maxOdds:4}},
+  {extra:1,name:'Easier lines',text:'Most bookies have 26.5 and one has 24.5 at the same price. This finds them and says which side it helps.',set:{page:'find',every:true,way:'lines'}},
+  {extra:1,name:'Boosts',text:'How much each price went up, and a rough guess at what is left after the bookie takes its cut.',set:{page:'find',every:true,way:'boosts'}},
+  {extra:1,name:"Dabble Pick'em",text:'The best 3 legs to enter together at Dabble, then every other good one.',set:{page:'find',every:true,way:'pickem'}},
+  {extra:1,name:'Middles',text:'Two lines with a gap between them. Most cost a little, and both bets win when it lands in the gap.',set:{page:'find',every:true,way:'middles'}},
+  {extra:1,name:'Bonus back if it loses',text:'The same for the other kinds of offer: bonus back, odds boosts, and deposit turnover.',set:{page:'promos',every:true,pT:'lossback',pBook:'sportsbet',pAmt:50,pLo:1.8,pMine:0}},
+  {extra:1,name:'Every player, every bookie',text:'Pick a stat, then a game. Tap any price to open that player.',set:{page:'games',sport:'nba',market:'players',stat:'player_points',cv:'all',cg:0,book:''}},
+  {extra:1,name:'Same game multi with a bonus bet',text:'Three legs from one game, 5 to 9 odds, ranked by how much of the bonus you keep.',set:{page:'multis',sport:'nba',f:{n:3,lo:5,hi:9,same:true,promo:'bonus',mk:['h2h','spreads','totals','players','more']}}},
+  {extra:1,name:'Inside one multi',text:'Swap a leg, or type the price bet365 really gives you. Log it fills your bet form.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}},tap:['#od-res [data-act=multi]']},
+  {extra:1,name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}}];
 
 root.oddsDemo=h=>{
   const mem={_placed:placed()};let watch={on:false,sports:['nba','nfl'],every:10};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
