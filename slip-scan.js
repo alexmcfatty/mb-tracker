@@ -130,23 +130,28 @@ function needs(b){
 // (Alex's rule), and the next bonus bet in the list takes the next oldest. With none left, the bet is only labelled.
 const unused=(b,x)=>!x.deleted&&x.result==='Pending'&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&!x.backOdds&&!x.fixedOdds;
 function bonusFor(b){
-  const ahead=bets.filter(x=>x.id<b.id&&x.cat==='bonus'&&!skipped(x)&&x.photo.acct===b.photo.acct&&+x.stake===+b.stake&&(x.touched?x.on:!spent(x))).length;
+  const ahead=bets.filter(x=>x.id<b.id&&x.cat==='bonus'&&!skipped(x)&&x.photo.acct===b.photo.acct&&+x.stake===+b.stake&&(x.touched?x.on:!twin(x))).length;
   return ls(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
 }
 // The same bonus bet photographed again: its odds are already on a bonus
-const spent=b=>ls(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&(!x.notes||!b.sel||squash(x.notes).includes(squash(b.sel))));
+const spent=b=>ls(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&Math.abs(Date.now()-Date.parse(x.updatedAt||x.createdAt))<30*864e5);
 function bonusName(x){
   const from=x.parentBetId&&ls(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(ls(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
   return['Got '+new Date(x.createdAt).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}),x.sourceType==='deposit_match'?'Deposit match':promo,x.notes||(from&&from.notes)].filter(Boolean).join(' · ').slice(0,90);
 }
 const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
 const alike=(a,b)=>+a.stake===+b.stake&&+a.odds===+b.odds;
+// The same bet: same account, stake and odds, and the same runner. A name can be read two ways, so race and number count too.
+const sameRun=(x,b)=>x.race&&b.race&&x.race!==b.race?false:squash(x.sel)===squash(b.sel)||!!(x.no&&x.race&&x.no===b.no&&squash(x.track)===squash(b.track));
+// A note typed by hand may not name the runner, so only a note this scanner wrote can show that it was a different bet
+const sameNote=(t,b)=>!t||!b.sel||!t.includes(' · ')||squash(t).includes(squash(b.sel))||!!(b.no&&b.race&&t.startsWith(b.no+'. ')&&squash(t).includes(squash(b.track+'R'+b.race)));
+// Anything that looks like a repeat starts unticked. The student can still tick it.
 function twin(b){
   if(!b.photo.acct)return'';
+  const early=bets.find(x=>x.id<b.id&&!(x.touched&&!x.on)&&!skipped(x)&&x.photo.acct===b.photo.acct&&(x.cat==='bonus')===(b.cat==='bonus')&&alike(x,b)&&(x.undated||b.undated||x.date===b.date)&&sameRun(x,b));
+  if(early)return early.photo===b.photo?'In this photo twice':'Already in this list, from another photo';
   if(b.cat==='bonus')return spent(b)?'Looks already logged':'';
-  const early=bets.find(x=>x.id<b.id&&x.on&&!skipped(x)&&x.photo!==b.photo&&x.photo.acct===b.photo.acct&&alike(x,b)&&squash(x.sel)===squash(b.sel)&&x.race===b.race);
-  if(early)return'Already in this list, from another photo';
-  const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&(!x.notes||!b.sel||squash(x.notes).includes(squash(b.sel))));
+  const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&sameNote(x.notes,b));
   return was?'Looks already logged':'';
 }
 // A bonus bet with no unused bonus to go on is only labelled
@@ -210,7 +215,7 @@ function group(p){
     const un=mine.filter(b=>b.undated&&!skipped(b));
     if(un.length){const d=un.every(b=>!b.noDate&&b.date===un[0].date)?un[0].date:'',dd=[[today(),'Today'],[dayBefore(),'Yesterday']];
       body=`<div class="sl-when"><span>The photo doesn't show the day. Which day ${un.length===1?'is this bet':'are these'} for?</span><div class="sl-seg" role="group">${dd.map(([v,t])=>`<button type="button" data-day="${v}" aria-pressed="${d===v}">${t}</button>`).join('')}</div><input type="date" data-k="day" aria-label="Another day" value="${esc(d)}"></div>`}
-    body+=mine.map(b=>b.skip?`<div class="sl-bet off"><p class="sl-p">${esc(b.sel)}: ${esc(b.skip)} slips aren't supported yet. Log it by hand.</p></div>`:card(b)).join('');
+    body+=mine.map(b=>b.skip?`<div class="sl-bet off"><p class="sl-p">${esc(b.sel)}: ${kindOf(b.skip)?'this one looks like '+esc(b.skip)+', so scan it in its own photo.':esc(b.skip)+' slips aren\'t supported yet. Log it by hand.'}</p></div>`:card(b)).join('');
   }
   return`<section class="sl-photo" data-p="${n-1}"><div class="sl-head">${p.url?`<button type="button" class="sl-pic" data-act="zoom" aria-label="See photo ${n}"><img src="${p.url}" alt=""></button>`:''}<div>${head}</div></div>${body}</section>`;
 }
