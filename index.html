@@ -997,7 +997,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <h3 id="del-bonus-h">Why are you removing this bonus?</h3>
     <div id="del-bonus-info" style="font-size:13px;color:var(--tx3);margin-bottom:14px"></div>
     <button type="button" class="btn btn-p" id="del-bonus-used" style="width:100%" onclick="dropBonus(true)">I used it but won't log it</button>
-    <div style="font-size:12px;color:var(--tx3);margin:6px 0 16px">Still counts in your EV. Nothing is added to your profit.</div>
+    <div style="font-size:12px;color:var(--tx3);margin:6px 0 16px">Still counts in your EV<span id="del-bonus-less"></span>. Nothing is added to your profit.</div>
     <button type="button" class="btn btn-s" id="del-bonus-wrong" style="width:100%;color:var(--down)" onclick="dropBonus(false)">It was added by mistake</button>
     <div style="font-size:12px;color:var(--tx3);margin:6px 0 16px">Removed completely, like it was never there.</div>
     <button type="button" class="btn btn-s" style="width:100%" id="del-bonus-keep" onclick="closeDelBonus()">Keep it</button>
@@ -1360,7 +1360,9 @@ function depositRate(){const cfg={...DEF_SETTINGS,...ls(K.settings,{})};return(c
 function bonWhen(b){if(!b.result||b.result==='Pending')return b.createdAt;if(b.settledAt)return b.settledAt;return b.updatedAt&&new Date(b.updatedAt)>new Date(b.createdAt)?b.updatedAt:b.createdAt}
 // Call before updatedAt changes. Reopening a bonus and settling it again the same day is a correction, so it keeps its day
 function settledNow(b){return b.settledAt&&b.reopenedAt&&_localDay(b.reopenedAt)===today()?b.settledAt:now()}
-function depositEV(bonuses,rate){return bonuses.reduce((s,b)=>s+(b.sourceType==='deposit_match'?b.bonusAmount*rate:0),0)}
+// One marked not logged has no result to go on, so to be safe it counts at 5 points under the rate. Keep the same as coach/index.html
+function depositVal(b,rate){return b.sourceType!=='deposit_match'?0:(+b.bonusAmount||0)*(b.notLogged&&b.result==='Cleared'?Math.max(0,rate-.05):rate)}
+function depositEV(bonuses,rate){return bonuses.reduce((s,b)=>s+depositVal(b,rate),0)}
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SUPA_URL='https://ncqdxovhzjvdoruoookj.supabase.co';
@@ -2030,10 +2032,9 @@ function askCheckpoint(){
 // rate, because EV already counts them. The range is what the odds alone would throw up about 2 times in 3 (1x) or 19 in 20 (2x).
 function luckOf(bets,bonuses,extR){
   const done=bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void'&&b.fixedOdds>1&&b.stake>0);
-  const face=f=>bonuses.filter(f).reduce((s,b)=>s+(+b.bonusAmount||0),0);
   const r=(extR||0)/100;
-  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+face(b=>b.result==='Pending'||b.result==='Cleared')*r;   // no result to go on, so worth what a bonus usually is: neither good nor bad luck
-  const ev=done.reduce((s,b)=>s+(betEV(b)||0),0)+face(b=>b.sourceType==='deposit_match')*r;
+  const got=done.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending').reduce((s,b)=>s+bonusPnl(b),0)+bonuses.filter(b=>b.result==='Pending'||b.result==='Cleared').reduce((s,b)=>s+(b.sourceType==='deposit_match'?depositVal(b,r):(+b.bonusAmount||0)*r),0);   // no result to go on, so worth what a bonus usually is: neither good nor bad luck
+  const ev=done.reduce((s,b)=>s+(betEV(b)||0),0)+depositEV(bonuses,r);
   const sd=Math.sqrt(done.reduce((s,b)=>{const p=Math.min(.95,1/(b.bsp>1?b.bsp:b.fixedOdds));return s+(b.stake*b.fixedOdds)**2*p*(1-p)},0));
   return{n:done.length,diff:got-ev,sd};
 }
@@ -2929,6 +2930,7 @@ function askDelBonus(ids,why,info){
   _delBonus=ids;const many=ids.length>1,set=(i,t)=>{document.getElementById(i).textContent=t};
   set('del-bonus-h',why);set('del-bonus-info',info);set('del-bonus-used',`I used ${many?'them':'it'} but won't log ${many?'them':'it'}`);
   set('del-bonus-wrong',many?'They were added by mistake':'It was added by mistake');set('del-bonus-keep',many?'Keep them':'Keep it');
+  const dm=activeBonuses().filter(b=>ids.includes(b.id)&&b.sourceType==='deposit_match').length;set('del-bonus-less',dm?`, ${dm<ids.length?'with deposit matches ':''}at 5% under your BTO to be safe`:'');
   document.getElementById('del-bonus-modal').classList.add('open');document.getElementById('del-bonus-used').focus();
 }
 function closeDelBonus(){document.getElementById('del-bonus-modal').classList.remove('open');_delBonus=null}
@@ -4867,7 +4869,7 @@ function _agentLiveContext(){
   const weekStart=new Date(now);weekStart.setDate(now.getDate()-dayOfWeek);weekStart.setHours(0,0,0,0);
   const weekBets=nonVoid.filter(b=>new Date(b.date)>=weekStart);
   const weekDM=bonuses.filter(b=>b.sourceType==='deposit_match'&&b.createdAt&&new Date(b.createdAt)>=weekStart);
-  const weekEV=weekBets.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+weekDM.reduce((s,b)=>s+b.bonusAmount*depositRate(),0);
+  const weekEV=weekBets.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+depositEV(weekDM,depositRate());
   const weekPnl=weekBets.reduce((s,b)=>s+betPnl(b),0)+bonuses.filter(b=>b.result!=='Pending'&&new Date(bonWhen(b))>=weekStart).reduce((s,b)=>s+bonusPnl(b),0);
   const weekPromoCount=weekBets.filter(b=>b.betCategory==='promo').length;
   const weekNpCount=weekBets.filter(b=>b.betCategory==='non-promo').length;
