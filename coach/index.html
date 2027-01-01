@@ -1061,7 +1061,7 @@ function buildStudent(row,authEmail){
   // Valued at the student's own rate on other bonuses, the same sum as Total EV in their app
   const _dmBase=btoBase.filter(b=>b.sourceType!=='deposit_match'),_dmFace=_dmBase.reduce((s,b)=>s+(parseFloat(b.bonusAmount)||0),0);
   const _dmExtR=((_dmFace>0?_dmBase.reduce((s,b)=>s+_bonPnl(b),0)/_dmFace*100:0)||settings.extractionRate||83)/100;
-  totalEV+=bonuses.filter(b=>b.sourceType==='deposit_match'&&!b._before).reduce((s,b)=>s+(parseFloat(b.bonusAmount)||0)*_dmExtR,0);
+  totalEV+=bonuses.reduce((s,b)=>s+_depositVal(b,_dmExtR),0);
 
   const settled=nonVoid.filter(b=>b.result&&b.result!=='Pending');
   const pending=bets.filter(b=>b.result==='Pending');
@@ -1084,6 +1084,8 @@ function buildStudent(row,authEmail){
   return studentObj;
 }
 
+// What a deposit match adds to EV. One marked not logged counts at 5 points under the rate, to be safe. Same as depositVal in their app
+function _depositVal(b,rate){return b.sourceType!=='deposit_match'||b._before?0:(parseFloat(b.bonusAmount)||0)*(b.notLogged&&b.result==='Cleared'?Math.max(0,rate-.05):rate)}
 function buildMonthly(bets,bonuses,adj,evs,dmRate){
   const dates=bets.map(b=>b.date).filter(Boolean).concat(bonuses.map(b=>b.createdAt).filter(Boolean));
   if(!dates.length)return[];
@@ -1100,7 +1102,7 @@ function buildMonthly(bets,bonuses,adj,evs,dmRate){
     const bonP=mn.reduce((s,b)=>s+_bonPnl(b),0);
     const adjP=ma.reduce((s,a)=>s+(parseFloat(a.amount)||0),0);
     const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>s+evs.get(b),0)
-      +mAll.reduce((s,b)=>s+(b.sourceType==='deposit_match'&&!b._before?(parseFloat(b.bonusAmount)||0)*dmRate:0),0);
+      +mAll.reduce((s,b)=>s+_depositVal(b,dmRate),0);
     const turnover=mb.filter(b=>b.result!=='Void'&&b.result!=='Pending').reduce((s,b)=>s+(b.stake||0),0);
     const total=cashP+bonP+adjP;cum+=total;
     const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
