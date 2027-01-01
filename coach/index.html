@@ -239,6 +239,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
   .lwrap.cards .c-name{font-size:15px}.lwrap.cards .lstat-sel{font-size:13px;min-height:38px;padding:7px 10px}
   #view-leads tr{display:grid;grid-template-columns:minmax(0,1fr) auto}
   #view-leads .c-name{order:-2}#view-leads .c-status{order:-1}#view-leads .c-contact{grid-column:1/-1;color:var(--tx2)}#view-leads .c-date{order:2;text-align:right;color:var(--tx5);font-size:12px}#view-leads .c-src{order:1;color:var(--tx4);font-size:12px}
+  #view-leads .c-name .free-st{min-width:0!important;margin-right:-130px}#view-leads .c-name .free-st>.btn{margin-top:4px}
   #view-leads .c-call,#view-leads .c-notes{grid-column:1/-1;order:3;max-width:none}
   #view-pipeline tr{display:flex;flex-wrap:wrap}
   #view-pipeline .c-name{flex:1 1 60%}#view-pipeline .c-prog{order:0;text-align:right;min-width:64px}#view-pipeline td:not(.c-name):not(.c-prog){order:3}
@@ -265,7 +266,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=3">
+<link rel="stylesheet" href="/look.css?v=4">
 <script src="/keyboard.js?v=2" defer></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
@@ -965,7 +966,7 @@ function computeFlags(s){
   const settled=s.bets.filter(b=>b.result&&b.result!=='Pending'&&b.result!=='Void').length;
   if(pending>10&&settled>0&&pending/settled>0.3)flags.push({sev:'warn',icon:'⏳',title:`${pending} unresolved pending bets`,desc:`High number of pending bets suggests the student isn't regularly logging results. P&L and EV may be incomplete.`});
 
-  if(s.bookies.filter(b=>b.active).length<3&&settled>20)flags.push({sev:'warn',icon:'📋',title:`Only ${s.bookies.filter(b=>b.active).length} active bookies`,desc:`Limited bookies — could indicate gubbing or early stage. Check if they're opening new accounts.`});
+  if(s.bookies.filter(b=>b.active).length<3&&settled>20)flags.push({sev:'warn',icon:'📋',key:'📋_Only '+s.bookies.filter(b=>b.active).length+' active bookies',title:`Only ${s.bookies.filter(b=>b.active).length} active ${s.bookies.filter(b=>b.active).length===1?'bookie':'bookies'}`,desc:`Limited bookies — could indicate gubbing or early stage. Check if they're opening new accounts.`});
 
   const badBookies=s.bookieBreakdown.filter(b=>b.cashPnl+b.bonPnl<-200);
   if(badBookies.length)flags.push({sev:'warn',icon:'🔴',title:`${badBookies.length} bookie${badBookies.length>1?'s':''} significantly in the red`,desc:`${badBookies.map(b=>`${b.name} (${fmt$0(b.cashPnl+b.bonPnl)})`).join(', ')} — check if still getting value there.`});
@@ -2428,7 +2429,7 @@ function freeStageHtml(l){
   const days=st.p.lastActive?Math.floor((Date.now()-new Date(st.p.lastActive))/86400000):null;
   const seen=days===null?'':days<=0?'active today':days===1?'active yesterday':'quiet '+days+' days';
   const bar=[1,2,3,4].map(i=>`<i style="display:inline-block;width:14px;height:6px;border-radius:6px;margin-right:3px;background:${i<=st.n?'var(--g)':'var(--soft2)'}"></i>`).join('');
-  return`<div style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${st.label}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
+  return`<div class="free-st" style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${st.label}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
     <br><button class="btn btn-s btn-xs" onclick="event.stopPropagation();copyNudge('${l.id}')">Copy message</button></div>`;
 }
 async function copyNudge(id){
