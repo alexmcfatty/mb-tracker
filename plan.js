@@ -38,19 +38,19 @@ function build(d){
     if(!bookies.length)items.push({k:'Track',t:'Add your bookies',d:'Put in the bookies you have joined. It makes logging a bet quick.',mins:2,btn:'Add',go:'goBookies()'});
     const next=(d.prac||[]).find(t=>!t.done);
     if(next)items.push({k:'Learn',t:'Practice: '+next.name,d:next.desc+'. Made-up money, so nothing can go wrong.',mins:5,btn:'Practice',go:"planPractice('"+next.id+"')"});
-    items.push({k:'Track',t:'Log your first bet once it is placed',d:'Your coach tells you which bet comes first. Put it in here straight after you place it.',mins:1,btn:'Log Bet',go:"showTab('logbet')"});
+    items.push({k:'Track',t:'After your first bet, log it here',d:'Wait for your coach to tell you which bet comes first. Then put it in here straight after you place it.',mins:1,btn:'Log Bet',go:"showTab('logbet')"});
     return finish({...head,hello:'Welcome. Three small steps to get going.',items,info,starter:true});
   }
 
   // ── Back after time away ──
   const last=[...bets.map(b=>b.date||dayOf(b.createdAt)),...bonuses.map(b=>dayOf(b.settledAt||b.createdAt))].filter(x=>x&&x<=today).sort().pop();
   const away=last?gap(last,today):0,back=away>=14;
-  if(back)head.hello='Welcome back. Your last bet was '+away+' days ago. Start at the top: tidy up first, then ease back in.';
+  if(back)head.hello='Welcome back. No rush. Start at the top: tidy up first, then ease back in.';
 
   // The student's own conversion rate once there is enough to go on; before that, the 70% that is the least to accept
   const fin=bonuses.filter(b=>(b.result==='Win'||b.result==='Loss')&&b.sourceType!=='deposit_match'),face=sum(fin,b=>b.bonusAmount);
   const own=face>0?sum(fin,d.bonusPnl)/face:0,mine=fin.length>=10&&own>=.4&&own<=.9,rate=mine?own:.7;
-  const rateTxt=mine?'your usual '+Math.round(own*100)+'%':'70%, the least to accept';
+  const rateTxt=mine?'you usually keep '+Math.round(own*100)+'% of a bonus bet':'if you keep 70%, the lowest to accept';
 
   // ── Bets that need a result ──
   const betDay=b=>{const c=dayOf(b.createdAt);return (b.date||'')>c?b.date:(c||today)};
@@ -69,26 +69,26 @@ function build(d){
   const gone=unused.filter(x=>x.left!=null&&x.left<0).sort((x,y)=>x.left-y.left);
   const rest=unused.filter(x=>!soon.includes(x)&&!gone.includes(x)).sort((x,y)=>(x.left==null?99:x.left)-(y.left==null?99:y.left)||y.age-x.age);
   // Laying needs money in the exchange. Only said when the tracker has a Betfair figure and it is small next to the bonus
-  const bfNote=list=>{const big=Math.max(0,...list.map(x=>x.amt));return cfg.bonusTurnoverMethod!=='nolay'&&d.bfFree!=null&&list.length&&d.bfFree<big*2?' You have '+usd(Math.max(0,d.bfFree))+' free in Betfair, so check the liability fits before you bet.':''};
+  const bfNote=list=>{const big=Math.max(0,...list.map(x=>x.amt));return cfg.bonusTurnoverMethod!=='nolay'&&d.bfFree!=null&&list.length&&d.bfFree<big*2?' You have '+usd(Math.max(0,d.bfFree))+' in Betfair. Check that is enough to cover the lay before you bet.':''};
   const bonusMins=n=>Math.min(30,n*10);
   let urgent=null,check=null,cash=null;
   if(soon.length){
     const f=soon[0],tot=sum(soon,x=>x.amt),when=byWhen(addDays(today,f.left),today);
     urgent={k:'Place',hot:true,t:soon.length===1?'Use your '+usd(f.amt)+' '+f.bk+' bonus bet '+when:'Use '+soon.length+' bonus bets before they run out ('+usd(tot)+')',
       d:(soon.length===1?'':'The first to go is '+f.bk+' '+usd(f.amt)+', '+when+'. ')+'Logged '+ago(f.age)+'. '+f.bk+' bonus bets usually last '+plural(f.life,'day')+', so check the exact date in your account.'+bfNote(soon),
-      mins:bonusMins(soon.length),worth:tot*rate,note:'at '+rateTxt,btn:'Open',go:"showTab('bonuses')"};
+      mins:bonusMins(soon.length),worth:tot*rate,note:rateTxt,btn:'Use it',go:"showTab('bonuses')"};
   }
   if(gone.length){
     const f=gone[0],tot=sum(gone,x=>x.amt);
     check={k:'Track',t:gone.length===1?'Check your '+usd(f.amt)+' '+f.bk+' bonus bet is still there':'Check '+gone.length+' bonus bets that may have run out ('+usd(tot)+')',
       d:f.bk+' bonus bets usually last '+plural(f.life,'day')+', and '+(gone.length===1?'this one':'the oldest')+' was logged '+ago(f.age)+'. Look in your '+f.bk+' account. If it is still there, use it today. If it is gone, tell your coach so your numbers stay right.',
-      mins:2*gone.length,btn:'Open',go:"showTab('bonuses')"};
+      mins:2*gone.length,btn:'Check it',go:"showTab('bonuses')"};
   }
   if(rest.length){
     const f=rest[0],tot=sum(rest,x=>x.amt);
-    cash={k:'Place',t:usd(tot)+' in '+plural(rest.length,'bonus bet')+' to turn into cash',
-      d:(f.left!=null?'The first to run out is '+f.bk+', '+byWhen(addDays(today,f.left),today)+'.':f.age>=4?'The oldest is '+f.bk+', from '+ago(f.age)+'. Check in your '+f.bk+' account when it runs out.':'Check in your bookie account when '+(rest.length===1?'it runs':'they run')+' out.')+bfNote(rest),
-      mins:bonusMins(rest.length),worth:tot*rate,note:'at '+rateTxt,btn:'Open',go:"showTab('bonuses')"};
+    cash={k:'Place',t:rest.length===1?'Use your '+usd(f.amt)+' '+f.bk+' bonus bet':rest.length+' bonus bets to use ('+usd(tot)+')',
+      d:(f.left!=null?'The first to run out is '+f.bk+', '+byWhen(addDays(today,f.left),today)+'.':f.age>=4?'The oldest is '+f.bk+', from '+ago(f.age)+'. Look in your '+f.bk+' account for the date it runs out.':'Look in your bookie account for the date '+(rest.length===1?'it runs':'they run')+' out.')+bfNote(rest),
+      mins:bonusMins(rest.length),worth:tot*rate,note:rateTxt,btn:'Use it',go:"showTab('bonuses')"};
   }
   if(placed.length){
     const late=placed.filter(b=>b.createdAt&&since(dayOf(b.updatedAt||b.createdAt))>=2);
@@ -115,18 +115,19 @@ function build(d){
     const left=habit?Math.max(0,habit.ev-doneEv):0,leftN=habit?Math.max(0,habit.n-done.length):0;
     const caught=habit&&done.length>=habit.n;
     const first=[...yours].sort((a,b)=>known.has(kind(b.promo))-known.has(kind(a.promo))).slice(0,2).map(p=>p.bookie+' '+p.promo.toLowerCase());
-    let txt=yours.length?(yours.length>2?first.join(', ')+' and '+(yours.length-2)+' more':and(first))+'.':'No promo list from your coach today, so check the promo pages of your bookies.';
-    if(habit)txt+=' On your last '+habit.days+' '+FULL[wd]+'s with bets you logged about '+plural(habit.n,'promo bet')+(habit.ev>=1?' worth about '+usd(habit.ev)+' EV':'')+'.';
+    const usualTxt=habit?' Your usual '+FULL[wd]+' is about '+plural(habit.n,'promo bet')+'.':'';
+    let txt=yours.length?(yours.length>2?first.join(', ')+' and '+(yours.length-2)+' more':and(first))+'.':'No promo list from your coach today. If you want to bet, check your bookies\' promo pages.';
+    txt+=usualTxt;
     if(done.length)txt+=' You have logged '+done.length+' so far today.';
-    if(beginner&&yours.length)txt+=' Only do the ones your checkpoint has got to.';
-    else if(fresh.length&&!cfg.cpDone)txt+=' '+(fresh.length===1?fresh[0].bookie+' '+fresh[0].promo.toLowerCase()+' is a kind you have not logged before':fresh.length+' are kinds you have not logged before')+': ask your coach before you try a new one.';
+    if(beginner&&yours.length)txt+=' Only do the ones your coach has shown you.';
+    else if(fresh.length&&!cfg.cpDone)txt+=' '+(fresh.length===1?fresh[0].bookie+' '+fresh[0].promo.toLowerCase()+' is new to you. Ask your coach before trying it.':fresh.length+' are new to you. Ask your coach before trying those.');
     if(back)txt+=' Start with one you have done before.';
-    short.slice(0,2).forEach(s=>txt+=' '+s.bk+' has '+usd(s.bal)+' in it, under your usual '+usd(s.st)+' bet.');
-    if(allShort)txt+=' Only top up if that is already in your plan.';
+    short.slice(0,2).forEach(s=>txt+=' '+s.bk+' only has '+usd(s.bal)+' in it.');
+    if(short.length)txt+=' Only top up if that is already in your plan.';
     if(caught)info.push({t:FULL[wd]+"'s promos: "+done.length+' logged',d:'That is about your usual '+FULL[wd]+'. Anything more is a bonus.'});
     else promo={k:'Find',t:yours.length?FULL[wd]+"'s promos: "+yours.length+' at your bookies':FULL[wd]+' is one of your usual betting days',d:txt,
-      mins:habit?to5(leftN*3):Math.min(15,5*Math.max(1,yours.length)),minsTxt:habit?'':'about 5 min each',worth:habit&&!beginner&&!allShort&&left>=1?left:0,note:'going by your own '+FULL[wd]+'s',
-      btn:'See',go:d.promos&&yours.length?'planPromos()':"showTab('logbet')"};
+      mins:habit?to5(leftN*3):Math.min(15,5*Math.max(1,yours.length)),minsTxt:habit?'':'5 min each',worth:habit&&!beginner&&!allShort&&left>=1?left:0,note:'your usual '+FULL[wd]+(done.length?', less what is logged':''),
+      btn:yours.length?'See promos':'Log Bet',go:d.promos&&yours.length?'planPromos()':"showTab('logbet')"};
   }
   // The next day with something on, for a quiet day
   let nextUp='';
@@ -138,7 +139,7 @@ function build(d){
   if(offers.length){
     const o=offers[0],bk=o.bookie||'A bookie',money=[o.deposit!=null?'deposit $'+o.deposit:'',o.bonus!=null?'get a $'+o.bonus+' bonus':''].filter(Boolean).join(', ');
     offer={k:'Find',t:bk+' deposit offer'+(o.expires?' ends '+byWhen(o.expires,today).replace(/^by /,''):'')+(offers.length>1?', and '+(offers.length-1)+' more':''),
-      d:(money?money[0].toUpperCase()+money.slice(1)+'. ':'')+'A heads up only: check it is a bookie your checkpoint uses before you put money in.',mins:5,btn:'Open',go:"showTab('bonuses')"};
+      d:(money?money[0].toUpperCase()+money.slice(1)+'. ':'')+'Just a heads up. You don\'t have to take it. Ask your coach before you put money in.',mins:5,btn:'Look',go:"showTab('bonuses')"};
   }
 
   // ── Non-promos behind, same rule and words as before ──
@@ -147,7 +148,7 @@ function build(d){
     const at=new Map();bets.filter(b=>b.result!=='Void').forEach(b=>{const l=at.get(b.bookieId);l?l.push(b):at.set(b.bookieId,[b])});
     const behind=bookies.map(k=>{const x=at.get(k.id)||[],p=x.filter(b=>b.betCategory==='promo').length,n=x.filter(b=>b.betCategory==='non-promo').length;
       return{k,gap:p-n,ok:!p||n/p>=0.95,live:x.some(b=>b.date&&since(b.date)<=14)}}).filter(r=>!r.ok&&r.live).sort((x,y)=>y.gap-x.gap);
-    if(behind.length)behindRow={k:'Place',t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'.',mins:5,btn:'Log one',go:"nextGo('log','non-promo')"};
+    if(behind.length)behindRow={k:'Place',t:'Place a non-promo at '+(behind[0].k.alias||behind[0].k.name),d:'It is '+behind[0].gap+' behind its promos'+(behind.length>1?', and '+plural(behind.length-1,'other bookie')+(behind.length===2?' is':' are')+' behind too':'')+'. One today is enough.',mins:5,btn:'Log one',go:"nextGo('log','non-promo')"};
   }
   const noBsp=bets.filter(b=>b.betCategory==='non-promo'&&!b.bsp&&b.result!=='Pending'&&b.result!=='Void'&&b.date&&since(b.date)<=14);
   if(noBsp.length)bsp={k:'Track',t:plural(noBsp.length,'non-promo')+' missing a BSP',d:'Without it the bet counts as no EV.',mins:Math.min(10,noBsp.length),btn:'Add',go:"nextGo('history','non-promo')"};
@@ -162,7 +163,7 @@ function build(d){
 
   // In order: what runs out first, then what makes the numbers right, then today's chances, then the rest.
   // After time away the tidying comes before any new bet.
-  const order=back?[settle,check,urgent,cash,audit,promo,offer,behindRow,bsp]:[urgent,settle,check,audit,promo,offer,cash,behindRow,bsp,learn];
+  const order=back?[settle,check,urgent,cash,audit,promo,offer,behindRow,bsp]:[urgent,settle,check,promo,audit,offer,cash,behindRow,bsp,learn];
   order.filter(Boolean).forEach(x=>items.push(x));
   return finish({...head,items,info,nextUp,back});
 }
@@ -191,20 +192,22 @@ async function loadOffers(uid){
     if(error||!uid)return;offers=data||[];offersFor=uid;if(typeof queueNext==='function')queueNext()}catch(e){}
 }
 const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const time=x=>x.mins?'<span>'+(x.minsTxt||(x.mins<60?'about '+x.mins+' min':'about '+(Math.round(x.mins/30)/2)+' hr'))+'</span>':'';
+const hrs=m=>{const h=Math.round(m/30)/2;return h+(h===1?' hour':' hours')};
+const time=x=>x.mins?'<span>'+(x.minsTxt||(x.mins<60?x.mins+' min':hrs(x.mins)))+'</span>':'';
 // The rows for To do. canAct is false for a coach looking at a student's app without Edit on.
 function html(p,canAct){
   const SHOW=4,fold=p.items.length>SHOW+1;   // a short list first: the rest waits behind one tap
-  const top=p.quiet?'':[p.mins?(fold?'All '+p.items.length+': about ':'About ')+(p.mins<60?p.mins+' minutes':(Math.round(p.mins/30)/2)+' hours'):'',p.worth>=1?'worth about '+usd(p.worth)+' EV':''].filter(Boolean).join(', ');
+  const first=fold?p.items.slice(0,SHOW):p.items,later=fold?p.items.slice(SHOW):[],m1=sum(first,x=>x.mins),w1=sum(first,x=>x.worth),m2=sum(later,x=>x.mins);
+  const top=p.quiet?'':[m1?(fold?'First '+SHOW+': about ':'About ')+(m1<60?m1+' minutes':hrs(m1)):'',w1>=1?'worth about '+usd(w1)+' on average':''].filter(Boolean).join(', ');
   let h=`<div class="pl-head"><h3>Today's plan</h3><p>${e(p.day)}${top?'<br><b>'+e(top)+'</b>':''}</p></div>`;
   if(p.hello)h+=`<div class="pl-hello">${e(p.hello)}</div>`;
   if(p.quiet)h+=`<div class="pl-quiet"><b>Nothing worth doing today</b>No bets waiting on a result and no bonus bets to use. ${e(p.nextUp||'Enjoy the day off.')}</div>`;
-  const one=(x,i)=>`<div class="pl-row${x.hot?' hot':''}"><i>${i+1}</i><div class="pl-txt"><small>${e(x.k)}</small><b>${e(x.t)}</b><p>${e(x.d)}</p><div class="pl-act"><div class="pl-tags">${time(x)}${x.worth>=1?`<span class="v">about ${usd(x.worth)} EV</span><em>${e(x.note||'')}</em>`:''}</div>${canAct?`<button class="btn ${i?'btn-s':'btn-p'} btn-sm" onclick="${x.go}">${e(x.btn)}</button>`:''}</div></div></div>`;
+  const one=(x,i)=>`<div class="pl-row${x.hot?' hot':''}"><i>${i+1}</i><div class="pl-txt"><small>${e(x.k)}</small><b>${e(x.t)}</b><p>${e(x.d)}</p><div class="pl-act"><div class="pl-tags">${time(x)}${x.worth>=1?`<span class="v">about ${usd(x.worth)} on average</span><em>${e(x.note||'')}</em>`:''}</div>${canAct?`<button class="btn ${i?'btn-s':'btn-p'} btn-sm" onclick="${x.go}">${e(x.btn)}</button>`:''}</div></div></div>`;
   h+=p.items.slice(0,fold?SHOW:99).map(one).join('');
-  if(fold)h+=`<details class="pl-more"><summary>${p.items.length-SHOW} more if you have time</summary>${p.items.slice(SHOW).map((x,i)=>one(x,i+SHOW)).join('')}</details>`;
+  if(fold)h+=`<details class="pl-more"><summary>${p.items.length-SHOW} more if you have time${m2?' (about '+(m2<60?m2+' min':hrs(m2))+')':''}</summary>${p.items.slice(SHOW).map((x,i)=>one(x,i+SHOW)).join('')}</details>`;
   h+=p.info.map(x=>`<div class="pl-row wait"><i>·</i><div class="pl-txt"><b>${e(x.t)}</b><p>${e(x.d)}</p></div></div>`).join('');
   if(!p.quiet&&!p.starter&&p.nextUp)h+=`<div class="pl-next">${e(p.nextUp)}</div>`;
-  if(p.worth>=1)h+='<div class="pl-foot">EV is what these are worth on average, going by your own numbers. It is not a promise for today. Only bet what your checkpoint and your balances allow.</div>';
+  if(p.worth>=1)h+='<div class="pl-foot">The dollar figures are averages over many bets, going by your own numbers. They are not a promise for today. Only bet what your checkpoint and the money already in your accounts allow.</div>';
   return h;
 }
 // Today's promos are the card at the top of Home, where they are ticked off
@@ -220,7 +223,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pl-txt b{display:block;font-size:15px;line-height:1.35;color:var(--tx)}.pl-txt p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--tx3)}
 .pl-act{display:flex;align-items:flex-end;gap:10px;margin-top:10px}.pl-tags{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pl-tags span{padding:3px 10px;border-radius:99px;background:var(--soft2);color:var(--tx2);font-size:12px;font-weight:700}
 .pl-tags .v{background:#22b86626;color:#22b866}body.light .pl-tags .v{color:#12783f}.pl-tags em{font-style:normal;font-size:12px;color:var(--tx4)}
-.pl-row .btn{flex:0 0 auto;width:auto;min-width:84px;padding:10px 16px}
+.pl-row .btn{flex:0 0 auto;width:auto;min-width:84px;min-height:44px;padding:10px 18px;border-radius:99px}
 .pl-more>summary{padding:14px 0;font-size:14px;font-weight:700;color:var(--tx);cursor:pointer;border-bottom:1px solid var(--line)}.pl-more[open]>summary{color:var(--tx3)}
 .pl-next{padding:13px 0 0;font-size:13.5px;color:var(--tx3)}.pl-foot{margin-top:12px;font-size:12px;line-height:1.5;color:var(--tx4)}
 .pl-rest{margin-top:6px;border-top:1px solid var(--line)}.pl-row:last-child{border-bottom:0}
