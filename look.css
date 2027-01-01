@@ -299,7 +299,10 @@ table,.import-preview table{font-size:12.5px}.badge{font-size:11.5px}.btn-xs{fon
 }
 @media(min-width:681px) and (max-width:1380px){#auth-nav .auth-user{display:none}}
 /* Long lists: rows off the screen are only drawn as you reach them, so a tab with hundreds of bets opens faster */
-@media(max-width:680px){.bet-cards tbody tr:not(.bc-edit){content-visibility:auto;contain-intrinsic-size:auto 125px}#tab-dashboard .bet-cards tbody tr{contain-intrinsic-size:auto 74px!important}.bh-cards tbody tr{contain-intrinsic-size:auto 160px!important}.lwrap.cards tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px}}
+@media(max-width:680px){.bet-cards tbody tr:not(.bc-edit){content-visibility:auto;contain-intrinsic-size:auto 125px}#tab-dashboard .bet-cards tbody tr{contain-intrinsic-size:auto 74px!important}.bh-cards tbody tr{contain-intrinsic-size:auto 160px!important}.lwrap.cards tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px}#balances-list>*{content-visibility:auto;contain-intrinsic-size:auto 150px}}
+/* Android reads through every box on the page after a change, and a skipped row makes it lay the page out again for each one.
+   So the first rows on Log Bet, which all have boxes, are drawn straight away. iPhones don't do this. */
+@supports not (-webkit-touch-callout:none){@media(max-width:680px){#tab-logbet .bet-cards tbody tr:nth-child(-n+45){content-visibility:visible}}}
 /* Light mode: small coloured words on a tint of the same colour need a deeper shade to read */
 body.light .pay-chip{filter:brightness(.8)}body.light .bw{color:#0a6338}body.light .bl2{color:#a81d14}body.light .bp{color:#0d48c4}
 /* Writing boxes grow with what's in them, so nothing is cut off halfway through a line */

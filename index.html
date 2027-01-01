@@ -1389,11 +1389,17 @@ const DEF_SETTINGS={extractionRate:83,triggerRate:23,promoEvPct:8,profitOffset:0
 function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)}
 function now(){return new Date().toISOString()}
 function ls(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch{return fb}}
+// The same list as ls(), but only read again when it has changed, because reading thousands of bets for every sum is slow.
+// For showing things only: everything here shares one copy, so never change a record that came from it. To change one, use ls() and ss().
+const _peeked={};
+function peek(k,fb){const raw=localStorage.getItem(k);let c=_peeked[k];if(!c||c.raw!==raw){let v=null;try{v=JSON.parse(raw)}catch{}c=_peeked[k]={raw,v}}return c.v||fb}
 function ss(k,v){localStorage.setItem(k,JSON.stringify(v));_noteChange(k);scheduleSync()}
 // The student's own date, not UTC: in Australia UTC is still yesterday until mid-morning
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 // One shared date formatter: making a new one for every row is slow with thousands of bets
 const _dmFmt=new Intl.DateTimeFormat('en-AU',{day:'2-digit',month:'short'});
+const _myFmt=new Intl.DateTimeFormat('en-AU',{month:'short',year:'numeric'});
+function _my(d){return isNaN(d)?'Invalid Date':_myFmt.format(d)}
 function _dm(d){return isNaN(d)?'Invalid Date':_dmFmt.format(d)}
 function fmtD(s){if(!s)return'-';return _dm(new Date(s+'T00:00:00'))}
 function fmtDt(s){if(!s)return'-';return _dm(new Date(s))}
@@ -1415,7 +1421,7 @@ function ej(v){return String(v==null?'':v).replace(/[^\w .:-]/g,c=>'\\u'+c.charC
 const _byId={};
 function findById(k,id){
   const raw=localStorage.getItem(k);let c=_byId[k];
-  if(!c||c.raw!==raw){c=_byId[k]={raw,m:new Map()};ls(k,[]).forEach(x=>{if(!c.m.has(x.id))c.m.set(x.id,x)})}
+  if(!c||c.raw!==raw){c=_byId[k]={raw,m:new Map()};peek(k,[]).forEach(x=>{if(!c.m.has(x.id))c.m.set(x.id,x)})}
   return c.m.get(id);
 }
 function bkName(id){const b=findById(K.bookies,id);return b?(b.alias||b.name):'?'}
@@ -1469,7 +1475,7 @@ function betEV(b,cfg){
 function kellyAdjBank(){
   const cfg=ls(K.settings,DEF_SETTINGS);
   const fixed=cfg.kellyBank||0;
-  const npPnl=ls(K.bets,[]).filter(b=>b.betCategory==='non-promo'&&!b.deleted).reduce((s,b)=>s+betPnl(b),0);
+  const npPnl=peek(K.bets,[]).filter(b=>b.betCategory==='non-promo'&&!b.deleted).reduce((s,b)=>s+betPnl(b),0);
   return fixed+npPnl;
 }
 function calcKellyStake(backOdds,bsp){
@@ -1612,7 +1618,7 @@ function withSplitTypes(all){
   };
   return all.map(b=>{const t=b.sourceType==='split'?typeOf(b,0):b.sourceType;return t===b.sourceType?b:{...b,sourceType:t}});
 }
-function activeBonuses(){return withSplitTypes(ls(K.bonuses,[])).filter(b=>b.result!=='split'&&!b.deleted)}
+function activeBonuses(){return withSplitTypes(peek(K.bonuses,[])).filter(b=>b.result!=='split'&&!b.deleted)}
 // The student's own conversion rate on finished bonuses, deposit matches left out. A deposit match is worth its face value
 // times this, and every EV total uses the same sum, so they agree with Total EV on the dashboard.
 function conversionPct(bonuses,cfg){
@@ -1696,7 +1702,7 @@ const _personal=()=>[...Object.values(K),'mb_bonus_method','mb_agent_history','m
 let _tabFor=null;
 function _forget(){
   if(typeof sureAnswer==='function')sureAnswer(false);   // a question about the last account must not be answered in this one
-  _dashKey=null;_unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
+  _dashKey=_graphs=null;_unsent.clear();_loadedFor=null;_syncPending=_syncAgain=false;clearTimeout(_syncTimer);RowSync.forget();
   _agentHistory=[];_studentProfile='';
   if(window.slipForget)slipForget();   // bets read from the last person's photos
 }
@@ -2148,8 +2154,12 @@ function renderChart2(){
 function setChart2(mode){window._chart2Mode=mode;renderChart2();}
 // Everything the dashboard is drawn from. Opening the app draws it straight away, then again once the account has loaded:
 // with ifChanged, that second time is skipped when the load brought nothing new.
-let _dashKey=null;
-function _dashFrom(){return [K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k)).concat(today(),READONLY,COACHVIEW,document.body.classList.contains('cv-edit'),!!document.getElementById('tab-course'),_waiting())}
+let _dashKey=null,_graphs=null;
+function _dashFrom(){
+  const saved=[K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k));
+  // Waiting for the account only changes Home while there is nothing on it
+  return saved.concat(today(),READONLY,COACHVIEW,document.body.classList.contains('cv-edit'),!!document.getElementById('tab-course'),!((saved[0]||'').length>2||(saved[1]||'').length>2)&&_waiting());
+}
 // Signed in, but the account's saved copy hasn't reached this device yet. With nothing here to show, Home says so rather than
 // greeting someone with hundreds of bets as if they were new. Only reads; the loading itself is supaLoad and RowSync.
 let _authKnown=false,_waitFrom=0;
@@ -2166,12 +2176,15 @@ function showWaiting(on){
 function groupBy(list,key){const g=new Map();list.forEach(x=>{const k=key(x);if(k===null)return;const l=g.get(k);if(l)l.push(x);else g.set(k,[x])});return g}
 // Reading a date is slow and most bets share theirs with others, so each different one is read once
 function oncePer(f){const m=new Map();return x=>{if(!m.has(x))m.set(x,f(x));return m.get(x)}}
+// After a change made on another tab. Home draws itself when it is opened, so there is no need to make someone wait for it now
+function redrawHome(){if(document.getElementById('tab-dashboard').classList.contains('active'))renderDashboard()}
 function renderDashboard(ifChanged){
   if(window.drawTodayPromos)drawTodayPromos();
   const from=_dashFrom();
-  if(ifChanged===true&&_dashKey&&from.every((x,i)=>x===_dashKey[i]))return;
-  _dashKey=null;
-  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg={...DEF_SETTINGS,...ls(K.settings,{})};
+  const was=_dashKey||(_graphs&&_graphs.from);   // the numbers are up, and its graphs are drawn or about to be
+  if(ifChanged===true&&was&&from.every((x,i)=>x===was[i]))return;
+  _dashKey=_graphs=null;
+  const bets=peek(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg={...DEF_SETTINGS,...ls(K.settings,{})};
   const hasData=bets.length>0||bonuses.length>0;
   if(!COACHVIEW&&!SHAREVIEW)showWaiting(!hasData&&_waiting());
   document.getElementById('onboarding').style.display=hasData?'none':'block';
@@ -2223,13 +2236,13 @@ function renderDashboard(ifChanged){
       const bonP=(mns.get(k)||[]).reduce((s,x)=>s+bonusPnl(x.b),0);
       const adjP=(mjs.get(k)||[]).reduce((s,a)=>s+a.amount,0);
       const ev=mb.filter(b=>b.result!=='Void').reduce((s,b)=>s+ev1(b),0)+depositEV(mas.get(k)||[],dmR);
-      const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
+      const lbl=_my(cur);
       mon.push({lbl,total:cashP+bonP+adjP,ev});
       cur=new Date(y,m+1,1);
     }
   }
-  if(cM)cM.destroy();
-  cM=new Chart(document.getElementById('chart-monthly'),{
+  // The numbers go up first and the two graphs a moment later, because drawing them is the slow part on a phone
+  const drawMonths=()=>{if(cM)cM.destroy();cM=new Chart(document.getElementById('chart-monthly'),{
     type:'bar',
     data:{labels:mon.map(m=>m.lbl),datasets:[
       {type:'bar',label:'Profit',data:mon.map(m=>m.total),
@@ -2242,7 +2255,7 @@ function renderDashboard(ifChanged){
       {text:'Profit',fillStyle:'#22b57333',strokeStyle:'#22b573',lineWidth:1,pointStyle:'rect',fontColor:'#8b9097',hidden:false,datasetIndex:0},
       {text:'EV',fillStyle:'transparent',strokeStyle:'#2f86ff',lineWidth:2,pointStyle:'line',fontColor:'#8b9097',hidden:false,datasetIndex:1}
     ]}}},scales:{x:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},maxRotation:45}},y:{grid:{color:'#80808030'},ticks:{color:'#8b9097',font:{size:10},callback:v=>'$'+v.toFixed(0)}}}}
-  });
+  })};
 
   // Build chart2 data and store on window for toggle
   function dayEV(db){return db.filter(b=>b.result!=='Void').reduce((s,b)=>s+ev1(b),0)}
@@ -2254,19 +2267,24 @@ function renderDashboard(ifChanged){
     const db=betsOn.get(ds)||[],db2=settledOn.get(ds)||[];
     const adjD=adj.filter(a=>a.date===ds).reduce((s,a)=>s+a.amount,0);
     const profit=db.reduce((s,b)=>s+betPnl(b),0)+db2.reduce((s,x)=>s+bonusPnl(x.b),0)+adjD;
-    const lbl=new Date(ds+'T00:00:00Z').toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
+    const lbl=_dm(new Date(ds+'T00:00:00Z'));
     return{lbl,profit,ev:dayEV(db)+depositEV(arrivedOn.get(ds)||[],dmR)};
   });
   // Cumulative (all-time by month) — seed with profitOffset so final value matches total profit
   let cumP=cfg.profitOffset||0,cumEV=0;
   window._cum=mon.map(m=>{cumP+=m.total;cumEV+=m.ev;return{lbl:m.lbl,profit:cumP,ev:cumEV}});
   window._chart2Mode=window._chart2Mode||'cum';
-  renderChart2();
+  const mine=_graphs={from};
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(_graphs!==mine)return;   // drawn again since, so that one does it
+    _graphs=null;
+    if(!document.getElementById('chart-monthly').offsetWidth)return;   // another tab is open: the graphs would have no size, so they are drawn when Home opens
+    drawMonths();renderChart2();_dashKey=from;
+  }));
 
   // Recent bets
   const madeAt=new Map(bets.map(b=>[b,new Date(b.createdAt)]));
   const recent=[...bets].sort((a,b)=>madeAt.get(b)-madeAt.get(a)).slice(0,20);
-  if(document.getElementById('chart-monthly').offsetWidth)_dashKey=from;   // drawn out of sight, charts have no size, so draw again
   const el=document.getElementById('recent-bets');
   if(!recent.length){el.innerHTML='<div class="empty">No bets logged yet</div>';return}
   let _rs=0,_rl=null;
@@ -2333,12 +2351,13 @@ function renderNext(bets,bonuses,cfg){
   el.innerHTML=h;
 }
 function refreshNext(){
-  const bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
+  const bets=peek(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
   if(bets.length||bonuses.length)renderNext(bets,bonuses,{...DEF_SETTINGS,...ls(K.settings,{})});
   else document.getElementById('next-btn').hidden=true;
 }
 // The bet and bonus lists redraw after every change, so the number follows them. The short wait makes one count out of several redraws.
-let _nextT;const queueNext=()=>{clearTimeout(_nextT);_nextT=setTimeout(refreshNext,200)};
+// It waits for the screen to show first.
+let _nextT,_nextF;const queueNext=()=>{clearTimeout(_nextT);cancelAnimationFrame(_nextF);_nextF=requestAnimationFrame(()=>{_nextT=setTimeout(refreshNext,200)})};
 function openNext(){refreshNext();document.getElementById('next-modal').classList.add('open');document.getElementById('next-close').focus({preventScroll:true})}
 function closeNext(){document.getElementById('next-modal').classList.remove('open')}
 function nextGo(where,cat){
@@ -2401,7 +2420,7 @@ function getMonthlyRows(bets,bonuses,n){
     const cfg=ls(K.settings,DEF_SETTINGS);
     const extR=bonFace>0?bonP/bonFace*100:0;
     const expP=turnover*(trigR||cfg.triggerRate)/100*(extR||cfg.extractionRate)/100;
-    return{lbl:d.toLocaleDateString('en-AU',{month:'short',year:'numeric'}),y,m,bets:nonVoid.length,turnover,avgOdds,triggers,trigR,cashP,bonP,adjP,total:cashP+bonP+adjP,bonFace,extR,expP,netPct:turnover?(cashP+bonP+adjP)/turnover*100:0};
+    return{lbl:_my(d),y,m,bets:nonVoid.length,turnover,avgOdds,triggers,trigR,cashP,bonP,adjP,total:cashP+bonP+adjP,bonFace,extR,expP,netPct:turnover?(cashP+bonP+adjP)/turnover*100:0};
   });
 }
 
@@ -2601,7 +2620,7 @@ function saveBet(){
   if(result!=='Pending'&&result!=='Bonus'){document.getElementById('f-odds').value='';document.getElementById('f-bsp').value='';}
   selResult=null;['Win','Loss','Bonus','Void','Pending'].forEach(x=>{const el=document.getElementById('rb-'+x);if(el)el.className='rbtn'});
   drawGoodBet();
-  renderTodayBets();renderPendingBets();renderDashboard();
+  renderTodayBets();renderPendingBets();redrawHome();
 }
 
 window._sel=new Set();window._editR={};
@@ -2708,7 +2727,7 @@ function deleteBet(id){
     ss(K.bonuses,bonuses);
     toast(removed?'Bet + bonus deleted':'Bet deleted');
   }else toast('Bet deleted');
-  renderTodayBets();renderPendingBets();renderDashboard();
+  renderTodayBets();renderPendingBets();redrawHome();
 }
 function _updCloneBtn(){const b=document.getElementById('clone-btn');if(b){b.style.display=window._sel.size?'inline-block':'none';b.textContent=`Clone Selected (${window._sel.size})`;}}
 function toggleBetCheck(id){if(window._sel.has(id))window._sel.delete(id);else window._sel.add(id);_updCloneBtn();}
@@ -2751,7 +2770,7 @@ function setHistPreset(p,btn){
 }
 function renderTodayBets(){
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
-  let allBets=ls(K.bets,[]).filter(b=>(_bq||b.betCategory===betCat)&&!b.deleted);
+  let allBets=peek(K.bets,[]).filter(b=>(_bq||b.betCategory===betCat)&&!b.deleted);
   if(_bq){allBets=allBets.filter(b=>[bkName(b.bookieId),betType(b),b.result,b.date,b.notes||''].join(' ').toLowerCase().includes(_bq));}
   // apply history filter
   if(_histPreset==='custom'){
@@ -2761,14 +2780,16 @@ function renderTodayBets(){
     _histTo=t?new Date(t+'T23:59:59'):null;
   }
   if(_histFrom||_histTo){
-    allBets=allBets.filter(b=>{
-      const d=new Date(b.date+'T00:00:00');
+    const inDates=oncePer(date=>{
+      const d=new Date(date+'T00:00:00');
       if(_histFrom&&d<_histFrom)return false;
       if(_histTo&&d>_histTo)return false;
       return true;
     });
+    allBets=allBets.filter(b=>inDates(b.date));
   }
-  const bets=allBets.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)||new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  const dayAt=oncePer(d=>+new Date(d||0)),at=new Map(allBets.map(b=>[b,[dayAt(b.date),+new Date(b.createdAt||0)]]));
+  const bets=allBets.sort((a,b)=>{const x=at.get(a),y=at.get(b);return y[0]-x[0]||y[1]-x[1]});
   const cfg=ls(K.settings,DEF_SETTINGS);
   const el=document.getElementById('today-bets');
   const emptyMsg=_bq?'Nothing matches that search in these dates':_histPreset==='week'?'No bets this week':_histPreset==='lastweek'?'No bets last week':_histPreset==='month'?'No bets this month':'No bets';
@@ -2781,7 +2802,7 @@ function renderPendingBets(){
   queueNext();
   const el=document.getElementById('pending-bets-list');if(!el)return;
   const _bq=(document.getElementById('bet-search')?.value||'').trim().toLowerCase();
-  let bets=ls(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  let bets=peek(K.bets,[]).filter(b=>b.result==='Pending'&&(_bq||b.betCategory===betCat)&&!b.deleted).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
   if(_bq){bets=bets.filter(b=>[bkName(b.bookieId),betType(b),b.date,b.notes||''].join(' ').toLowerCase().includes(_bq));}
   if(!bets.length){el.innerHTML=`<div class="empty">${_bq?'No pending bets match that search':'No pending bets'}</div>`;return}
   const cfg=ls(K.settings,DEF_SETTINGS);
@@ -3048,7 +3069,7 @@ function renderPcardActions(b,btOpts){
 
 // ── INLINE LAY FORM (LAY MODE) ──────────────────────────────────────────────
 function calcInlineLay(id){
-  const bonuses=ls(K.bonuses,[]);
+  const bonuses=peek(K.bonuses,[]);
   const b=bonuses.find(x=>x.id===id);
   if(!b)return;
   const backOdds=parseFloat(document.getElementById('lf-bodds-'+id)?.value)||0;
@@ -3203,7 +3224,7 @@ function dropBonus(used){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
   const t=now();them.forEach(b=>{if(used){b.settledAt=settledNow(b);b.result='Cleared';b.notLogged=true}else b.deleted=true;b.updatedAt=t});
   ss(K.bonuses,bonuses);
-  toast(used?'Marked as not logged. EV still counts':n>1?n+' bonuses deleted':'Bonus deleted');renderBonuses();renderDashboard();
+  toast(used?'Marked as not logged. EV still counts':n>1?n+' bonuses deleted':'Bonus deleted');renderBonuses();redrawHome();
 }
 
 function bonusFieldKey(e,id,field){
@@ -3228,14 +3249,14 @@ function editCompletedBonus(id){
   b.settledAt=bonWhen(b);b.result='Pending';b.updatedAt=b.reopenedAt=now();undoBonusWin(b);
   delete b.notLogged;
   if(b.bfAdj){const _st=ls(K.settings,DEF_SETTINGS);if(_st.calcBfBalance!=null){_st.calcBfBalance=Math.round((_st.calcBfBalance-b.bfAdj)*100)/100;ss(K.settings,_st);}b.bfAdj=null;}
-  ss(K.bonuses,bonuses);renderBonuses();renderDashboard();toast('Bonus reset to pending');
+  ss(K.bonuses,bonuses);renderBonuses();redrawHome();toast('Bonus reset to pending');
 }
 function deleteCompletedBonus(id){
   if(!navigator.onLine){toast('No internet — cannot delete','warn');return;}
   if(!sure('Delete this bonus record?','Delete',()=>deleteCompletedBonus(id)))return;
   const bonuses2=ls(K.bonuses,[]);const bdr=bonuses2.find(x=>x.id===id);
   if(bdr){undoBonusWin(bdr);bdr.deleted=true;bdr.updatedAt=now();ss(K.bonuses,bonuses2);}
-  renderBonuses();renderDashboard();toast('Deleted');
+  renderBonuses();redrawHome();toast('Deleted');
 }
 function saveBonusType(id,type){
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);
@@ -3428,13 +3449,21 @@ function toggleDataSec(id){
   if(body)body.style.display=_dSec[id]?'none':'';
   if(chev)chev.classList.toggle('open',!_dSec[id]);
 }
-function renderData(){
-  let bets=ls(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg=ls(K.settings,DEF_SETTINGS),arrived=bonuses;   // arrived: for deposit match EV
+// With ifChanged, for opening the tab again: nothing is worked out a second time if nothing has changed since
+let _dataKey=null;
+function renderData(ifChanged){
+  const from=[K.bets,K.bonuses,K.settings,K.promos,K.bookies,K.adj].map(k=>localStorage.getItem(k)).concat(today(),+drFrom,+drTo);
+  if(ifChanged===true&&_dataKey&&from.every((x,i)=>x===_dataKey[i]))return;
+  _dataKey=null;
+  let bets=peek(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses(),cfg=ls(K.settings,DEF_SETTINGS),arrived=bonuses;   // arrived: for deposit match EV
+  // Worked out once for every table below: a bet's EV, the day a bonus counts, and what a deposit match is worth
+  const once={ev:oncePer(b=>betEV(b,cfg)||0),when:oncePer(bonWhen),day:oncePer(_localDay),rate:depositRate()};
   if(drFrom||drTo){
-    bets=bets.filter(b=>inRange(b.date));
-    arrived=bonuses.filter(b=>inRange(b.createdAt));bonuses=bonuses.filter(b=>inRange(bonWhen(b)));
+    const inDates=oncePer(inRange);
+    bets=bets.filter(b=>inDates(b.date));
+    arrived=bonuses.filter(b=>inDates(b.createdAt));bonuses=bonuses.filter(b=>inDates(once.when(b)));
   }
-  renderMonthlyData(bets,bonuses,cfg,arrived);
+  renderMonthlyData(bets,bonuses,cfg,arrived,once);
   // The dashboard total also counts adjustments, so say why the two differ. Only with no date filter, when they are the same bets.
   const adjSum=ls(K.adj,[]).reduce((s,a)=>s+a.amount,0)+(cfg.profitOffset||0);
   if(!drFrom&&!drTo&&Math.abs(adjSum)>=0.005&&document.querySelector('#data-monthly table')){
@@ -3442,31 +3471,32 @@ function renderData(){
     document.getElementById('data-monthly').insertAdjacentHTML('beforeend',`<div style="font-size:12px;color:var(--tx3);padding:10px 12px;line-height:1.5">This is profit from bets and bonuses. Your dashboard shows ${fmt$(all+adjSum)} because it also counts ${fmt$(adjSum)} of adjustments.</div>`);
   }
   renderBonusData(bonuses,cfg);
-  renderPromoData(bets,bonuses,cfg);
+  renderPromoData(bets,bonuses,cfg,once);
   renderNonPromoData(bets,cfg);
   renderBookieRatio();
-  renderBookieData(bets,bonuses,cfg,arrived);
-  renderWeeklyAvg(bets,bonuses,cfg,arrived);
+  renderBookieData(bets,bonuses,cfg,arrived,once);
+  renderWeeklyAvg(bets,bonuses,cfg,arrived,once);
+  _dataKey=from;
 }
 
-function renderMonthlyData(bets,bonuses,cfg,arrived){
-  const dmR=depositRate();
+function renderMonthlyData(bets,bonuses,cfg,arrived,once){
+  const dmR=once.rate;
   // Find all months with data
-  const allDates=bets.map(b=>b.date).concat(arrived.map(b=>_localDay(b.createdAt)),bonuses.map(b=>_localDay(bonWhen(b))));
+  const allDates=bets.map(b=>b.date).concat(arrived.map(b=>once.day(b.createdAt)),bonuses.map(b=>once.day(once.when(b))));
   if(!allDates.length){document.getElementById('data-monthly').innerHTML='<div class="empty">No data yet</div>';return}
-  const minD=new Date(Math.min(...allDates.map(d=>new Date(d))));
+  const minD=new Date(Math.min(...[...new Set(allDates)].map(d=>new Date(d))));
   const now=new Date();
   const months=[];
   let d=new Date(minD.getFullYear(),minD.getMonth(),1);
-  while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:d.toLocaleDateString('en-AU',{month:'short',year:'numeric'})});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:_my(d)});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
   // Sort everything into months once, instead of going through every bet for every month
-  const byMonth=(list,f)=>{const g={};list.forEach(b=>{const dd=new Date(f(b)),k=dd.getFullYear()+'-'+dd.getMonth();(g[k]=g[k]||[]).push(b)});return g};
-  const betsIn=byMonth(bets,b=>b.date),bonusesIn=byMonth(bonuses,bonWhen);
+  const monthOf=oncePer(d=>{const dd=new Date(d);return dd.getFullYear()+'-'+dd.getMonth()}),byMonth=(list,f)=>{const g={};list.forEach(b=>{const k=monthOf(f(b));(g[k]=g[k]||[]).push(b)});return g};
+  const betsIn=byMonth(bets,b=>b.date),bonusesIn=byMonth(bonuses,once.when),arrivedIn=byMonth(arrived,b=>b.createdAt);
   const rows=months.map(mo=>{
     const mb=betsIn[mo.y+'-'+mo.m]||[];
     const mn=(bonusesIn[mo.y+'-'+mo.m]||[]).filter(b=>b.result!=='Pending'&&b.result!=='Cleared');
     const nv=mb.filter(b=>b.result!=='Void');
-    const dmE=depositEV(arrived.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m}),dmR);
+    const dmE=depositEV(arrivedIn[mo.y+'-'+mo.m]||[],dmR);
     if(!nv.length&&!mn.length&&!dmE)return null;
     const turnover=nv.reduce((s,b)=>s+b.stake,0);
     const avgOdds=nv.length?nv.reduce((s,b)=>s+b.fixedOdds,0)/nv.length:0;
@@ -3476,8 +3506,7 @@ function renderMonthlyData(bets,bonuses,cfg,arrived){
     const bonFace=mn.reduce((s,b)=>s+b.bonusAmount,0);
     const bonP=mn.reduce((s,b)=>s+bonusPnl(b),0);
     const total=cashP+bonP;
-    const promosList=ls(K.promos,[]);
-    const expP=mb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+dmE;
+    const expP=mb.filter(b=>b.result!=='Void').reduce((s,b)=>s+once.ev(b),0)+dmE;
     const netPct=turnover?total/turnover*100:0;
     return{lbl:mo.lbl,bets:nv.length,turnover,avgOdds,triggers,trigR,bonFace,cashP,bonP,total,expP,netPct};
   }).filter(Boolean);
@@ -3546,7 +3575,7 @@ function renderBonusData(bonuses,cfg){
   </tr>`).join('')}</tbody></table>`:'<div style="color:var(--tx4);font-size:12px;padding:4px 0">Only one bonus type — no breakdown needed.</div>';
 }
 
-function renderPromoData(bets,bonuses,cfg){
+function renderPromoData(bets,bonuses,cfg,once){
   const promos=ls(K.promos,[]);
   // Non-promo groups
   const npBets=bets.filter(b=>b.betCategory==='non-promo'&&b.result!=='Void');
@@ -3574,8 +3603,9 @@ function renderPromoData(bets,bonuses,cfg){
   // True extraction rate = total P&L / total face value
   const globalExtR=globalBonFace>0?globalBonP/globalBonFace*100:cfg.extractionRate;
 
+  const ofPromo=groupBy(bets.filter(b=>b.result!=='Void'),b=>b.promoId===undefined?null:b.promoId);
   const rows=promos.map(pr=>{
-    const pb=bets.filter(b=>b.promoId===pr.id&&b.result!=='Void');
+    const pb=ofPromo.get(pr.id)||[];
     if(!pb.length)return null;
     const turnover=pb.reduce((s,b)=>s+b.stake,0);
     const avgOdds=pb.reduce((s,b)=>s+b.fixedOdds,0)/pb.length;
@@ -3587,7 +3617,7 @@ function renderPromoData(bets,bonuses,cfg){
     const bonFace=triggers.reduce((s,b)=>s+b.stake,0);
     const bonP=bonFace*(globalExtR/100);
     const total=cashP+bonP;
-    const expP=pb.reduce((s,b)=>s+(betEV(b,cfg)||0),0);
+    const expP=pb.reduce((s,b)=>s+once.ev(b),0);
     const netPct=turnover?total/turnover*100:0;
     return{name:pr.name,bets:pb.length,wins,losses,turnover,avgOdds,triggers:triggers.length,trigR,bonFace,cashP,bonP,total,expP,netPct};
   }).filter(Boolean).sort((a,b)=>b.bets-a.bets);
@@ -3632,15 +3662,16 @@ function renderBookieRatio(){
   const el=document.getElementById('data-bybookie');
   const statsEl=document.getElementById('data-bybookie-stats');
   if(!el)return;
-  const allBets=ls(K.bets,[]).filter(b=>!b.deleted);
+  const allBets=peek(K.bets,[]).filter(b=>!b.deleted);
   const relevantBets=allBets.filter(b=>b.betCategory==='promo'||b.betCategory==='non-promo');
   if(!relevantBets.length){if(statsEl)statsEl.innerHTML='';el.innerHTML='<div class="empty">No bets logged yet</div>';return}
-  const bookieIds=[...new Set(relevantBets.map(b=>b.bookieId))];
+  const at=new Map();relevantBets.forEach(b=>{const l=at.get(b.bookieId);if(l)l.push(b);else at.set(b.bookieId,[b])});
+  const bookieIds=[...at.keys()];
   const rows=bookieIds.map(bkId=>{
     const bk=allBk.find(x=>x.id===bkId);
     const name=bk?(bk.alias||bk.name):'Unknown';
-    const promos=relevantBets.filter(b=>b.bookieId===bkId&&b.betCategory==='promo');
-    const nonpromos=relevantBets.filter(b=>b.bookieId===bkId&&b.betCategory==='non-promo');
+    const promos=at.get(bkId).filter(b=>b.betCategory==='promo');
+    const nonpromos=at.get(bkId).filter(b=>b.betCategory==='non-promo');
     const pc=promos.length;
     const npc=nonpromos.length;
     const ratio=pc>0?(npc/pc):null;
@@ -3658,7 +3689,7 @@ function renderBookieRatio(){
   el.innerHTML=`<table><thead><tr><th>Bookie</th><th>Promos</th><th>Non-Promos</th><th>Ratio</th><th>Avg Price vs BSP</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.pc}</td><td>${r.npc}</td><td style="color:${r.ratioColor};font-weight:700">${r.ratioStr}</td><td style="color:${r.avgRatioColor}">${r.avgRatioStr}</td></tr>`).join('')}</tbody></table>`;
 }
 
-function renderWeeklyAvg(bets,bonuses,cfg,arrived){
+function renderWeeklyAvg(bets,bonuses,cfg,arrived,once){
   const el=document.getElementById('data-weekly');if(!el)return;
   const nonVoid=bets.filter(b=>b.result!=='Void');
   if(!nonVoid.length){el.innerHTML='<div class="empty">No data</div>';return}
@@ -3669,23 +3700,22 @@ function renderWeeklyAvg(bets,bonuses,cfg,arrived){
     const mon=new Date(d);mon.setDate(d.getDate()-dow+1);
     return mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0'); // local date: toISOString() moves it back a day in Australia
   }
-  const weeks={};
-  const wk=day=>{const w=isoWeek(day);return weeks[w]=weeks[w]||{bets:[],bonuses:[],deposits:[]}};
+  const weeks={},weekOf=oncePer(isoWeek);
+  const wk=day=>{const w=weekOf(day);return weeks[w]=weeks[w]||{bets:[],bonuses:[],deposits:[]}};
   nonVoid.forEach(b=>wk(b.date).bets.push(b));
-  bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared').forEach(b=>wk(_localDay(bonWhen(b))).bonuses.push(b));
-  arrived.filter(b=>b.sourceType==='deposit_match').forEach(b=>wk(_localDay(b.createdAt)).deposits.push(b));
-  const wKeys=Object.keys(weeks).sort(),dmR=depositRate();
-  const promos=ls(K.promos,[]);
+  bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared').forEach(b=>wk(once.day(once.when(b))).bonuses.push(b));
+  arrived.filter(b=>b.sourceType==='deposit_match').forEach(b=>wk(once.day(b.createdAt)).deposits.push(b));
+  const wKeys=Object.keys(weeks).sort(),dmR=once.rate;
   const wRows=wKeys.map(w=>{
     const wb=weeks[w].bets;const wbn=weeks[w].bonuses;
     const cashP=wb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=wbn.reduce((s,b)=>s+bonusPnl(b),0);
-    const ev=wb.filter(b=>b.result!=='Void').reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+depositEV(weeks[w].deposits,dmR);
+    const ev=wb.filter(b=>b.result!=='Void').reduce((s,b)=>s+once.ev(b),0)+depositEV(weeks[w].deposits,dmR);
     const total=cashP+bonP;
     // label: Mon dd Mmm
     const d=new Date(w+'T00:00:00');
     const sun=new Date(d);sun.setDate(d.getDate()+6);
-    const lbl=d.toLocaleDateString('en-AU',{day:'2-digit',month:'short'})+' – '+sun.toLocaleDateString('en-AU',{day:'2-digit',month:'short'});
+    const lbl=_dm(d)+' – '+_dm(sun);
     return{lbl,bets:wb.length,cashP,bonP,ev,total};
   });
   const weekStatsEl=document.getElementById('data-weekly-stats');
@@ -3772,23 +3802,22 @@ function filterBookieTable(q){
     tr.style.display=tr.dataset.bk&&tr.dataset.bk.toLowerCase().includes(s)?'':'none';
   });
 }
-function renderBookieData(bets,bonuses,cfg,arrived){
+function renderBookieData(bets,bonuses,cfg,arrived,once){
   const el=document.getElementById('data-bookies');
   const statsEl=document.getElementById('data-bookies-stats');
   if(!el)return;
-  const promos=ls(K.promos,[]);
-  const dmR=depositRate();
+  const dmR=once.rate,byBk=l=>groupBy(l,b=>b.bookieId||null),betsAt=byBk(bets.filter(b=>b.result!=='Void')),bonusesAt=byBk(bonuses.filter(b=>b.result!=='Pending')),arrivedAt=byBk(arrived);
   const allBkIds=new Set([...bets.map(b=>b.bookieId),...bonuses.map(b=>b.bookieId),...arrived.map(b=>b.bookieId)].filter(Boolean));
   const rows=[...allBkIds].map(bkId=>{
-    const bb=bets.filter(b=>b.bookieId===bkId&&b.result!=='Void');
-    const bn=bonuses.filter(b=>b.bookieId===bkId&&b.result!=='Pending');
-    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>b.createdAt?_localDay(bonWhen(b)):'')].filter(Boolean);
+    const bb=betsAt.get(bkId)||[];
+    const bn=bonusesAt.get(bkId)||[];
+    const allDates=[...bb.map(b=>b.date||''),...bn.map(b=>b.createdAt?once.day(once.when(b)):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,b)=>b>a?b:a):'';
     const cashP=bb.reduce((s,b)=>s+betPnl(b),0);
     const bonP=bn.reduce((s,b)=>s+bonusPnl(b),0);
     const total=cashP+bonP;
-    const dmE=depositEV(arrived.filter(b=>b.bookieId===bkId),dmR);
-    const ev=bb.reduce((s,b)=>{const v=betEV(b,cfg);return s+(v||0)},0)+dmE;
+    const dmE=depositEV(arrivedAt.get(bkId)||[],dmR);
+    const ev=bb.reduce((s,b)=>s+once.ev(b),0)+dmE;
     const turnover=bb.reduce((s,b)=>s+b.stake,0);
     const wins=bb.filter(b=>b.result==='Win').length;
     const losses=bb.filter(b=>b.result==='Loss').length;
@@ -4408,23 +4437,23 @@ function renderBalances(){
     .filter(b=>!activeOnly||b.active)
     .filter(b=>{if(!search)return true;const tokens=((b.name||'')+' '+(b.alias||'')).toLowerCase().split(/\s+/);return tokens.some(t=>t.startsWith(search));});
 
-  const allBets=ls(K.bets,[]).filter(b=>!b.deleted);
-  const allBonuses=activeBonuses(),dmR=depositRate();
-  const allPromos=ls(K.promos,[]);
+  const allBonuses=activeBonuses(),dmR=depositRate(),day=oncePer(_localDay);
+  // Sorted by bookie once, instead of going through every bet for every bookie
+  const byBk=l=>groupBy(l,x=>x.bookieId||null),betsAt=byBk(peek(K.bets,[]).filter(x=>!x.deleted&&x.result!=='Void')),bonusesAt=byBk(allBonuses),txnsAt=byBk(peek(K.txns,[]).filter(t=>!t.deleted));
   list=list.map(b=>{
     const bal=balances[b.id]||0;
-    const bb=allBets.filter(x=>x.bookieId===b.id&&x.result!=='Void');
-    const bn=allBonuses.filter(x=>x.bookieId===b.id&&x.result!=='Pending');
+    const bb=betsAt.get(b.id)||[],mine=bonusesAt.get(b.id)||[];
+    const bn=mine.filter(x=>x.result!=='Pending');
     const cashP=bb.reduce((s,x)=>s+betPnl(x),0);
     const bonP=bn.reduce((s,x)=>s+bonusPnl(x),0);
     const pnl=cashP+bonP;
-    const ev=bb.reduce((s,x)=>{const v=betEV(x,null);return s+(v||0)},0)+depositEV(allBonuses.filter(x=>x.bookieId===b.id),dmR);
+    const ev=bb.reduce((s,x)=>{const v=betEV(x,null);return s+(v||0)},0)+depositEV(mine,dmR);
     const turnover=bb.reduce((s,x)=>s+x.stake,0);
     const wins=bb.filter(x=>x.result==='Win').length;
     const losses=bb.filter(x=>x.result==='Loss').length;
-    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>x.createdAt?_localDay(bonWhen(x)):'')].filter(Boolean);
+    const allDates=[...bb.map(x=>x.date||''),...bn.map(x=>x.createdAt?day(bonWhen(x)):'')].filter(Boolean);
     const lastUsed=allDates.length?allDates.reduce((a,c)=>c>a?c:a):'';
-    const dmFace=allBonuses.filter(x=>x.bookieId===b.id&&x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
+    const dmFace=mine.filter(x=>x.sourceType==='deposit_match').reduce((s,x)=>s+x.bonusAmount,0);
     return{...b,bal,pnl,bets:bb.length,wins,losses,turnover,cashP,bonP,ev,lastUsed,dmFace};
   });
 
@@ -4445,7 +4474,7 @@ function renderBalances(){
   container.innerHTML=!list.length?'<div class="empty">'+(ls(K.bookies,[]).length?'No bookies match':'No bookies yet<br><button class="btn btn-s btn-sm" style="margin-top:12px" onclick="goBookies()">Add bookies</button>')+'</div>':list.map(b=>{
     const inline=_balInline[b.id];
     const expanded=_balExpanded.has(b.id);
-    const txns=(ls(K.txns,[])).filter(t=>t.bookieId===b.id&&!t.deleted).reverse();
+    const txns=(txnsAt.get(b.id)||[]).slice().reverse();
 
     let inlineHtml='';
     if(inline==='deposit'||inline==='withdraw'){
@@ -4763,7 +4792,7 @@ document.querySelectorAll('label.lbl:not([for])').forEach(l=>{
   const box=l.parentElement.querySelectorAll('input[id],select[id],textarea[id]');
   if(box.length&&!l.contains(box[0])&&l.parentElement.querySelectorAll('label.lbl').length===1&&box[0].type!=='hidden')l.htmlFor=box[0].id;
 });
-const RENDERS={dashboard:renderDashboard,logbet:renderLogBet,bonuses:renderBonuses,data:renderData,balances:renderBalances,agent:()=>{renderLearnVideos();sizeLearn();initAgent();},odds:renderOdds,settings:renderSettings};
+const RENDERS={dashboard:()=>{renderDashboard(true);queueNext()},logbet:renderLogBet,bonuses:renderBonuses,data:()=>renderData(true),balances:renderBalances,agent:()=>{renderLearnVideos();sizeLearn();initAgent();},odds:renderOdds,settings:renderSettings};
 document.querySelectorAll('.nav-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
     window.scrollTo(0,0);   // first, while nothing has changed: after the new tab is drawn it makes the browser lay out every row at once

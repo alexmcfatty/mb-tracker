@@ -39,7 +39,7 @@ const SLIPS={
 
 // ── What the app can see. from and to are days, and over says whether the week has ended ──
 function look(from,to,over){
-  const all=ls(K.bets,[]).filter(b=>!b.deleted&&b.result!=='Void'&&b.betCategory!=='bonus'),inWk=d=>!!d&&d>=from&&d<=to;
+  const all=peek(K.bets,[]).filter(b=>!b.deleted&&b.result!=='Void'&&b.betCategory!=='bonus'),inWk=d=>!!d&&d>=from&&d<=to;
   const bets=all.filter(b=>inWk(b.date)),cfg={...DEF_SETTINGS,...ls(K.settings,{})},promos=new Map(ls(K.promos,[]).map(p=>[p.id,p]));
   const bons=activeBonuses().filter(b=>(b.result==='Win'||b.result==='Loss')&&inWk(_localDay(bonWhen(b))));
   const slips=[],good=[],wd=day=>new Date(day+'T12:00:00').toLocaleDateString('en-AU',{weekday:'short'}),line=(b,x)=>({id:b.id,t:wd(b.date)+': '+bkName(b.bookieId)+', '+betType(b),x});
@@ -108,7 +108,7 @@ const draft=()=>{if(!mem.draft||mem.draft.week!==week)mem.draft={week,why:{},fin
 const doneRow=w=>(mem.waiting&&mem.waiting.week_start===w?mem.waiting:null)||(rows||mem.rows||[]).find(r=>r.week_start===w);
 const before=w=>(rows||mem.rows||[]).filter(r=>r.week_start<w&&r.answers&&r.answers.goal)[0];
 const allowed=()=>!!_syncUser&&!COACHVIEW&&!READONLY&&!$('tab-course')&&!document.querySelector('.nav-tabs .locked');
-const betIn=(w,bets)=>{const e=addDays(w,6);return(bets||ls(K.bets,[])).some(b=>!b.deleted&&b.result!=='Void'&&b.date>=w&&b.date<=e)};
+const betIn=(w,bets)=>{const e=addDays(w,6);return(bets||peek(K.bets,[])).some(b=>!b.deleted&&b.result!=='Void'&&b.date>=w&&b.date<=e)};
 const due=bets=>{const w=lastWeek();return!doneRow(w)&&betIn(w,bets)};
 function account(){
   const id=_syncUser?_syncUser.id:'';if(id===uid)return;
