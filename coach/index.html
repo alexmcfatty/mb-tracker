@@ -894,7 +894,7 @@ async function loadStudents(opening){
     supa.from('coach_settings').select('key,value'),
     supa.from('free_users').select('user_id'),
     askReports(),askNowReviews(),loadChats(),
-    supa.from('coach_checkins').select('user_id,suggested_at,win,note,opener,away_until')]);
+    supa.from('coach_checkins').select('user_id,suggested_at,reminded,win,note,opener,away_until')]);
   const emailMap={};
   if(em.error)console.warn('Email RPC:',em.error.message);
   (em.data||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
@@ -1458,7 +1458,7 @@ function todayItems(){
       add(2,'ready:'+s.userId+':'+v.created_at,s.displayName,'The latest review says they are ready to move up from checkpoint '+s.checkpoint+'.',[{...open,main:1},b('Copy message',`copyStudentMsg('${s.userId}')`)],lb.coach_email);
     const ask=todo==='check_in'&&!awayUntil(s.userId),k=freshCheckin(s.userId);
     // One row per student: a fresh say-hi reminder takes the place of the other nudges
-    if(k)add(3,'hi:'+s.userId+':'+k.suggested_at,s.displayName,'Say hi. '+[k.win&&'Win: '+k.win,k.note].filter(Boolean).join(' '),
+    if(k&&k.reminded)add(3,'hi:'+s.userId+':'+k.suggested_at,s.displayName,'Say hi. '+[k.win&&'Win: '+k.win,k.note].filter(Boolean).join(' '),
       [b('Check in',`openHi('${s.userId}')`,1),b('Contacted',`markContacted('${s.userId}')`),open],lb.coach_email);
     else if(ask||r)add(3,'talk:'+s.userId+':'+(ask?v.created_at:'')+(r?r.reds.map(f=>f.key).join():''),s.displayName,
       [ask?'The latest review says to check in with them.':'',r?r.reds.map(f=>f.title).join(' · '):''].filter(Boolean).join(' '),[b('Copy message',`copyStudentMsg('${s.userId}')`,1),b('Contacted',`markContacted('${s.userId}')`),open],lb.coach_email);
@@ -2365,7 +2365,6 @@ const ALERT_LABELS=[
   ['first_bet','A student logs their first bet'],
   ['daily_brief','Daily brief (about 8am Sydney)'],
   ['weekly_review','Weekly student reviews (Sunday evening)'],
-  ['checkins','Who to say hi to, about once a fortnight each (Wednesday to Friday)'],
   ['trouble','The AI coach or a password email fails for a student'],
   ['smoke_fail','The site stops working, or recovers']
 ];

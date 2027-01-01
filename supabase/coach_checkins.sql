@@ -4,6 +4,7 @@
 create table if not exists public.coach_checkins (
   user_id      uuid primary key references auth.users(id) on delete cascade,
   suggested_at timestamptz,                        -- when a coach was last reminded about them
+  reminded     boolean not null default false,     -- true if Telegram raised it, false if a coach pressed Check in
   win          text,                               -- the tracker fact shown with it, if there was one
   note         text,                               -- anything else worth knowing first
   opener       text,                               -- rough first message, for the coach to change

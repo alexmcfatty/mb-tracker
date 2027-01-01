@@ -41,7 +41,9 @@ const DEFAULTS: Record<string, boolean> = {
   first_bet: false, daily_brief: true, smoke_fail: true, weekly_review: true,
   course_help: true, // someone on the free course asked a question or tapped to book a call
   trouble: true, // the AI coach or password emails failing for students
-  checkins: false, // Wednesday to Friday: who is due a friendly message
+  // Wednesday to Friday: who is due a friendly message. Off by Alex's choice (1 Jan 2027). Before turning it on, deploy
+  // coach-buttons, run coach_checkins_cron.sql and add 'checkins' to ALERT_LABELS in coach/index.html.
+  checkins: false,
 };
 // Minimum seconds between runs of each scheduled mode
 const GATE: Record<string, number> = { scan: 240, smoke: 1500, brief: 21600, checkins: 72000 };
@@ -187,7 +189,7 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
   if (prefs.on.way_out || prefs.on.bonus_low || prefs.on.out_range) alerts.push(...await criteriaFindings(3, prefs.on));
   // Sunday write-ups. A problem here must not stop the other alerts.
   if (prefs.on.weekly_review) {
-    try { alerts.push(...await weeklyReviews()); } catch (e) { console.error((e as Error).message); }
+    try { alerts.push(...await weeklyReviews(prefs.on.checkins)); } catch (e) { console.error((e as Error).message); }
   }
   // Things that broke for a student. A problem here must not stop the other alerts.
   if (prefs.on.trouble) {
@@ -238,7 +240,7 @@ async function troubleAlerts(): Promise<Alert[]> {
 // If the write-up came with a message for the student (details.student_message), it is added as a block to copy
 // into the student's own chat. Nothing is ever sent to a student from here.
 const VERDICTS: Record<string, string> = { ready: "✅ Ready to bump", not_yet: "🟡 Not yet", check_in: "🔴 Needs a check-in" };
-async function weeklyReviews(): Promise<Alert[]> {
+async function weeklyReviews(buttons = false): Promise<Alert[]> {
   const { data, error } = await admin.from("weekly_reports").select("user_id,week_of,checkpoint,verdict,summary,details")
     .gte("created_at", new Date(Date.now() - 2 * DAY).toISOString()).order("verdict");
   if (error) throw new Error("weekly_reports: " + error.message);
@@ -248,7 +250,7 @@ async function weeklyReviews(): Promise<Alert[]> {
     const draft = typeof r.details?.student_message === "string" ? r.details.student_message.trim() : "";
     let text = `<b>📋 ${esc(name)}</b>\n${VERDICTS[r.verdict] || esc(r.verdict)}${r.checkpoint ? ` · CP${r.checkpoint}` : ""} · week of ${esc(r.week_of)}\n\n${esc(r.summary.slice(0, 1800))}`;
     if (draft) text += `\n\n<b>Message for them, if you want to send it:</b>\n<pre>${esc(draft.slice(0, 1200))}</pre>`;
-    out.push({ kind: "weekly_review", key: `weekly:${r.user_id}:${r.week_of}`, text, html: true, buttons: checkinButtons("r", r.user_id) });
+    out.push({ kind: "weekly_review", key: `weekly:${r.user_id}:${r.week_of}`, text, html: true, buttons: buttons ? checkinButtons("r", r.user_id) : undefined });
   }
   return out;
 }
@@ -347,14 +349,14 @@ async function checkinData(now: number) {
   };
 }
 // Writes one student's check-in and, unless dry, saves it, which also restarts their fortnight. pick asks for a different one.
-async function makeCheckin(f: Facts, x: Awaited<ReturnType<typeof checkinData>>, now: number, dry: boolean, pick = 0) {
+async function makeCheckin(f: Facts, x: Awaited<ReturnType<typeof checkinData>>, now: number, dry: boolean, reminded: boolean, pick = 0) {
   const { data: u, error } = await admin.from("user_data").select("data").eq("user_id", f.user_id).maybeSingle();
   if (error) throw new Error("checkins: " + error.message);
   const c = x.rows.get(f.user_id);
   // A win from an earlier day counts as said. One from today may not have been sent yet, so it can come up again.
   const used = [...(c?.used || []), ...(c?.suggested_at && sydney(new Date(c.suggested_at).getTime()) !== sydney(now) ? c.win_keys || [] : [])];
   const t = checkinText(f, (u?.data || {}) as Record<string, unknown>, used, x.contacted.get(f.user_id), x.reviews.get(f.user_id)?.verdict === "ready", Math.floor(now / (7 * DAY)) + x.facts.indexOf(f), now, pick);
-  const row = { user_id: f.user_id, suggested_at: new Date(now).toISOString(), win: t.win, note: t.note, opener: t.opener };
+  const row = { user_id: f.user_id, suggested_at: new Date(now).toISOString(), reminded, win: t.win, note: t.note, opener: t.opener };
   if (!dry) {
     const { error: e } = await admin.from("coach_checkins").upsert({ ...row, used: [...new Set(used)], win_keys: t.key }, { onConflict: "user_id" });
     if (e) throw new Error("checkins: " + e.message);
@@ -368,7 +370,7 @@ async function checkins(dry: boolean): Promise<Alert[]> {
   // Three sendings a week, so this many a day gets round everyone in a fortnight
   for (const f of dueCheckins(x.facts, x.rows, x.contacted, skip, now).slice(0, Math.ceil(x.facts.length / 5))) {
     // Saved before sending: the dashboard shows it too, and a failed send can't turn into a daily repeat
-    const { text } = await makeCheckin(f, x, now, dry);
+    const { text } = await makeCheckin(f, x, now, dry, true);
     out.push({ kind: "checkins", key: `checkin:${f.user_id}:${sydney(now)}`, text, html: true, buttons: checkinButtons("c", f.user_id) });
   }
   return out;
@@ -582,7 +584,7 @@ Deno.serve(async (req) => {
     if (action === "suggest") {
       const now = Date.now(), x = await checkinData(now), f = x.facts.find((s) => s.user_id === String(body.user_id || ""));
       if (!f) return json({ error: "This person isn't counted as a student, so there is nothing to suggest." }, 404);
-      const { row } = await makeCheckin(f, x, now, false, Math.max(0, Math.floor(Number(body.pick) || 0)) % 1000);
+      const { row } = await makeCheckin(f, x, now, false, false, Math.max(0, Math.floor(Number(body.pick) || 0)) % 1000);
       return json({ ok: true, checkin: row });
     }
     if (action === "run") {
