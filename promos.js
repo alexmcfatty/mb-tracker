@@ -280,9 +280,9 @@ function coach(){
       <div class="msub" style="margin-top:10px">New ones stay hidden until you show them to students.</div><div id="pr-list"></div></div>`;$('bk-find').oninput=drawBooks;showTab()}
     const[{data,error},b,r]=await Promise.all([supa.from('promo_routine').select(COLS+',source').order('bookie'),supa.from('bookies').select(BCOLS+',sort').order('sort').order('name'),supa.from('bookie_research').select('bookie_id,found,sources')]);
     loadIdeas();
-    if(b.error)$('bk-list').innerHTML=`<div class="pr-empty">Could not load the list: ${e(b.error.message)}</div>`;
+    if(b.error)$('bk-list').innerHTML=`<div class="pr-empty">The list didn't load. Check your signal, then open this tab again.</div>`;
     else{books=b.data||[];found={};(r.data||[]).forEach(x=>found[x.bookie_id]=x)}
-    if(error){$('pr-list').innerHTML=`<div class="pr-empty">Could not load the list: ${e(error.message)}</div>`;return}
+    if(error){$('pr-list').innerHTML=`<div class="pr-empty">The list didn't load. Check your signal, then open this tab again.</div>`;return}
     list=data||[];draw();drawIdeas();if(!b.error)drawBooks();
   }
   const showTab=()=>{body().querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));$('bk-pane').style.display=tab==='bookies'?'':'none';$('pr-pane').style.display=tab==='promos'?'':'none';$('id-pane').style.display=tab==='ideas'?'':'none'};
