@@ -4,7 +4,7 @@
 //
 // Calls:
 //   { sport }           every game's win, line and total prices
-//   { sport, event }    one game's player markets (about 2 credits)
+//   { sport, events: [up to 3 ids] }   those games' player markets (about 1 credit a game)
 //   { quote: { event, legs: [{ market, label, line }] } }   each bookie's real same game multi price (25 credits)
 // The first two return the feed's own shape: { data, meta, delay_minutes, credits_left }.
 // Secrets: ODDS_API_KEY (the feed key). Optional: ODDS_DELAY_MINUTES (5 on the free plan, 1 on Hobby), shown on the screen.
@@ -29,8 +29,11 @@ const PLAYERS: Record<string, string[]> = {
   nfl: ["player_touchdowns", "player_passing_yards", "player_rushing_yards", "player_receiving_yards", "player_receptions"],
   nhl: ["player_goals", "player_assists", "player_points", "player_shots_on_goal"],
 };
-const SHARPS = "pinnacle,kalshi,polymarket,novig,matchbook";
-const KEEP_SECONDS = 45; // two coaches, or a double press, share one paid pull
+// Every Australian bookie in the feed, and the sharp books. The feed charges by market, not by bookie, so one call for all of
+// them costs half of what two calls did. The free /v1/bookmakers list shows any new ones to add.
+const BOOKS = "123bet,allbets,bet365,bet777,betcha,betfocus,betnation,betr,betright,chasebet,colossalbet,dabble,elitebet,grsbet,hotbet,ladbrokes,neds,nextbet,palmerbet,pointsbet,puntsport,sportsbet,swiftbet,tab,tabtouch,teambet,topbet,unibet," +
+  "pinnacle,kalshi,polymarket,novig,matchbook";
+const KEEP_SECONDS = 90; // two coaches, or a double press, share one paid pull
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -53,12 +56,18 @@ const kept = new Map<string, { at: number; body: Promise<Any> }>();
 let creditsLeft: number | null = null;
 
 async function call(path: string, key: string, body?: unknown): Promise<Any> {
-  const r = await fetch(FEED + path, {
+  const ask = () => fetch(FEED + path, {
     method: body ? "POST" : "GET",
     headers: { "X-Api-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(body ? 30000 : 15000),
+    signal: AbortSignal.timeout(body ? 30000 : 20000),
   });
+  let r = await ask();
+  if (r.status === 429) {
+    // either one call too many this second (wait and ask once more) or the month's credits are gone
+    const why = await r.clone().text();
+    if (!/credits_exhausted|daily_limit/.test(why)) { await new Promise((ok) => setTimeout(ok, 1500)); r = await ask(); }
+  }
   const left = r.headers.get("x-credits-remaining");
   if (left !== null && left !== "") creditsLeft = Number(left);
   if (!r.ok) {
@@ -74,44 +83,22 @@ async function call(path: string, key: string, body?: unknown): Promise<Any> {
   return await r.json();
 }
 
-// The Australian bookies and the sharp books come from two calls. Put them together, matching on event, market and outcome.
-function merge(au: Any, sharp: Any): Any {
-  const events = new Map<string, Any>((au.data || []).map((e: Any) => [e.id, e]));
-  for (const e of sharp.data || []) {
-    const mine = events.get(e.id);
-    if (!mine) continue; // no Australian price, so nothing to bet on
-    for (const m of e.markets || []) {
-      const mm = mine.markets.find((x: Any) => x.key === m.key && x.participant === m.participant);
-      if (!mm) { mine.markets.push(m); continue; }
-      for (const o of m.outcomes || []) {
-        const oo = mm.outcomes.find((x: Any) => x.label === o.label && x.line === o.line && x.player === o.player);
-        if (!oo) { mm.outcomes.push(o); continue; }
-        const have = new Set(oo.prices.map((p: Any) => p.bookmaker));
-        for (const p of o.prices || []) if (!have.has(p.bookmaker)) oo.prices.push(p);
-      }
-    }
-  }
-  // Leave out what the tab doesn't use, so it loads quickly on a phone
-  for (const e of events.values()) {
-    e.markets = e.markets.map((m: Any) => ({
-      key: m.key, category: m.category, participant: m.participant,
-      outcomes: m.outcomes.map((o: Any) => ({
-        name: o.name, label: o.label, line: o.line, player: o.player,
-        prices: o.prices.map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, liquidity: p.liquidity, single_only: p.single_only })),
+// Leave out what the tab doesn't use, so it loads quickly on a phone
+function slim(res: Any): Any {
+  const list = Array.isArray(res.data) ? res.data : res.data ? [res.data] : [];
+  return {
+    data: list.map((e: Any) => ({
+      id: e.id, home: e.home, away: e.away, commence_time: e.commence_time,
+      markets: (e.markets || []).map((m: Any) => ({
+        key: m.key, category: m.category, participant: m.participant,
+        outcomes: (m.outcomes || []).map((o: Any) => ({
+          name: o.name, label: o.label, line: o.line, player: o.player, fair: o.fair?.prob ?? null,
+          prices: (o.prices || []).map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, single_only: p.single_only })),
+        })),
       })),
-    }));
-  }
-  // Age is judged against the older of the two pulls
-  const times = [au.meta?.snapshot_at, sharp.meta?.snapshot_at].filter(Boolean).sort();
-  return { data: [...events.values()], meta: { snapshot_at: times[0] || new Date().toISOString() } };
-}
-
-async function both(path: string, key: string): Promise<Any> {
-  // one game comes back as an object, a sport as a list
-  const list = (x: Any) => ({ ...x, data: Array.isArray(x.data) ? x.data : x.data ? [x.data] : [] });
-  const au = list(await call(path + "&region=au", key));
-  await new Promise((r) => setTimeout(r, 1100)); // the free plan allows one call a second
-  return merge(au, list(await call(path + "&bookmakers=" + SHARPS, key)));
+    })),
+    meta: { snapshot_at: res.meta?.snapshot_at || new Date().toISOString() },
+  };
 }
 
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{6,80}$/.test(v);
@@ -143,19 +130,19 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const sport = String(body.sport || "");
     if (!body.quote && !Object.hasOwn(MARKETS, sport)) return json({ error: "Unknown sport" }, 400);
-    if (body.event !== undefined && !(isId(body.event) && Object.hasOwn(PLAYERS, sport))) return json({ error: "No player markets for this game" }, 400);
+    const games = body.events ?? (body.event === undefined ? null : [body.event]);
+    if (games && !(Array.isArray(games) && games.length >= 1 && games.length <= 3 && games.every(isId) && Object.hasOwn(PLAYERS, sport))) return json({ error: "No player markets for this game" }, 400);
     const key = Deno.env.get("ODDS_API_KEY");
     if (!key) return json({ error: "The odds feed isn't connected yet." }, 503);
 
     if (body.quote) return await quote(body.quote, key);
 
-    const path = body.event
-      ? `events/${body.event}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&include_links=true`
-      : `sports/${sport}/odds?markets=${MARKETS[sport]}&include_links=true`;
+    const markets = games ? PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",") : MARKETS[sport];
+    const path = `sports/${sport}/odds?markets=${markets}${games ? "&event_ids=" + [...games].sort().join(",") : ""}&bookmakers=${BOOKS}&include_links=true`;
     for (const [k, v] of kept) if (Date.now() - v.at > KEEP_SECONDS * 1000) kept.delete(k);
     let hit = kept.get(path);
     if (!hit) {
-      hit = { at: Date.now(), body: both(path, key) };
+      hit = { at: Date.now(), body: call(path, key).then(slim) };
       kept.set(path, hit);
       const mine = hit;
       hit.body.catch(() => { if (kept.get(path) === mine) kept.delete(path); });

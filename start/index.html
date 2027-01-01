@@ -41,12 +41,11 @@ section{padding:44px 0}
 p+p{margin-top:12px}
 a:focus-visible,button:focus-visible{outline:3px solid #1f5fbf;outline-offset:3px}
 /* the $400 example */
-.have{text-align:center;margin:20px auto 0;width:170px;border:3px solid #16161a;background:#fffefa;padding:4px 0 6px}
-.have small,.bet small{display:block;font-size:14px;font-weight:700}
-.have b{font:400 44px/1.1 Anton,Impact,sans-serif}
-.fork{display:block;width:60%;height:26px;margin:0 auto}
+.say{font:400 27px/1.25 Anton,Impact,sans-serif;margin-bottom:10px}
+.ask{text-align:center;font-weight:800;margin:20px 0 10px}
+details{border-top:3px solid #16161a;border-bottom:3px solid #16161a;margin-top:20px}summary{padding:14px 0;font-weight:800;cursor:pointer}details p{margin:0 0 14px}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.bet{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font:inherit;color:#16161a;background:#fffefa;border:3px solid #16161a;border-radius:14px;padding:0 0 12px;text-align:center;overflow:hidden;transition:background .2s;touch-action:manipulation}button.bet{cursor:pointer}div.bet span{background:#c3e4cb}
+.bet{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font:inherit;color:#16161a;background:#fffefa;border:3px solid #16161a;border-radius:14px;padding:0 0 12px;text-align:center;overflow:hidden;transition:background .2s;touch-action:manipulation}button.bet{cursor:pointer}
 .bet i{display:block;font:400 24px/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#fff;background:#d8352a;padding:10px 0;margin-bottom:10px}
 .bet.b i{background:#16161a}
 .bet b{display:block;font:400 38px/1.15 Anton,Impact,sans-serif}
@@ -57,13 +56,12 @@ a:focus-visible,button:focus-visible{outline:3px solid #1f5fbf;outline-offset:3p
 .sum p{font-weight:800}
 .bar{display:flex;height:34px;border:3px solid #16161a;border-radius:8px;overflow:hidden;margin:10px 0 6px;font-size:14px;font-weight:800;color:#fff}
 .bar s{text-decoration:none;display:flex;align-items:center;padding-left:10px;background:#1f6b43;width:95%}.bar u{width:5%;background:#d8352a}
-.key{display:flex;justify-content:space-between;font-size:15px;font-weight:800}.key :first-child{color:#1f6b43}.key :last-child{color:#a3221a}
 /* the bonus example */
 .step{display:flex;justify-content:space-between;align-items:center;gap:12px;border:3px solid #16161a;border-radius:14px;background:#fffefa;padding:12px 16px;margin-top:12px;font-weight:700;line-height:1.35}
 .step b{font:400 32px/1 Anton,Impact,sans-serif;white-space:nowrap}
 .neg{color:#c42a20}.pos{color:#1f6b43}
 .keep{border:3px solid #16161a;border-radius:14px;background:#c3e4cb;text-align:center;padding:14px;margin-top:12px;font-weight:800}
-.keep b{display:block;font:400 76px/1.05 Anton,Impact,sans-serif;color:#1f6b43}
+.keep b{display:block;font:400 64px/1.05 Anton,Impact,sans-serif;color:#1f6b43}
 ol{list-style:none;counter-reset:n;display:grid;gap:18px;margin-top:20px}
 li{counter-increment:n;position:relative;padding-left:52px}
 li:before{content:counter(n);position:absolute;left:0;top:2px;width:36px;height:36px;border-radius:50%;background:#d8352a;color:#fff;font:400 21px/36px Anton,Impact,sans-serif;text-align:center}
@@ -82,42 +80,49 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
 <main>
 <div class="in hero">
 <h1>Bet on both teams. <em>Cash in the bonus.</em></h1>
-<p>Bookies hand out bonus bets. Matched betting turns them into cash, and it doesn't matter who wins.</p>
+<p>Bookies give out bonuses. Matched betting turns them into cash, and you never pick a winner.</p>
 <a class="cta" href="/join/" id="top-cta">Get the free course</a>
 <p class="fine">18+, Australia. Mistakes can cost you money and profit isn't guaranteed.</p>
 <img class="pic" src="hero.png" width="800" height="563" alt="A stick figure standing between two flags, with a bet on each">
 </div>
 
 <section class="pink"><div class="in">
-<h2>Say you've <em>got $400</em></h2>
-<p>Put half on each team, at two different bookies. Both pay <b>1.90</b>, which means $1.90 back for every $1 you bet.</p>
-<div class="have"><small>Your money</small><b>$400</b></div>
-<svg class="fork" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V11M12 26V11H88V26" fill="none" stroke="#16161a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
-<div class="teams">
-<button type="button" class="bet" data-t="Red" aria-pressed="false"><i>Red</i><small>You bet</small><b>$200</b><small>pays 1.90</small><span>Tap if they win</span></button>
-<button type="button" class="bet b" data-t="Black" aria-pressed="false"><i>Black</i><small>You bet</small><b>$200</b><small>pays 1.90</small><span>Tap if they win</span></button>
-</div>
-<div class="sum"><p id="who" role="status">Whoever wins, you get $380 back.</p>
-<div class="bar" aria-hidden="true"><s>$380</s><u></u></div>
-<div class="key"><span>$380 back</span><span>$20 gone</span></div></div>
-<p style="margin-top:18px">You lose $20 every time. So why would anyone do it?</p>
+<h2>A bookie offers <em>you a deal</em></h2>
+<p class="say">"Bet $200 with us and we'll give you a $100 bonus bet."</p>
+<img class="pic" src="deal.png" width="800" height="563" loading="lazy" alt="A bookie in a hat handing over a $100 bonus bet">
+<p style="margin-top:16px">A bonus bet is like a gift card. You can't cash it out, you can only bet with it.</p>
 </div></section>
 
 <section><div class="in">
-<h2>Because of <em>the bonus</em></h2>
-<img class="pic" src="deal.png" width="800" height="563" loading="lazy" alt="A bookie in a hat handing over a $100 bonus bet">
-<p style="margin-top:16px">Say the deal was: <b>bet $200, get a $100 bonus bet</b>. You can't withdraw it, you can only bet with it. If it wins, you keep the winnings but not the $100.</p>
-<p>So you do the same trick again, on a new match.</p>
-<div class="teams" style="margin-top:20px">
-<div class="bet"><i>Red</i><small>Bonus bet</small><b>$100</b><small>pays 3.00</small><span>Wins: $200 back</span></div>
-<div class="bet b"><i>Black</i><small>Your money</small><b>$143</b><small>pays 1.40</small><span>Wins: $200 back</span></div>
+<h2>Don't guess. <em>Bet both teams.</em></h2>
+<p>$200 on Red. Then $200 on Black, at a different bookie. One of them has to win.</p>
+<p class="ask">Who wins? Tap a team.</p>
+<div class="teams">
+<button type="button" class="bet" data-t="Red" aria-pressed="false"><i>Red</i><small>You bet</small><b>$200</b><span>Tap me</span></button>
+<button type="button" class="bet b" data-t="Black" aria-pressed="false"><i>Black</i><small>You bet</small><b>$200</b><span>Tap me</span></button>
 </div>
-<div class="sum"><p>Either way you get $200 back, and you only put in $143. That's <span class="pos">$57 to you</span>.</p></div>
-<h2 style="margin:44px 0 0">Add it <em>all up</em></h2>
-<div class="step"><span>You start with</span><b>$400</b></div>
-<div class="step"><span>After betting on both teams</span><b class="neg">$380</b></div>
-<div class="keep">After using the bonus<b>$437</b>$37 ahead, whoever wins</div>
-<p class="fine">Example prices, rounded to the dollar. Yours will differ, and some bonuses aren't worth doing.</p>
+<div class="sum"><p id="who" role="status">Whoever wins pays you $380.</p>
+<div class="bar" aria-hidden="true"><s>$380 back</s><u></u></div>
+<p class="neg">You put in $400, so you're down $20.</p></div>
+</div></section>
+
+<section class="pink"><div class="in">
+<h2>But now you've <em>got their $100</em></h2>
+<p>So do it again. Put their bonus bet on one team, and your own cash on the other.</p>
+<div class="keep">Whoever wins, you come out with about<b>$57 cash</b></div>
+<p class="fine">Not the full $100, because betting on the other team uses some of it up.</p>
+</div></section>
+
+<section><div class="in">
+<h2>Add it <em>up</em></h2>
+<div class="step"><span>First bets</span><b class="neg">-$20</b></div>
+<div class="step"><span>Their bonus bet</span><b class="pos">+$57</b></div>
+<div class="keep">You're ahead about<b>$37</b>whoever wins</div>
+<p class="fine">Our example. Yours will differ, and some bonuses aren't worth doing.</p>
+<details><summary>Show me the exact sums</summary>
+<p><b>First bets.</b> Both teams pay $1.90 for every $1 you bet. $200 at $1.90 is $380. You put in $400, so you're down $20.</p>
+<p><b>Bonus bet.</b> The $100 bonus goes on a team paying $3.00. If it wins you get $200, because you don't get the $100 itself. You put $143 of your own on the other team at $1.40, which also pays $200. Either way, $200 back minus your $143 is $57.</p>
+</details>
 <a class="cta alt" href="/practice/">Try it with pretend money</a>
 </div></section>
 
@@ -157,8 +162,8 @@ footer a{color:#fff}footer nav a{display:inline-block;margin:6px 16px 0 0;paddin
   const bets=[...document.querySelectorAll('button.bet')],seen=new Set();
   bets.forEach(b=>b.addEventListener('click',()=>{
     seen.add(b.dataset.t);
-    bets.forEach(x=>{const w=x===b;x.classList.toggle('won',w);x.classList.toggle('lost',!w);x.setAttribute('aria-pressed',w);x.querySelector('span').textContent=w?'Won: $380 back':'Lost: $0 back';});
-    document.getElementById('who').textContent=b.dataset.t+' won. You get $380 back'+(seen.size>1?', same as before.':'. Now tap the other team.');
+    bets.forEach(x=>{const w=x===b;x.classList.toggle('won',w);x.classList.toggle('lost',!w);x.setAttribute('aria-pressed',w);x.querySelector('span').textContent=w?'Pays you $380':'Pays nothing';});
+    document.getElementById('who').textContent=b.dataset.t+' won and paid you $380. '+(seen.size>1?'Same either way.':'Now tap the other team.');
   }));
   const s=document.getElementById('stick'),on={};
   if(!window.IntersectionObserver)return;
