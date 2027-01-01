@@ -208,6 +208,16 @@ Keep it under 400 words. Write as brief coaching notes, not a transcript. Only i
     if (briefNow && reply && briefCp !== null) {
       await admin.from("coach_cp_briefed").upsert({ user_id: user.id, cp: briefCp });
     }
+    // Keep the question and answer for the coaches. Only when the page said so: it sends "asked" once it shows students that
+    // coaches can read the chat, so an older page still open somewhere is never recorded. A failed save never costs the reply.
+    const asked = typeof body.asked === "string" ? body.asked.trim().slice(0, 4000) : "";
+    if (asked && reply) {
+      try {
+        const { error: keepErr } = await admin.from("coach_chats")
+          .insert({ user_id: user.id, checkpoint: briefCp, question: asked, answer: reply.slice(0, 12000) });
+        if (keepErr) console.warn("coach_chats:", keepErr.message);
+      } catch (e) { console.warn("coach_chats:", (e as Error).message); }
+    }
     return json({ reply, stop_reason: data.stop_reason, usage: data.usage, blocks: (data.content || []).map((b: { type: string }) => b.type), remaining: Math.max(0, DAILY_LIMIT - (used as number)) });
   } catch (e) {
     return json({ error: (e as Error).message || "Server error" }, 500);

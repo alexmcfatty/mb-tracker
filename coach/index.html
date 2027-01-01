@@ -741,6 +741,14 @@ supa.auth.onAuthStateChange(async(event,session)=>{
 });
 function showMain(){document.getElementById('auth-wrap').style.display='none';document.getElementById('main').style.display='block';loadStudents(true).then(()=>showView('empire'));setupRealtime();}
 
+// AI coach questions and answers from the last 60 days, oldest first. Fine if the table isn't created yet.
+let _chats={};
+async function loadChats(){
+  const since=new Date(Date.now()-60*86400000).toISOString();
+  const{data,error}=await supa.from('coach_chats').select('user_id,created_at,question,answer').gte('created_at',since).order('created_at',{ascending:false}).limit(1000);
+  if(error){console.warn('AI chats:',error.message);return;}
+  _chats={};(data||[]).reverse().forEach(r=>{(_chats[r.user_id]=_chats[r.user_id]||[]).push({role:'user',content:r.question,at:r.created_at},{role:'assistant',content:r.answer,at:r.created_at});});
+}
 // Real names, from Pipeline first and then Leads, by email. Two people with the same name also show their email.
 let _names={};
 const _em=e=>String(e||'').trim().toLowerCase();
@@ -824,7 +832,7 @@ async function loadStudents(opening){
     supa.from('student_labels').select('*'),
     supa.from('coach_settings').select('key,value'),
     supa.from('free_users').select('user_id'),
-    askReports(),askNowReviews()]);
+    askReports(),askNowReviews(),loadChats()]);
   const emailMap={};
   if(em.error)console.warn('Email RPC:',em.error.message);
   (em.data||[]).forEach(r=>{emailMap[r.user_id]=r.email;});
@@ -962,7 +970,7 @@ function computeFlags(s){
 
   if(!s.settings.kellyBank||s.settings.kellyBank<=0)flags.push({sev:'warn',icon:'⚙️',title:'No Kelly bank set',desc:'Without a bank size, bet sizing can\'t be calibrated. Ask student to enter their starting bank in Settings.'});
 
-  const agentHist=s.agentHistory||[];
+  const agentHist=(s.agentHistory||[]).filter(m=>!m.at||Date.now()-new Date(m.at)<14*86400000);
   if(agentHist.length>0){
     const userMsgs=agentHist.filter(m=>m.role==='user').map(m=>(m.content||'').toLowerCase());
     const hits=userMsgs.filter(m=>['confused','don\'t understand','not sure','lost','struggling','losing','can\'t figure','what do i do','going wrong','wrong','help me','not working','worried','stressed','bad run','losing run'].some(k=>m.includes(k)));
@@ -1024,7 +1032,7 @@ function buildStudent(row,authEmail){
   const bonuses=withSplitTypes(d.bonuses||[]).filter(b=>b.result!=='split'&&!b.deleted);
   const bookies=d.bookies||[];
   const promos=d.promos||[];
-  const agentHistory=d.agentHistory||[];
+  const agentHistory=_chats[row.user_id]||[];
   const email=authEmail||settings.email||null;
   const displayName=nameFor(email)||email||row.user_id.slice(0,8)+'…';
   const checkpoint=settings.checkpoint||1;
@@ -1800,10 +1808,10 @@ function openDetail(idx){
     const isUser=m.role==='user';
     const txt=(m.content||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     return`<div class="agent-msg ${isUser?'user':'assistant'}">
-      <div class="agent-label ${isUser?'user-lbl':''}">${isUser?'You':'AI'}</div>
+      <div class="agent-label ${isUser?'user-lbl':''}">${isUser?escL(s.displayName):'AI'}${m.at?' · '+new Date(m.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</div>
       <div class="agent-bubble">${txt}</div>
     </div>`;
-  }).join(''):'<div class="agent-empty">This student hasn\'t used the AI coach yet, or their conversation hasn\'t synced.</div>';
+  }).join(''):'<div class="agent-empty">No AI coach questions in the last 60 days.</div>';
   document.getElementById('dmodal').classList.add('open');
 }
 
@@ -1884,7 +1892,7 @@ function toggleNotifs(){
 // ── ADD STUDENT ────────────────────────────────────────────────────────────
 // ── BACKUP ────────────────────────────────────────────────────────────────
 // A copy of everything the dashboard can read, saved to a file on this computer. Run it weekly and keep the file somewhere safe.
-const BACKUP_TABLES=['user_data','leads','pipeline','payments','payment_events','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb'];
+const BACKUP_TABLES=['user_data','leads','pipeline','payments','payment_events','coach_settings','coach_contacts','coach_resolved','student_labels','coach_cp_briefed','free_users','ai_access','coach_users','free_course','coach_kb','coach_chats'];
 function setBackupAge(at){
   const el=document.getElementById('bk-btn');if(!el)return;
   const d=at?Math.floor((Date.now()-new Date(at))/86400000):null;

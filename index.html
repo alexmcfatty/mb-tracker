@@ -730,6 +730,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
     <div id="agent-msgs" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 0 12px"></div>
 
     <!-- Input area -->
+    <div id="agent-seen" style="font-size:12px;color:var(--tx4);padding-bottom:6px">Your coaches can read this chat, so they can help you faster.</div>
     <div style="display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--bdr)">
       <textarea id="agent-input" placeholder="Ask the coach anything…" rows="2"
         style="flex:1;font-size:13px;padding:10px;border:1px solid var(--bdr);border-radius:10px;background:var(--bg);color:var(--tx);resize:none;line-height:1.4;font-family:inherit"
@@ -4986,11 +4987,12 @@ async function sendAgentMsg(){
 
   try{
     const messages=_agentHistory.slice(-20).map(m=>({role:m.role,content:m.content}));
+    const asked=messages[messages.length-1].content;   // kept for the coaches, as the line under the chat says
     messages[messages.length-1].content += _agentLiveContext();
 
     // The server adds the knowledge base and key, checks access and the daily limit, and returns the reply.
-    let payload=await _callCoach({messages,profile:_studentProfile||''});
-    if(payload&&!payload.error&&!payload.reply){payload=await _callCoach({messages,profile:_studentProfile||''});} // one automatic retry on an empty reply
+    let payload=await _callCoach({messages,profile:_studentProfile||'',asked});
+    if(payload&&!payload.error&&!payload.reply){payload=await _callCoach({messages,profile:_studentProfile||'',asked});} // one automatic retry on an empty reply
     if(payload?.error==='daily_limit')throw new Error("You've reached today's limit of "+payload.limit+" coach messages. It resets tomorrow, or ask your coach.");
     if(payload?.error==='no_access')throw new Error("AI coaching isn't enabled for your account yet. Contact your coach.");
     if(!payload||payload.error)throw new Error(payload?.error||'Could not reach the coach');
