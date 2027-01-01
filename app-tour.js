@@ -3,6 +3,7 @@
 // and bonus are only drawn on the page, never saved. The bookies and turnover steps leave those two real settings usable,
 // so anything saved there is the student pressing the app's own buttons. All that is kept is a "seen" mark on this device.
 (function(){
+  if(window.startTour)return;   // loaded twice when the button is tapped again on slow signal: one tour is enough
   const $=s=>document.querySelector(s);
   const phone=()=>window.innerWidth<=680;
   const acc=id=>{const c=$('#acc-'+id);if(c&&!c.classList.contains('open'))toggleAcc(id);return()=>{if(c&&c.classList.contains('open'))toggleAcc(id);};};

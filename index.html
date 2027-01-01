@@ -279,7 +279,7 @@ body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,.nav-tab[data-tab=o
   .pinputs{margin-left:0;width:100%}.pinputs>div{width:100%}.pinputs .inp-sm{flex:1;min-width:80px}.pinputs .btn{flex:1}
 }
 @media(max-width:385px){.nav-tab{padding:11px 2px;font-size:9.5px}}
-#cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:#1e3a5f;color:#e6f0ff;font-size:12px}
+#cv-bar{display:none;position:sticky;top:0;z-index:300;height:46px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px;background:var(--surf2);color:var(--tx2);border-bottom:1px solid var(--line);font-size:12px}
 body.cv #cv-bar{display:flex}
 body:not(.cv) .cv-only{display:none}
 body.cv #learn-tour-row{display:none}
@@ -287,9 +287,13 @@ body.cv .nav{top:46px}
 body.cv #auth-nav,body.cv #scan-btn{display:none}
 body.cv:not(.cv-edit) .nav-tab[data-tab="logbet"],body.cv:not(.cv-edit) .nav-tab[data-tab="settings"]{display:none}
 body.cv-edit #cv-bar{background:#9a3412;color:#fff}
-#cv-bar button{font:inherit;font-weight:700;white-space:nowrap;padding:7px 11px;border-radius:7px;border:1px solid #ffffff55;background:#ffffff1f;color:inherit;cursor:pointer}
+#cv-bar button{font:inherit;font-weight:700;white-space:nowrap;padding:7px 13px;border-radius:12px;border:0;background:var(--soft2);color:inherit;cursor:pointer}
 #cv-bar button:disabled{opacity:.5}
-#cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
+#cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--inp);color:var(--tx)}
+body.cv-edit #cv-bar button{background:#ffffff2e}
+/* Someone else's results: no welcome or set-up buttons, only a line when there is nothing to show */
+#onb-other{display:none}:is(.cv,.shv) #onboarding>*{display:none}:is(.cv,.shv) #onboarding>#onb-other{display:block}:is(.cv:not(.cv-edit),.shv) #tab-balances .empty .btn{display:none}
+.shv :is(.pinputs,#bonus-calc-card,#tab-bonuses .section>.card:has(#adj-date),[onclick^=showDMForm],[onclick^=clearAllPending],[onclick^=editCompletedBonus],[onclick^=deleteCompletedBonus],[onclick^=removeAdj],[onclick^=balInline],[onclick^=bankInline],[onclick^=deleteTxn],[onclick^=deleteBankTxn]){display:none!important}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
 <link rel="stylesheet" href="/look.css?v=12"> <!-- raise v when index.html needs the new styles at once -->
@@ -447,7 +451,7 @@ function setTabShown(t,on){
 applyTabs();
 </script>
 
-<div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600"><i class="ic ic-eye"></i> Viewing <span id="share-email"></span>'s results — read only</div>
+<div id="share-banner" style="display:none;background:var(--surf);color:var(--tx2);border-bottom:1px solid var(--line);text-align:center;padding:10px 16px;font-size:12px;font-weight:600"><i class="ic ic-eye"></i> Viewing <span id="share-email"></span>'s results. You can look, not change anything.</div>
 
 <div class="content">
 
@@ -455,6 +459,7 @@ applyTabs();
 <div class="tab-pane active" id="tab-dashboard">
   <!-- Onboarding — shown only when no data -->
   <div id="onboarding" style="display:none">
+    <div id="onb-other" class="card" role="status" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px;line-height:1.6">Loading…</div>
     <div id="free-invite" class="card" style="max-width:560px;margin:0 auto 16px;text-align:center"><div style="font-weight:700;margin-bottom:4px">New to matched betting?</div><div style="font-size:12px;color:var(--tx3);margin-bottom:12px">A free step-by-step course inside our tracker.</div><a class="btn btn-p" href="join/" style="text-decoration:none;display:inline-block">Start the free course</a></div>
     <div class="card" style="max-width:560px;margin:0 auto 16px;text-align:center;padding:36px 28px">
       <div style="font-size:32px;margin-bottom:12px" class="ic-tile"><i class="ic ic-target"></i></div>
@@ -1956,7 +1961,7 @@ async function maybeTour(){
 function openTour(part){
   if(window.startTour){window.startTour(part);return;}
   const el=document.createElement('script');
-  el.src='app-tour.js?v=5';
+  el.src='app-tour.js?v=6';
   el.onload=()=>window.startTour(part);
   el.onerror=()=>toast('Could not load the tour. Check your connection and try again.','warn');
   document.body.appendChild(el);
@@ -4183,7 +4188,13 @@ async function loadShare(id){
   // get_share hands back one share by its link. Before supabase/shares_lock.sql has been run it does not exist, so read the table.
   let{data,error}=await supa.rpc('get_share',{p_id:id}).maybeSingle();
   if(error&&error.code==='PGRST202')({data,error}=await supa.from('shares').select('data,email').eq('id',id).single());
-  if(error||!data){toast('Share link not found','warn');return}
+  const other=document.getElementById('onb-other'),hide=()=>['logbet','settings','agent'].forEach(t=>document.querySelector(`.nav-tab[data-tab="${t}"]`).style.display='none');
+  if(error||!data){
+    hide();
+    other.innerHTML='<b style="font-size:17px">This link isn\'t opening</b><br>It may be old, or the signal dropped. Try again, or ask for a new link.<br><button type="button" class="btn btn-p" style="margin-top:16px" onclick="location.reload()">Try again</button>';
+    return;
+  }
+  other.textContent='Nothing logged yet.';
   READONLY=true;
   const d=data.data;
   Object.entries(K).forEach(([k,storageKey])=>{if(d[k]!==undefined)localStorage.setItem(storageKey,JSON.stringify(d[k]))});
@@ -4191,8 +4202,7 @@ async function loadShare(id){
   document.getElementById('share-email').textContent=data.email||'someone';
   banner.style.display='block';
   // hide write-only tabs
-  document.querySelector('.nav-tab[data-tab="logbet"]').style.display='none';
-  document.querySelector('.nav-tab[data-tab="settings"]').style.display='none';
+  hide();
   init();renderDashboard();
 }
 
@@ -4805,6 +4815,7 @@ async function cvStart(){
   if(!_syncUser){cvNote('Sign in on the coach dashboard');return;}
   _cvStarted=true;
   if(!await cvLoad()){_cvStarted=false;return;}
+  document.getElementById('onb-other').textContent='This student hasn\'t logged anything yet.';
   cvNote('View only');document.getElementById('cv-edit').disabled=false;
   cvRender();
 }
@@ -4933,6 +4944,7 @@ init();
 updateAuthUI(null);
 const _shareParam=new URLSearchParams(location.search).get('share');
 if(_shareParam){
+  document.body.classList.add('shv');
   loadShare(_shareParam);
 }else{
   renderDashboard();
