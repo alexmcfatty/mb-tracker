@@ -404,7 +404,7 @@ root.startOdds=function(el,host){
   const mins=m=>m>=90?Math.round(m/60)+' hours':Math.round(m)+' min';
   const freshProps=id=>{const p=props[id];return!!(p&&p.d&&Date.now()-p.t<60*60000)};
   const canPlayers=()=>!!host.players&&HAS_PLAYERS.has(S.sport);
-  const books=()=>{const s=new Set([...Object.keys(TILE).filter(b=>!SHARP[b]),S.f.book]);if(data)for(const g of data.events)for(const k in g.markets)for(const l of g.markets[k])softs(l).forEach(b=>s.add(b));return[...s].sort((a,b)=>bookName(a).localeCompare(bookName(b)))};
+  const books=()=>{const s=new Set([...Object.keys(TILE).filter(b=>!SHARP[b]),...(S.f.book==='mine'?[]:[S.f.book])]);if(data)for(const g of data.events)for(const k in g.markets)for(const l of g.markets[k])softs(l).forEach(b=>s.add(b));return[...s].sort((a,b)=>bookName(a).localeCompare(bookName(b)))};
   const bookOpts=cur=>{const b=books(),m=b.filter(mine),o=b.filter(x=>!m.includes(x)),f=a=>a.map(x=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(bookName(x))}</option>`).join('');return m.length?`<optgroup label="In your tracker">${f(m)}</optgroup><optgroup label="Others">${f(o)}</optgroup>`:f(o)};
   // a leg's id is enough to find it again after prices are refreshed
   function findLeg(id){
@@ -448,18 +448,21 @@ root.startOdds=function(el,host){
   const fc=()=>({worth:S.f.worth/100,boost:S.f.boost/100});
   const good=v=>S.f.promo==='bonus'?v>=.65:v>0;
   const inWindow=()=>{const end=now()+S.f.hours*3600000;return upcoming().filter(g=>Date.parse(g.start)<=end&&(!S.f.same||S.f.n<2||!S.f.game||g.id===S.f.game))};
-  function pool(){
+  // 'mine' looks through every bookie in the tracker; each multi still sits at one bookie
+  const mineBooks=()=>books().filter(b=>b!=='mine'&&mine(b));
+  const nameBk=b=>b==='mine'?'your bookies':bookName(b);
+  function pool(book=S.f.book){
     const f=S.f,only=f.same&&f.n>1&&f.game?{...data,events:data.events.filter(g=>g.id===f.game)}:data;
-    return legPool(only,props,{book:f.book,markets:new Set(f.mk),legMin:f.legMin,legMax:f.legMax,from:now(),to:now()+f.hours*3600000,...fo(),skip,maxAge:OLD_OK});
+    return legPool(only,props,{book,markets:new Set(f.mk),legMin:f.legMin,legMax:f.legMax,from:now(),to:now()+f.hours*3600000,...fo(),skip,maxAge:OLD_OK});
   }
-  const searchName=f=>bookName(f.book)+', '+f.n+(f.n===1?' leg':f.same?' legs same game':' legs')+', '+f.lo+' to '+f.hi+(f.promo==='plain'?'':', '+PROMOS[f.promo].name.toLowerCase());
+  const searchName=f=>(f.book==='mine'?'My bookies':bookName(f.book))+', '+f.n+(f.n===1?' leg':f.same?' legs same game':' legs')+', '+f.lo+' to '+f.hi+(f.promo==='plain'?'':', '+PROMOS[f.promo].name.toLowerCase());
   const saved=()=>S.saved.some(x=>x.name===searchName(S.f));
   function form(){
     const f=S.f,num=(k,label,step,lab)=>`<label class="od-fl">${label}<input type="number" inputmode="decimal" data-f="${k}" value="${f[k]}" step="${step}" min="0"${lab?` aria-label="${lab}"`:''}></label>`;
     const games=upcoming().filter(g=>Date.parse(g.start)<=now()+f.hours*3600000);
     return`<div class="od-card od-form">
-      ${S.saved.length?`<div class="od-chips" role="group" aria-label="Saved searches">${S.saved.map((x,i)=>chip('load',i,tile(x.book).replace('od-tile','od-tile sm')+esc(x.name),JSON.stringify({...x,name:0,game:'',more:0})===JSON.stringify({...f,name:0,game:'',more:0}))).join('')}</div>`:''}
-      <div class="od-grid"><label class="od-fl">Bookie<span class="od-pick">${tile(f.book)}<select data-f="book">${bookOpts(f.book)}</select></span></label><label class="od-fl">Promo<select data-f="promo">${Object.entries(PROMOS).map(([k,v])=>`<option value="${k}"${k===f.promo?' selected':''}>${v.name}</option>`).join('')}</select></label></div>
+      ${S.saved.length?`<div class="od-chips" role="group" aria-label="Saved searches">${S.saved.map((x,i)=>chip('load',i,(x.book==='mine'?'':tile(x.book).replace('od-tile','od-tile sm'))+esc(x.name),JSON.stringify({...x,name:0,game:'',more:0})===JSON.stringify({...f,name:0,game:'',more:0}))).join('')}</div>`:''}
+      <div class="od-grid"><label class="od-fl">Bookie<span class="od-pick">${f.book==='mine'?'<i class="od-tile" style="background:var(--soft2);color:var(--tx)">ALL</i>':tile(f.book)}<select data-f="book">${host.bookies().length>1?`<option value="mine"${f.book==='mine'?' selected':''}>All mine</option>`:''}${bookOpts(f.book)}</select></span></label><label class="od-fl">Promo<select data-f="promo">${Object.entries(PROMOS).map(([k,v])=>`<option value="${k}"${k===f.promo?' selected':''}>${v.name}</option>`).join('')}</select></label></div>
       <div class="od-fl"><span>Legs</span>${seg('legs',f.n,[1,2,3,4,5].map(n=>[n,n]),'Legs')}</div>
       <div class="od-grid"><div class="od-fl"><span>Total odds</span><div class="od-range"><input type="number" inputmode="decimal" data-f="lo" value="${f.lo}" step=".1" min="1" aria-label="Lowest total odds"><span>to</span><input type="number" inputmode="decimal" data-f="hi" value="${f.hi}" step=".1" min="1" aria-label="Highest total odds"></div></div>
       <label class="od-fl">Games<select data-f="same"${f.n>1?'':' disabled'}><option value="">Different</option><option value="1"${f.same?' selected':''}>Same game</option></select></label></div>
@@ -477,21 +480,23 @@ root.startOdds=function(el,host){
     const f=S.f,w=inWindow(),players=f.mk.includes('players')?playersCta(w.slice(0,f.same&&f.game?1:+f.scan),f.same?'Same game multis need player prices':'Add player prices'):'';
     if(!(f.lo>=1&&f.hi>f.lo))return empty('Check the odds range','The second number has to be higher than the first.');
     if(!w.length)return empty('No games coming up',`Nothing with prices starts in the next ${f.hours} hours.`);
-    const legs=pool(),r=findMultis(legs,{n:f.n,lo:f.lo,hi:f.hi,same:f.same&&f.n>1,promo:f.promo,...fc(),top:20});shown=r;
-    const old=legs.length?Math.round(legs.map(l=>realAge(l.side.prices[f.book])).sort((a,b)=>a-b)[legs.length>>1]):0;
+const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
+    for(const book of at1){const p=pool(book);legs.push(...p.map(l=>({...l,bk:book})));r.push(...findMultis(p,{n:f.n,lo:f.lo,hi:f.hi,same:f.same&&f.n>1,promo:f.promo,...fc(),top:at1.length>1?8:20}).map(c=>({...c,book})))}
+    r.sort((a,b)=>b.val-a.val);r.splice(20);shown=r;
+    const old=legs.length?Math.round(legs.map(l=>realAge(l.side.prices[l.bk])).sort((a,b)=>a-b)[legs.length>>1]):0;
     const sk=skip.size?`<button type="button" class="od-link" data-act="unskip">Bring back ${skip.size} skipped leg${skip.size===1?'':'s'}</button>`:'';
-    allOld=old>WARN_MIN;const none=!r.length||f.same&&f.n>1,cards=r.map(multiCard),some=r.some(c=>c.val>0);
+    allOld=at1.length<2&&old>WARN_MIN;const none=!r.length||f.same&&f.n>1,cards=r.map(multiCard),some=r.some(c=>c.val>0);
     const warn=allOld&&r.length?`<p class="od-warn">${ic('warn')}<span>${esc(bookName(f.book))} prices are ${mins(old)} old. Check before you bet.</span></p>`:'';
     say2(r.length?r.length+(f.n===1?' bets':' multis')+', best '+worthOf(r[0].val)[0]:'None found');
     return(none?players:'')+
-      (r.length?`<h2 class="od-h"><span>${some?`Best ${f.n===1?'bets':'multis'} at ${esc(bookName(f.book))}`:'Nothing beats fair here. Closest:'}</span>${sk||`<small>${legs.length} legs checked</small>`}</h2>${warn}<div class="od-list">${cards.slice(0,3).join('')}${none?'':players}${cards.slice(3).join('')}</div>`+
-        (f.same&&f.n>1?`<p class="od-foot">Legs from one game affect each other, so ${esc(bookName(f.book))}'s real multi price will differ from these. Open one to check it.</p>`:'')
-      :empty(legs.length?'No multis in that range':bookName(f.book)+' has no prices here yet',legs.length?'Widen the odds range, allow longer legs in More options, or try fewer legs.':canPlayers()&&f.mk.includes('players')&&players?'Add player prices above, or try another bookie.':'Bookies add more markets closer to the start. Try another bookie or sport.',sk));
+      (r.length?`<h2 class="od-h"><span>${some?`Best ${f.n===1?'bets':'multis'} at ${esc(nameBk(f.book))}`:'Nothing beats fair here. Closest:'}</span>${sk||`<small>${legs.length} legs checked</small>`}</h2>${warn}<div class="od-list">${cards.slice(0,3).join('')}${none?'':players}${cards.slice(3).join('')}</div>`+
+        (f.same&&f.n>1?`<p class="od-foot">Legs from one game affect each other, so the bookie's real multi price will differ from these. Open one to check it.</p>`:'')
+      :empty(legs.length?'No multis in that range':f.book==='mine'?'None of your bookies have prices here yet':bookName(f.book)+' has no prices here right now',legs.length?'Widen the odds range, allow longer legs in More options, or try fewer legs.':f.book==='mine'?'Bookies add more markets closer to the start.':`The feed loses a bookie now and then. Look at your other bookies, open a multi, then type ${esc(bookName(f.book))}'s price to see if it beats fair.`,(legs.length||f.book==='mine'||host.bookies().length<2?'':'<button type="button" class="od-btn main" data-act="mine">Look at all my bookies</button>')+sk));
   }
   const legRow=(l,extra)=>`<div class="od-leg"><span><b>${esc(nameOf(l))}</b><small class="od-mut">${esc(vs(l))}, ${short(l.g.start)}</small>${tags(l)?`<span class="od-tags">${tags(l)}</span>`:''}</span>${extra}</div>`;
   let allOld=false; // the whole bookie is old and said so once, so the legs needn't repeat it
   const multiCard=(c,i)=>{const[v,s]=worthOf(c.val);
-    return`<button type="button" class="od-card od-tap" data-act="multi" data-v="${i}"><span class="od-top"><span class="od-val"><span class="od-big ${good(c.val)?'g':''}">${v}</span><small>${s}</small></span><span class="od-px">${tile(S.f.book)}<span class="od-big">${c.o.toFixed(2)}</span></span></span><span class="od-legs">${c.legs.map(l=>legRow({...l,old:allOld?0:realAge(l.side.prices[S.f.book])},`<strong>${l.p.toFixed(2)}</strong>`)).join('')}</span></button>`};
+    return`<button type="button" class="od-card od-tap" data-act="multi" data-v="${i}"><span class="od-top"><span class="od-val"><span class="od-big ${good(c.val)?'g':''}">${v}</span><small>${s}</small></span><span class="od-px">${tile(c.book)}<span class="od-big">${c.o.toFixed(2)}</span></span></span><span class="od-legs">${c.legs.map(l=>legRow({...l,old:allOld?0:realAge(l.side.prices[c.book])},`<strong>${l.p.toFixed(2)}</strong>`)).join('')}</span></button>`};
   const multisPage=()=>`<div class="od-split"><div class="od-stick">${form()}</div><div id="od-res">${results()}</div></div>`;
 
   // ── One multi (or one bet), on its own page ──
@@ -742,9 +747,10 @@ root.startOdds=function(el,host){
     if(a==='more'){f.more=!f.more;save();draw();return again(a)}
     if(a==='save'){const s={...f,game:'',more:false,name:searchName(f)};const i=S.saved.findIndex(x=>sameSearch(x,s));if(i>=0){S.saved.splice(i,1);say('Search removed.')}else{S.saved=[s,...S.saved].slice(0,8);say('Search saved. It is at the top of this form.')}save();draw();return again('save')}
     if(a==='load'){const{name,...x}=S.saved[+v];S.f={...FIND,...x,more:f.more};save();return draw()}
+    if(a==='mine'){f.book='mine';save();return draw()}
     if(a==='unskip'){skip.clear();return redo()}
     if(a==='scan')return getPlayers(v.split(','));
-    if(a==='multi'){const c=shown[+v];return c&&show({kind:'combo',book:f.book,ids:c.legs.map(l=>l.id),promo:f.promo},t)}
+    if(a==='multi'){const c=shown[+v];return c&&show({kind:'combo',book:c.book,ids:c.legs.map(l=>l.id),promo:f.promo},t)}
     if(a==='bet')return show({kind:'combo',book:t.dataset.b,ids:[v],promo:'plain'},t);
     if(a==='betmk'){S.betMk=v;save();draw();return again(a,v)}
     if(a==='game'){if(t.dataset.m){S.market=t.dataset.m;save()}return show({kind:'game',id:v},t)}
