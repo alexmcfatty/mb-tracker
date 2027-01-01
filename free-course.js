@@ -281,6 +281,7 @@
     document.querySelectorAll('#tab-course .fc-vs .fc-slip').forEach(x=>{const won=x.classList.contains(w);x.classList.toggle('won',won);x.classList.toggle('lost',!won);});
     const both=/a/.test(tapped)&&/b/.test(tapped);
     $('.fc-demo-out').innerHTML=`<b>${d.out}</b><span>${d.sub}</span><em>${both?'Same either way.':w==='a'?'Now tap Blue. It\'s the same.':'Now tap Red. It\'s the same.'}</em>`;
+    const r=$('.fc-demo-out'),over=r.getBoundingClientRect().bottom-innerHeight+16;if(over>0)window.scrollBy({top:over,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   };
   window.fcBeat=n=>{beat=Math.max(0,Math.min(EX.length,beat+n));tapped='';render();window.scrollTo(0,0);};
   window.fcSpot=k=>{
