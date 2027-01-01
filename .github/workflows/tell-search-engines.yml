@@ -1,0 +1,24 @@
+# When the list of public pages changes, tell Bing and the other IndexNow search engines. Google isn't part of it.
+# The key only proves the site is ours. It is meant to be public.
+name: Tell search engines about new pages
+on:
+  push:
+    branches: [main]
+    paths: [sitemap.xml]
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the page list
+        run: |
+          sleep 120
+          python3 - <<'P' > body.json
+          import re,json
+          u=re.findall(r'<loc>(.*?)</loc>',open('sitemap.xml').read())
+          k='68d35350434b1069e13d0aac83aa4db1'
+          print(json.dumps({'host':'matchedbtracker.com','key':k,'keyLocation':'https://matchedbtracker.com/'+k+'.txt','urlList':u}))
+          P
+          curl -sS --fail-with-body -w '\n%{http_code}\n' -H 'Content-Type: application/json; charset=utf-8' --data @body.json https://api.indexnow.org/indexnow
