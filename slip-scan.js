@@ -60,15 +60,24 @@ function pickType(b,names){
 }
 // What they chose last time for the same kind of bet
 const pickKey=b=>[b.cat==='promo'?'p':'n',b.photo.kind?b.photo.kind.name:'',b.cat==='promo'?((promoKind(b.promo)||{}).k||squash(b.promo).slice(0,30)):(b.country||''),b.code||'',b.cat==='promo'?'':b.market||''].join('|');
+// Many slips only say "stake back in bonus bets", which could be any of several promos, so those words are never learned
+const vague=b=>{const k=(promoKind(b.promo)||{}).k;return!b.promo||k==='stakeback'||(!k&&/\bbonus (back|bets?|cash)\b|bet credits|refund|race saver/i.test(b.promo))};
+// Does the promo the student said they are doing fit this slip? Words that clearly say another promo win over it.
+function suits(b,name){
+  const k=(promoKind(b.promo)||{}).k,h=promoKind(name)||{};
+  if(h.code&&b.code&&h.code!==b.code)return false;
+  return vague(b)?!(/^(back|win)2/.test(h.k||'')&&(b.legs>1||b.code==='sport')):k===h.k;
+}
 function guessType(b){
-  const names=typeNames(b);
-  const last=b.cat==='promo'&&!b.promo?'':ls(PICKS,{})[pickKey(b)];
+  const names=typeNames(b),said=b.photo.lot.promo;
+  if(b.cat==='promo'&&said&&names.includes(said)&&suits(b,said))return said;
+  const last=b.cat==='promo'&&vague(b)?'':ls(PICKS,{})[pickKey(b)];
   if(last&&names.includes(last))return last;
   return b.cat==='promo'?pickPromo(b,names.map(name=>({name}))):b.cat==='non-promo'?pickType(b,names):'';
 }
 
 // ── Reading photos ──
-let photos=[],bets=[],run=0,open=null,next=0;
+let photos=[],bets=[],run=0,open=null,next=0,said={};
 function shrink(file){
   return new Promise((ok,no)=>{
     const url=URL.createObjectURL(file),img=new Image();
@@ -97,6 +106,13 @@ async function readOne(p,who,mine){
   }catch(e){if(mine!==run)return;p.state='failed';p.err=e&&e.message==='bad_image'?WHY.bad_image:'This photo didn\'t go through.';p.again=!!p.data}
   draw();
 }
+// What the photo showed, plus what the student said about this lot: with a promo picked, no promo showing means non-promo
+function sortBet(b){
+  if(b.byHand)return;
+  b.cat=b.read.cat||(b.photo.lot.promo?(b.promo?'promo':'non-promo'):'');
+  b.result=b.read.result==='Bonus'&&b.cat!=='promo'?'Pending':b.read.result;
+  b.type=b.guess=guessType(b);
+}
 function take(p,list){
   p.read=(list.find(b=>b.bookie_read)||{}).bookie_read||'';
   setKind(p,kindOf(p.read));
@@ -107,8 +123,7 @@ function take(p,list){
       code:r.code||(t&&t.code)||null,country:t?t.country:r.country||null,market:r.market||null,legs:r.legs||null,promo:r.promo||'',note:r.note||'',
       cat:r.bet_type||'',stake:r.stake,odds:r.odds,date:r.date||today(),noDate:!r.date,undated:!r.date,bsp:null,
       result:{win:'Win',loss:'Loss',bonus:'Bonus',void:'Void'}[r.result]||'Pending',unsure:(r.uncertain||[]).filter(x=>/^(odds|stake|date|bet_type)$/.test(x)),on:true,touched:false};
-    if(b.result==='Bonus'&&b.cat!=='promo')b.result='Pending';
-    b.type=guessType(b);b.guess=b.type;bets.push(b);
+    b.read={cat:b.cat,result:b.result};sortBet(b);bets.push(b);
   });
 }
 const whose=a=>parts(bname(a)).who;
@@ -229,10 +244,16 @@ function group(p){
   }
   return`<section class="sl-photo" data-p="${n-1}"><div class="sl-head">${p.url?`<button type="button" class="sl-pic" data-act="zoom" aria-label="See photo ${n}"><img src="${p.url}" alt=""></button>`:''}<div>${head}</div></div>${body}</section>`;
 }
-// One question for a whole lot of photos, for anyone who runs accounts under more than one set of initials
-function lotHead(lot,who){
-  const n=photos.filter(p=>p.lot===lot).length;
-  return who.length<2?'':`<div class="sl-who" data-lot="${lot.id}"><span>Whose accounts ${n===1?'is this photo':'are these '+n+' photos'} from?</span><div class="sl-seg" role="group" aria-label="Whose accounts">${who.map(w=>`<button type="button" data-who="${w}" aria-pressed="${lot.who===w}">${w}</button>`).join('')}</div></div>`;
+// Promo names, the ones used most in the last 60 days first
+function promoNames(){
+  const from=Date.now()-60*864e5,n={};ls(K.bets,[]).forEach(b=>{if(!b.deleted&&b.promoId&&Date.parse(b.date)>from)n[b.promoId]=(n[b.promoId]||0)+1});
+  return ls(K.promos,[]).filter(p=>p.name).sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)).map(p=>p.name);
+}
+// Two questions for a whole lot of photos: whose accounts (only for anyone with more than one set of initials) and which promo
+function lotHead(lot,who,names){
+  const n=photos.filter(p=>p.lot===lot).length,them=n===1?'this photo':'these '+n+' photos';if(who.length<2&&!names.length)return'';
+  return `<div class="sl-who" data-lot="${lot.id}">${who.length<2?'':`<div><span>Whose accounts ${n===1?'is this photo':'are these '+n+' photos'} from?</span><div class="sl-seg" role="group" aria-label="Whose accounts">${who.map(w=>`<button type="button" data-who="${w}" aria-pressed="${lot.who===w}">${w}</button>`).join('')}</div></div>`}
+    ${names.length?`<label><span>Which promo is in ${them}?</span><select data-k="lotpromo"><option value="">Work it out from each slip</option>${opts(names,lot.promo)}</select></label>${lot.promo?`<p class="sl-p">Slips that only say stake or bonus back count as ${esc(lot.promo)}. No promo on the slip counts as non-promo.</p>`:''}`:''}</div>`;
 }
 function draw(){
   const m=$('slip-modal');if(!m||!m.classList.contains('open'))return;
@@ -240,7 +261,7 @@ function draw(){
   const box=$('sl-list'),top=box.scrollTop,at=document.activeElement,key=at&&box.contains(at)&&at.dataset.k?[at.closest('[data-id]')?.dataset.id,at.dataset.k]:null;
   // never redraw under someone's typing: a photo finishing in the background waits until they leave the box
   if(key&&!draw.now){draw.late=true}
-  else{const who=people();box.innerHTML=photos.map((p,i)=>(i&&photos[i-1].lot===p.lot?'':lotHead(p.lot,who))+group(p)).join('');box.scrollTop=top;draw.late=false}
+  else{const who=people(),names=promoNames();box.innerHTML=photos.map((p,i)=>(i&&photos[i-1].lot===p.lot?'':lotHead(p.lot,who,names))+group(p)).join('');box.scrollTop=top;draw.late=false}
   $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':good?'All good. Have a quick look, then save.':'Nothing to save'):'No bets found';
   const s=$('sl-save');s.disabled=!good;s.textContent=good?'Save '+good+' bet'+(good===1?'':'s'):'Save';
 }
@@ -260,7 +281,7 @@ function save(){
     const promo=b.cat==='promo';
     const bet={id:uid(),date:b.date,bookieId:b.photo.acct,promoId:promo?promos.find(p=>p.name===b.type).id:null,nonPromoType:promo?null:b.type,betCategory:b.cat,stake:+b.stake,fixedOdds:+b.odds,bsp:bspOf(b),result:final(b),notes:notes(b),createdAt:at,updatedAt:at};
     list.push(bet);made.push(bet);
-    if(b.type!==b.guess&&(!promo||b.promo))picks[pickKey(b)]=b.type;
+    if(b.type!==b.guess&&(!promo||!vague(b)))picks[pickKey(b)]=b.type;
   });
   if(made.length)ss(K.bets,list);
   made.forEach(bet=>applyBetPnlToBalance(bet,1));
@@ -302,7 +323,7 @@ function build(){
 .sl-when{display:grid;gap:8px;grid-template-columns:1.4fr 1fr;margin-top:8px;padding:12px 14px;border:1px solid #f5a623aa;border-radius:16px}.sl-when span{grid-column:1/-1;font-size:13px;color:var(--tx2)}.sl-when input{min-width:0;font-size:16px;min-height:44px}
 .sl-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--soft)}.sl-seg button{flex:1;min-width:0;min-height:40px;padding:0 2px;border:0;border-radius:11px;background:none;color:var(--tx3);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}.sl-seg button[aria-pressed=true]{background:var(--main);color:var(--on-main)}
 #sl-zoom{position:fixed;inset:0;z-index:260;background:#000e;overflow:auto;padding:0;border:0;cursor:zoom-out}#sl-zoom img{display:block;width:min(100%,640px);margin:auto}
-.sl-who{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:16px}.sl-who span{display:block;margin-bottom:8px;font-size:14px;font-weight:600;color:var(--tx)}.sl-who .sl-seg{flex-wrap:wrap}.sl-who .sl-seg button{flex:1 0 52px;min-height:44px}
+.sl-who{display:grid;gap:12px;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:16px}.sl-who span{display:block;margin-bottom:8px;font-size:14px;font-weight:600;color:var(--tx)}.sl-who label{display:block}.sl-who select{width:100%;min-height:44px;font-size:16px}.sl-who .sl-seg{flex-wrap:wrap}.sl-who .sl-seg button{flex:1 0 52px;min-height:44px}
 @media(max-width:680px){#slip-modal{align-items:flex-end}#slip-modal .modal-box{width:100%;max-width:100%;height:94vh;height:94dvh;border-radius:24px 24px 0 0!important}.sl-bar{padding:22px 16px 10px}#sl-list{padding:0 14px 16px}.sl-foot{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.sl-busy:before{animation:none}}
 </style>`);
@@ -313,7 +334,7 @@ function build(){
     const b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id),p=photos[+t.closest('[data-p]')?.dataset.p],a=t.dataset.act;
     if(t.dataset.who){const lot=photos.map(x=>x.lot).find(x=>x.id===+t.closest('[data-lot]').dataset.lot);lot.who=lot.who===t.dataset.who?'':t.dataset.who;photos.filter(x=>x.lot===lot&&x.kind).forEach(pickAcct);return redraw()}
     if(t.dataset.day){setDay(p,t.dataset.day);return redraw()}
-    if(t.dataset.set){b[t.dataset.set]=t.dataset.v;if(t.dataset.set==='cat'){if(b.cat!=='promo'&&b.result==='Bonus')b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='bet_type');b.type=b.guess=guessType(b)}return redraw()}
+    if(t.dataset.set){b.byHand=true;b[t.dataset.set]=t.dataset.v;if(t.dataset.set==='cat'){if(b.cat!=='promo'&&b.result==='Bonus')b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='bet_type');b.type=b.guess=guessType(b)}return redraw()}
     if(a==='save')return save();if(a==='close')return tryClose();if(a==='more')return $('scan-file').click();
     if(a==='tick'){const was=wanted(b);b.touched=true;b.on=!was;return redraw()}
     if(a==='open'){open=open===b.id?null:b.id;return redraw()}
@@ -322,11 +343,13 @@ function build(){
     if(a==='zoom'){const z=document.createElement('button');z.id='sl-zoom';z.type='button';z.setAttribute('aria-label','Close photo');z.innerHTML=`<img src="${p.url}" alt="Your photo">`;z.onclick=()=>z.remove();document.body.append(z);z.focus()}
   });
   m.addEventListener('change',e=>{
-    const t=e.target,k=t.dataset.k;if(!k)return;const p=photos[+t.closest('[data-p]').dataset.p],b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id);
-    if(k==='kind'){const kind=BOOKIES.find(x=>x.name===t.value)||null;setKind(p,kind);bets.filter(x=>x.photo===p).forEach(x=>{x.type=x.guess=guessType(x)})}
+    const t=e.target,k=t.dataset.k;if(!k)return;
+    if(k==='lotpromo'){const lot=photos.map(x=>x.lot).find(x=>x.id===+t.closest('[data-lot]').dataset.lot);lot.promo=t.value;said={name:t.value,day:today()};bets.filter(x=>x.photo.lot===lot).forEach(sortBet);return setTimeout(redraw,0)}
+    const p=photos[+t.closest('[data-p]').dataset.p],b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id);
+    if(k==='kind'){const kind=BOOKIES.find(x=>x.name===t.value)||null;setKind(p,kind);bets.filter(x=>x.photo===p).forEach(x=>{if(!x.byHand)sortBet(x)})}
     else if(k==='day')setDay(p,t.value);
     else if(k==='acct'){p.acct=t.value;p.byHand=true}
-    else if(k==='type'||k==='date'){b[k]=t.value;if(k==='date')b.noDate=!t.value}
+    else if(k==='type'||k==='date'){b[k]=t.value;if(k==='type')b.byHand=true;if(k==='date')b.noDate=!t.value}
     else b[k]=parseFloat(t.value)||null;
     if(b)b.unsure=b.unsure.filter(x=>x!==k);
     setTimeout(redraw,0);   // after the focus has moved on to the next box
@@ -356,14 +379,15 @@ function tryClose(){
   close();
 }
 function close(){const m=$('slip-modal');if(m)m.classList.remove('open');run++;photos.forEach(p=>p.url&&URL.revokeObjectURL(p.url));photos=[];bets=[];open=null;$('sl-zoom')?.remove();const b=$('scan-btn');if(b)b.focus()}
-window.slipForget=()=>{if(photos.length)close()};
+window.slipForget=()=>{said={};if(photos.length)close()};
 window.scanSlip=inp=>{
   const files=[...(inp.files||[])];inp.value='';if(!files.length)return;
   if(!_syncUser){toast('Sign in to scan','warn');openAuthModal();return}
   if(!navigator.onLine){toast('No internet, can\'t scan','warn');return}
   const room=MAX-photos.length;if(files.length>room)toast('Up to '+MAX+' photos at a time. The rest were left out.','warn');
   if(!$('slip-modal'))build();
-  const lot={id:++next,who:''};
+  // the promo carries over to the next photos that day, the initials never do
+  const lot={id:++next,who:'',promo:said.day===today()?said.name:''};
   files.slice(0,room).forEach(file=>photos.push({file,lot,state:'wait',kind:null,acct:'',read:''}));
   const m=$('slip-modal');if(!m.classList.contains('open')){m.classList.add('open');$('sl-h').focus({preventScroll:true})}
   pump();
