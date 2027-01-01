@@ -2961,7 +2961,7 @@ function renderBookieStats(){
     r.face+=parseFloat(b.bonusAmount)||0;r.pnl+=_bonPnl(b);
   }));
   const bsRows=Object.values(bs).map(r=>tr([r.name,pc(r.pnl),r.face>0?fmtP(r.pnl/r.face*100):'—',r.n,'$'+fmtK(r.face),r.cleared||'—']));
-  out+=sec('Bonus bets turned into cash','Finished bonuses only. Cleared ones were never turned over, so they are left out of the maths.',
+  out+=sec('Bonus bets turned into cash','Finished bonuses only. Cleared ones have no result, or the student used them without logging it, so they are left out of the maths.',
     tbl(['Type','Profit','Extraction','Bonuses','Bonus value','Cleared'],bsRows,'No completed bonuses yet.'));
   el.innerHTML=out;
 }
