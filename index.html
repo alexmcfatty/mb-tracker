@@ -1849,7 +1849,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=3';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=4';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -1863,7 +1863,8 @@ function renderOdds(){
     load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
     players:async(sport,events)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,events})),
     worth:()=>depositRate()*100,
-    quote:(event,legs)=>askOddsFeed({quote:{event,legs}})
+    quote:(event,legs)=>askOddsFeed({quote:{event,legs}}),
+    feed:askOddsFeed // plan check and the Starter plan's extras
   });
 }
 async function askOddsFeed(body){
