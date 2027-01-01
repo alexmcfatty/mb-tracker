@@ -374,6 +374,32 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
   <button type="button" class="btn btn-s btn-xs" id="next-btn" onclick="openNext()" hidden></button>
   <div id="auth-nav"></div>
 </nav>
+<script>
+// Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
+// Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
+// Odds is only there for coaches, and starts hidden until switched on here (mb_odds_on).
+const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn',odds:'Odds'};
+const _tabEl=t=>document.querySelector(`.nav-tab[data-tab="${t}"]`);
+function hiddenTabs(){
+  let off=[];try{off=JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t]&&t!=='odds')}catch(e){}
+  return localStorage.getItem('mb_odds_on')==='1'?off:off.concat('odds');
+}
+// This runs straight after the tabs so the bar is drawn right the first time, and never shifts under a thumb as the app opens.
+// mb_odds_ok remembers the last coach check for that first drawing only. The server still checks on every opening and every call.
+if(localStorage.getItem('mb_odds_ok')==='1')_tabEl('odds').style.display='';
+function applyTabs(){
+  const off=hiddenTabs(),picks=Object.entries(TAB_PICKS).filter(([t])=>_tabEl(t).style.display!=='none');
+  Object.keys(TAB_PICKS).forEach(t=>_tabEl(t).classList.toggle('off',off.includes(t)));
+  document.querySelector('.nav-tabs').classList.toggle('few',picks.filter(([t])=>!off.includes(t)).length<3);
+  const list=document.getElementById('tab-picks');if(list)list.innerHTML=picks.map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
+}
+function setTabShown(t,on){
+  if(t==='odds')localStorage.setItem('mb_odds_on',on?'1':'0');
+  else localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t&&x!=='odds').concat(on?[]:t)));
+  applyTabs();
+}
+applyTabs();
+</script>
 
 <div id="share-banner" style="display:none;background:var(--surf);color:#bfdbfe;text-align:center;padding:8px 16px;font-size:12px;font-weight:600"><i class="ic ic-eye"></i> Viewing <span id="share-email"></span>'s results — read only</div>
 
@@ -1726,7 +1752,9 @@ supa.auth.onAuthStateChange(async(event,session)=>{
 supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{
   const tab=document.querySelector('.nav-tab[data-tab="odds"]');
   let ok=false;
-  if(session&&!COACHVIEW&&!READONLY){try{const{data}=await supa.rpc('is_coach');ok=data===true}catch(e){}}
+  // No answer (a dropped signal) keeps what is showing, so the buttons don't jump. Only a real answer or signing out changes it.
+  if(session&&!COACHVIEW&&!READONLY){try{const{data,error}=await supa.rpc('is_coach');ok=error?tab.style.display!=='none':data===true}catch(e){ok=tab.style.display!=='none'}}
+  if(ok)localStorage.setItem('mb_odds_ok','1');else localStorage.removeItem('mb_odds_ok');
   tab.style.display=ok?'':'none';applyTabs();
   if(!ok&&tab.classList.contains('active'))showTab('dashboard');
 },0)});
@@ -4645,27 +4673,7 @@ if(COACHVIEW){
   window.addEventListener('beforeunload',e=>{if(cvDirty())e.preventDefault()});
 }
 
-// Tabs the student has switched off in Settings. Kept on this device only, never part of their saved bets or settings.
-// Home, Log Bet and Settings always stay. A hidden tab still opens from To do, the tour and Settings.
-// Odds is only there for coaches, and starts hidden until switched on here (mb_odds_on).
-const TAB_PICKS={bonuses:'Bonuses',data:'Data',balances:'Balances',agent:'Learn',odds:'Odds'};
-const _tabEl=t=>document.querySelector(`.nav-tab[data-tab="${t}"]`);
-function hiddenTabs(){
-  let off=[];try{off=JSON.parse(localStorage.getItem('mb_tabs_off')||'[]').filter(t=>TAB_PICKS[t]&&t!=='odds')}catch(e){}
-  return localStorage.getItem('mb_odds_on')==='1'?off:off.concat('odds');
-}
-function applyTabs(){
-  const off=hiddenTabs(),picks=Object.entries(TAB_PICKS).filter(([t])=>_tabEl(t).style.display!=='none');
-  Object.keys(TAB_PICKS).forEach(t=>_tabEl(t).classList.toggle('off',off.includes(t)));
-  document.querySelector('.nav-tabs').classList.toggle('few',picks.filter(([t])=>!off.includes(t)).length<3);
-  document.getElementById('tab-picks').innerHTML=picks.map(([t,n])=>`<div class="tab-pick"><span>${n}</span>${off.includes(t)?`<button class="btn btn-s btn-xs" onclick="showTab('${t}')">Open</button>`:''}<label class="toggle"><input type="checkbox" aria-label="Show ${n}" ${off.includes(t)?'':'checked'} onchange="setTabShown('${t}',this.checked)"><span class="ts"></span></label></div>`).join('');
-}
-function setTabShown(t,on){
-  if(t==='odds')localStorage.setItem('mb_odds_on',on?'1':'0');
-  else localStorage.setItem('mb_tabs_off',JSON.stringify(hiddenTabs().filter(x=>x!==t&&x!=='odds').concat(on?[]:t)));
-  applyTabs();
-}
-applyTabs();
+applyTabs(); // now that Settings is on the page, fill in its list
 (function(){const t=localStorage.getItem('mb_theme');if(t==='light')document.body.classList.add('light');})();
 init();
 updateAuthUI(null);
