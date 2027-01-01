@@ -869,6 +869,9 @@ function _betPnl(b){
   if(b.result==='Bonus')return-b.stake;
   return 0;
 }
+// When a bonus's profit counts: the moment its result went in, not the day the bonus arrived. Bonuses settled before settledAt
+// existed use their last change if they have one, otherwise the day they arrived. Deposit match EV still counts on arrival.
+function _bonWhen(b){if(!b.result||b.result==='Pending')return b.createdAt;if(b.settledAt)return b.settledAt;return b.updatedAt&&new Date(b.updatedAt)>new Date(b.createdAt)?b.updatedAt:b.createdAt}
 function _bonPnl(b){
   const comm=0.10;
   if(b.layStake&&b.layOdds){
@@ -1080,11 +1083,11 @@ function buildMonthly(bets,bonuses,adj,evs,dmRate){
   const now=new Date();let cur=new Date(min.getFullYear(),min.getMonth(),1);
   const rows=[];let cum=0;
   const byMonth=(list,when)=>{const m={};list.forEach(x=>{const t=when(x);if(!t)return;const d=new Date(t),k=d.getFullYear()+'-'+d.getMonth();(m[k]=m[k]||[]).push(x);});return m;};
-  const betsBy=byMonth(bets,b=>b.date),bonBy=byMonth(bonuses,b=>b.createdAt),adjBy=byMonth(adj||[],a=>a.date&&a.date+'T00:00:00');
+  const betsBy=byMonth(bets,b=>b.date),bonBy=byMonth(bonuses,b=>b.createdAt),setBy=byMonth(bonuses.filter(b=>b.result!=='Pending'),_bonWhen),adjBy=byMonth(adj||[],a=>a.date&&a.date+'T00:00:00');
   while(cur<=now){
     const y=cur.getFullYear(),m=cur.getMonth();
     const k=y+'-'+m,mb=betsBy[k]||[],mAll=bonBy[k]||[],ma=adjBy[k]||[];
-    const mn=mAll.filter(b=>b.result!=='Pending');
+    const mn=setBy[k]||[];
     const cashP=mb.reduce((s,b)=>s+_betPnl(b),0);
     const bonP=mn.reduce((s,b)=>s+_bonPnl(b),0);
     const adjP=ma.reduce((s,a)=>s+(parseFloat(a.amount)||0),0);
@@ -1093,7 +1096,7 @@ function buildMonthly(bets,bonuses,adj,evs,dmRate){
     const turnover=mb.filter(b=>b.result!=='Void'&&b.result!=='Pending').reduce((s,b)=>s+(b.stake||0),0);
     const total=cashP+bonP+adjP;cum+=total;
     const lbl=cur.toLocaleDateString('en-AU',{month:'short',year:'numeric'});
-    if(mb.length||mAll.length||adjP)rows.push({lbl,bets:mb.length,turnover,cashP,bonP,total,ev,cum});
+    if(mb.length||mAll.length||mn.length||adjP)rows.push({lbl,bets:mb.length,turnover,cashP,bonP,total,ev,cum});
     cur=new Date(y,m+1,1);
   }
   return rows;
@@ -1197,7 +1200,7 @@ const monthLbl=back=>{const d=new Date();return new Date(d.getFullYear(),d.getMo
 const monthRow=(s,back)=>{const l=monthLbl(back);return s.monthly.find(m=>m.lbl===l)||{total:0,bets:0};};
 // Every dated change to a student's profit, oldest first
 const profitEvents=s=>s._ev||(s._ev=s.bets.filter(b=>b.date).map(b=>({d:new Date(b.date),v:_betPnl(b)}))
-  .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(b.createdAt),v:_bonPnl(b)})))
+  .concat(s.bonuses.filter(b=>b.createdAt&&b.result!=='Pending').map(b=>({d:new Date(_bonWhen(b)),v:_bonPnl(b)})))
   .concat((s.data.adj||[]).filter(a=>a.date).map(a=>({d:new Date(a.date),v:parseFloat(a.amount)||0})))
   .filter(e=>!isNaN(e.d)).sort((a,b)=>a.d-b.d));
 // Total profit at the end of each day for the last so many days (0 = since the first bet), ending on the total shown everywhere else.
@@ -2755,7 +2758,7 @@ function windowStudents(studs){
     const d=s.data||{};
     return buildStudent({user_id:s.userId,updated_at:s.updatedAt,data:{...d,
       bets:(d.bets||[]).filter(b=>inWin(b.date)),
-      bonuses:(d.bonuses||[]).filter(b=>inWin(b.createdAt)),
+      bonuses:(d.bonuses||[]).filter(b=>inWin(_bonWhen(b))),
       adj:[],settings:{...(d.settings||{}),profitOffset:0}}},s.email);
   }).filter(w=>w.bets.length||w.bonuses.length);
 }
