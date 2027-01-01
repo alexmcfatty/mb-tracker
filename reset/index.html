@@ -67,8 +67,8 @@ main input:not([type=checkbox]){width:100%;color:var(--tx);font:inherit;font-siz
   </div>
   <div class="card box" id="new-view" hidden>
     <div class="rtile" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/></svg></div>
-    <h1>Choose a new password</h1>
-    <p>At least 8 characters. Your bets stay exactly as they are.</p>
+    <h1 id="new-h">Choose a new password</h1>
+    <p id="new-p">At least 8 characters. Your bets stay exactly as they are.</p>
     <form id="new" novalidate>
       <label class="lbl" for="pw">New password</label><input id="pw" type="password" autocomplete="new-password" maxlength="72">
       <label class="see"><input type="checkbox" id="show">Show password</label>
@@ -100,6 +100,9 @@ const token=frag.get('t');
 if(location.hash)history.replaceState(null,'',location.pathname);
 if(frag.get('email'))$('email').value=frag.get('email');
 const ranOut=()=>{$('ask-why').textContent="That link has run out or has already been used. If you've chosen your password, just sign in. If not, enter your email and we'll send you a new link.";show('ask-view');};
+// Someone starting the free course: their first password, then straight into it
+const first=frag.get('new')==='1';
+if(first){$('new-h').textContent='Choose a password';$('new-p').textContent='At least 8 characters. Then your free course opens.';document.querySelector('label[for=pw]').textContent='Password';$('new-btn').textContent='Start the course';document.title='Start the free course | ProfitLab';}
 if(token)show('new-view');else if(frag.has('expired'))ranOut();else show('ask-view');
 
 $('ask').addEventListener('submit',async e=>{
@@ -118,7 +121,7 @@ $('ask').addEventListener('submit',async e=>{
 $('again').addEventListener('click',e=>{e.preventDefault();show('ask-view');$('email').focus();});
 
 $('show').addEventListener('change',()=>{$('pw').type=$('show').checked?'text':'password';});
-let supa=null,user=null;
+let supa=null,user=null,session=null;
 $('new').addEventListener('submit',async e=>{
   e.preventDefault();
   const pw=$('pw').value,err=$('new-err'),btn=$('new-btn');err.textContent='';
@@ -131,15 +134,19 @@ $('new').addEventListener('submit',async e=>{
     if(!user){ // the link is used up here, not when the page opens
       const{data,error}=await supa.auth.verifyOtp({token_hash:token,type:'recovery'});
       if(error){if(offline(error.message)||error.status>=500||error.status===429)throw error;ranOut();return;}
-      user=data.user;
+      user=data.user;session=data.session;
     }
     const{error}=await supa.auth.updateUser({password:pw,data:{password_set:true}});
     if(error&&error.code!=='same_password')throw error; // already their password: nothing left to do
+    if(first&&session){ // signed in the same way Supabase's own links do it
+      $('pw').value='';
+      location.replace('/#access_token='+encodeURIComponent(session.access_token)+'&refresh_token='+encodeURIComponent(session.refresh_token)+'&expires_in='+(session.expires_in||3600)+'&token_type=bearer&type=magiclink');return;
+    }
     $('go').href='/?signin='+encodeURIComponent(user.email||'');
     $('pw').value='';show('done-view');
     supa.auth.signOut({scope:'local'}).catch(()=>{});
   }catch(ex){err.textContent=offline(ex.message)?'Could not save. Check your connection and try again.':ex.status===429?'Too many tries. Wait a minute and try again.':ex.message;}
-  finally{btn.disabled=false;btn.textContent='Save password';}
+  finally{btn.disabled=false;btn.textContent=first?'Start the course':'Save password';}
 });
 </script>
 </body>

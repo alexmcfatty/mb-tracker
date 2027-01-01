@@ -38,6 +38,7 @@ const DAY = 86400000;
 const DEFAULTS: Record<string, boolean> = {
   new_signup: true, waiting: true, way_out: true, bonus_low: true, out_range: false,
   first_bet: false, daily_brief: true, smoke_fail: true, weekly_review: true,
+  course_help: true, // someone on the free course asked a question or tapped to book a call
   trouble: true, // the AI coach or password emails failing for students
 };
 // Minimum seconds between runs of each scheduled mode
@@ -145,10 +146,25 @@ async function scanAlerts(prefs: Prefs): Promise<Alert[]> {
   const { data: leads } = await admin.from("leads").select("id,name,email,notes,status,created_at")
     .eq("source", SOURCE).eq("status", "New").gte("created_at", new Date(now - 2 * DAY).toISOString());
   for (const l of (leads || []) as { id: string; name: string; email: string; notes: string | null; created_at: string }[]) {
-    if (/Approved/.test(l.notes || "")) continue;
-    if (prefs.on.new_signup) alerts.push({ kind: "new_signup", key: `signup:${l.id}`, text: `🆕 New sign-up waiting for approval: ${l.name} (${l.email}). Approve in Leads.` });
+    const src = /Heard of us:\s*([^.\n]+)/i.exec(l.notes || "")?.[1]?.trim();
+    const from = src ? ` From: ${src}.` : "";
+    const inAlready = /Approved/.test(l.notes || "");
+    // Approved within the hour means they were let straight in, so this is the first the coach hears of them
+    if (prefs.on.new_signup && (!inAlready || now - new Date(l.created_at).getTime() < 3600000)) alerts.push({ kind: "new_signup", key: `signup:${l.id}`, text: inAlready ? `🆕 ${l.name} (${l.email}) joined the free course.${from}` : `🆕 New sign-up waiting for approval: ${l.name} (${l.email}).${from} Approve in Leads.` });
+    if (inAlready) continue;
     if (prefs.on.waiting && now - new Date(l.created_at).getTime() > 6 * 3600000) {
       alerts.push({ kind: "waiting", key: `waiting:${l.id}`, text: `⏰ ${l.name} has been waiting for approval for over 6 hours.` });
+    }
+  }
+  // Free course: questions, and people who tapped to book a call
+  if (prefs.on.course_help) {
+    const { data: prog } = await admin.from("free_progress").select("user_id,state").gte("updated_at", new Date(now - 2 * DAY).toISOString());
+    for (const p of (prog || []) as { user_id: string; state: { ask?: { t?: string; at?: string; step?: string }; call?: string } }[]) {
+      const isNew = (at?: string) => typeof at === "string" && now - new Date(at).getTime() < 2 * DAY; // they write this row themselves, so check it
+      if (!isNew(p.state?.ask?.at) && !isNew(p.state?.call)) continue;
+      const w = await who(p.user_id);
+      if (isNew(p.state.ask?.at)) alerts.push({ kind: "course_help", key: `ask:${p.user_id}:${p.state.ask!.at}`, text: `❓ ${w.name} is stuck in the free course and asked: "${String(p.state.ask!.t || "").slice(0, 600)}"\nReply to ${w.email}` });
+      if (isNew(p.state.call)) alerts.push({ kind: "course_help", key: `call:${p.user_id}:${p.state.call!.slice(0, 10)}`, text: `📞 ${w.name} (${w.email}) opened your booking page from the free course. Check your calendar for the booking.` });
     }
   }
   // Price rules
@@ -269,7 +285,7 @@ async function smokeFailures(): Promise<string[]> {
   const bad: string[] = [];
   let acorn: { parse: (s: string, o: Record<string, unknown>) => unknown } | null = null;
   try { acorn = (await import("https://esm.sh/acorn@8.12.1")) as unknown as typeof acorn; } catch (_e) { /* parsing check skipped */ }
-  const pages: [string, string][] = [["/", "MB TRACKER"], ["/join/", "Get your spot"], ["/coach/", "Coach Dashboard"],
+  const pages: [string, string][] = [["/", "MB TRACKER"], ["/join/", "Start the free course"], ["/coach/", "Coach Dashboard"],
     ["/privacy/", "Privacy Policy"], ["/terms/", "Terms and Conditions"], ["/refunds/", "Refund Policy"], ["/reset/", "Forgot your password?"], ["/free-course.js", "startFreeCourse"]];
   for (const [path, marker] of pages) {
     try {

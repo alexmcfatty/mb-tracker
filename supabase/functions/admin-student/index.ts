@@ -90,16 +90,16 @@ async function sendApprovedEmail(name: string, email: string, setupLink?: string
   const link = setupLink || "https://matchedbtracker.com/?signin=" + encodeURIComponent(email);
   const note = "18+ only. Only use money you can afford to lose. Gambling Help Online is free, 24/7: 1800 858 858.";
   const text = setupLink
-    ? `Hi ${name},\n\nYou're approved. Open this link to choose your password and start:\n${link}\n\nThe link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password.\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`
+    ? `Hi ${name},\n\nYour free course is ready. Open this link to choose a password and start:\n${link}\n\nThe link works once, for one hour. If it has run out, get a new one at matchedbtracker.com/reset/. Next time, sign in at matchedbtracker.com with this email and your password.\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`
     : `Hi ${name},\n\nYou're approved. Sign in with this email and the password you chose:\n${link}\n\nPlease do not reply to this email, it is not monitored.\n\n${note}`;
-  const html = emailHtml("You're approved", `Hi ${esc(name)}, ${setupLink ? "choose your password to start." : "sign in with this email and the password you chose."}`, setupLink ? "Choose password and start" : "Sign in to start", link, [
-    ...(setupLink ? ["The link stops working after a while. If it has expired, message us and we will send a new one. Next time, sign in at matchedbtracker.com with this email and your password."] : []),
+  const html = emailHtml("Your free course is ready", `Hi ${esc(name)}, ${setupLink ? "choose a password and you're in." : "sign in with this email and the password you chose."}`, setupLink ? "Start the course" : "Sign in to start", link, [
+    ...(setupLink ? ["The link works once, for one hour. If it has run out, get a new one at matchedbtracker.com/reset/. Next time, sign in at matchedbtracker.com with this email and your password."] : []),
     note,
   ]);
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "You're approved", text, html }),
+    body: JSON.stringify({ from: `ProfitLab <${from.match(/<([^>]+)>/)?.[1] || from.trim()}>`, to: [email], subject: "Your free course is ready", text, html }),
   });
   if (resp.ok) return { emailSent: true, emailError: null };
   const detail = await resp.json().catch(() => ({}));
@@ -114,9 +114,10 @@ async function approvalEmail(user: { user_metadata?: Record<string, unknown>; ap
     const { data: gl, error: glErr } = await admin.auth.admin.generateLink({
       type: "recovery",
       email,
-      options: { redirectTo: "https://matchedbtracker.com/" },
     });
-    const href = gl?.properties?.action_link;
+    const token = gl?.properties?.hashed_token;
+    // Our own page, where the link is only used up when they press the button. Some mail apps open links first to check them.
+    const href = token && "https://matchedbtracker.com/reset/#new=1&t=" + encodeURIComponent(token);
     if (glErr || !href) return { emailSent: false, emailError: "Approved, but could not make the password link: " + (glErr?.message || "no link") };
     setupLink = href;
   }
