@@ -186,7 +186,7 @@ input,select,textarea,button{font-family:'Manrope',sans-serif}
 .emp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.emp-row:last-child{border-bottom:0}.emp-row:hover{background:var(--soft)}
 .emp-card{overflow:hidden}.emp-row>div{display:flex;align-items:center;gap:10px}.emp-row>div>p{overflow:hidden;text-overflow:ellipsis}
 .emp-row>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.emp-row>span{color:var(--tx4);white-space:nowrap}
-.emp-row em{font-style:normal;color:var(--tx5);display:inline-block;width:24px}
+.emp-row em{font-style:normal;color:var(--tx5);flex:0 0 20px}
 .emp-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px;padding:16px 4px;border-bottom:1px solid var(--bdr)}
 .emp-picker label{font-size:12px;display:flex;gap:8px;align-items:center;cursor:pointer;min-width:0}.emp-picker span{color:var(--tx5)}
 
@@ -278,7 +278,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=9">
+<link rel="stylesheet" href="/look.css?v=10">
 <script src="/keyboard.js?v=4"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
@@ -2000,7 +2000,7 @@ function openDetail(idx){
   document.getElementById('d-chatbox').style.display=(s.agentHistory||[]).length?'':'none';
 
   const ah=s.agentHistory||[];
-  document.getElementById('d-agent-count').textContent=ah.length?`${ah.filter(m=>m.role==='user').length} questions · ${ah.length} messages total`:'No conversations yet';
+  document.getElementById('d-agent-count').textContent=ah.length?`${ah.filter(m=>m.role==='user').length} question${ah.filter(m=>m.role==="user").length===1?"":"s"} · ${ah.length} messages total`:'No conversations yet';
   document.getElementById('d-agent-chat').innerHTML=ah.length?ah.map(m=>{
     const isUser=m.role==='user';
     const txt=(m.content||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -2290,7 +2290,7 @@ function sentByNotes(notes){
 // A plain-text summary to paste into the Grok bots. It must never hold anything that says who a person is: only
 // codes, counts, stages and days. Everything is picked from fixed wording here, so notes, chat and flag text can't leak in.
 const botCode=(kind,id)=>kind+'-'+String(id||'').replace(/-/g,'').slice(0,5);
-const codeTag=(kind,id)=>`<span style="font-weight:400;font-size:10px;color:var(--tx5)">${botCode(kind,id)}</span>`;
+const codeTag=(kind,id)=>`<span style="font-weight:400;font-size:10px;color:var(--tx5);white-space:nowrap">${botCode(kind,id)}</span>`;
 const _days=d=>d?Math.max(0,Math.floor((Date.now()-new Date(d))/86400000)):null;
 // Only tags shaped like our own links are repeated. Anything else is shown as its platform.
 function botTag(l){

@@ -245,7 +245,7 @@ table,.import-preview table{font-size:12.5px}.badge{font-size:11.5px}.btn-xs{fon
   .bc-edit .bc-act>div{gap:9px!important}.bet-cards .bc-edit .bc-act .btn{min-height:46px;font-size:14px}.bc-edit .bc-act .btn:not(.btn-d){flex:1}
   body.cv .nav{top:46px}#cv-bar :is(select,button){min-height:34px!important;font-size:13px!important}
   .modal .btn-p{flex-grow:1}
-  .preset-btn{min-height:40px}
+  .preset-btn{min-height:40px}.hide-p{display:none}
   .btn{min-height:42px}.modal .btn{min-height:46px}
   textarea{font-size:16px!important}.lform textarea{min-height:98px}
   details>summary:not(.btn){padding:10px 0}
@@ -296,3 +296,5 @@ table,.import-preview table{font-size:12.5px}.badge{font-size:11.5px}.btn-xs{fon
   .bet-cards:has(.bc-set) :is(th:nth-child(7),td[data-l=BSP]:not(.bc-edit td)){display:none}.bet-cards :is(td,th){padding-left:5px;padding-right:5px}.bet-cards :is(.bc-type,.bc-name){min-width:88px}
 }
 @media(min-width:681px) and (max-width:1380px){#auth-nav .auth-user{display:none}}
+/* Long lists: rows off the screen are only drawn as you reach them, so a tab with hundreds of bets opens faster */
+@media(max-width:680px){.bet-cards tbody tr:not(.bc-edit){content-visibility:auto;contain-intrinsic-size:auto 150px}.lwrap.cards tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px}}
