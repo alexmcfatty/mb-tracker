@@ -1,10 +1,10 @@
 // What a deposit bonus really asks for. Runs on this page only.
 (function(){
   const m=v=>(v<0?'-$':'$')+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
-  // base: 'bonus' (turnover counted on the bonus) or 'both' (deposit plus bonus). cost: share lost each time $1 is covered on both sides.
+  // base: what has to be bet through: 'deposit', 'bonus' or 'both'. cost: share lost each time $1 is covered on both sides.
   function work({deposit,match,cap,times,base,cost}){
     const bonus=Math.min(deposit*match,cap>0?cap:Infinity);
-    const turnover=times*(base==='both'?deposit+bonus:bonus);
+    const turnover=times*(base==='both'?deposit+bonus:base==='deposit'?deposit:bonus);
     return{bonus,turnover,cost:turnover*cost,useful:cap>0?cap/match:null};
   }
   window.mbTurnover=work;
