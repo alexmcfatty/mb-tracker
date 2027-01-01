@@ -447,7 +447,7 @@ const CSS=`
 .od-sub{margin:5px 0 16px!important;font-size:13.5px;line-height:1.5;color:var(--tx3)}
 .od-hero{display:grid;gap:14px;background:radial-gradient(420px 220px at 100% 0,color-mix(in srgb,var(--glow,var(--tx5)) 26%,transparent),transparent 75%),var(--card)}
 .od-hero .od-big{font-size:34px;line-height:1.05}
-.od-hero .od-px{align-items:center}
+.od-hero .od-px{align-items:center}.od-hero .od-top{flex-wrap:wrap}
 .od-dl{display:grid}.od-dl div{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:42px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .od-dl dt{color:var(--tx3)}.od-dl dd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .od-rows{display:grid}.od-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;min-height:48px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;color:var(--tx)}
@@ -1490,7 +1490,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(d.q!=null){S.q=t.value.trim();save();clearTimeout(soon);soon=setTimeout(()=>{redo();const b=box.querySelector('.od-sheet [data-act=shut]');if(b)b.textContent='Show '+(S.way?found[S.way].length:foundN)},200);return}
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
-    else if(d.s&&(t.type==='number'||t.type==='range')){if(n>=0){S[d.s]=n;save();if(t.type==='range'){const o=box.querySelector(`[data-o="${d.s}"]`);if(o)o.textContent=sliderText(d.s)}if(/^c[A-Z]/.test(d.s)){const c=box.querySelector('#od-calc');if(c)c.innerHTML=layText()}else if(/^(total$|[pg][A-Z])/.test(d.s))later()}}
+    else if(d.s&&(t.type==='number'||t.type==='range')){if(n>=0&&(n>0||!['total','pAmt','lBud'].includes(d.s))){S[d.s]=n;save();if(t.type==='range'){const o=box.querySelector(`[data-o="${d.s}"]`);if(o)o.textContent=sliderText(d.s)}if(/^c[A-Z]/.test(d.s)){const c=box.querySelector('#od-calc');if(c)c.innerHTML=layText()}else if(/^(total$|[pg][A-Z])/.test(d.s))later()}}
     else if(d.wt){S.custom={...S.custom,[d.wt]:+t.value};box.querySelector(`[data-w="${d.wt}"]`).textContent=t.value;save()}
   };
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
