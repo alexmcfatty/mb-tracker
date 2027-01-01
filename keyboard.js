@@ -21,3 +21,52 @@
     if(touch.matches&&box(document.activeElement)){clearTimeout(wait);wait=setTimeout(()=>set(up()),120)}   // closed with the cursor still in the box
   });
 })();
+
+// iPhone Home Screen app: on opening, or coming back to it, iOS sometimes gets the page's place on the screen wrong. Two faults:
+// 1. It puts the page below the clock but still asks for room for the clock, so there is a gap above the header. .below-clock
+//    (look.css) takes that room away. Before iOS 26 the page stays under the clock when this happens, so it still needs the room.
+// 2. It leaves the page pulled out of place, so it is drawn in one spot and taps land in another (dead bottom tabs). A tiny
+//    scroll there and back makes iOS line them up again.
+// Neither can be made to happen in a test browser. The last odd opening is noted on this phone and shown under Settings.
+(function(){
+  if(!navigator.standalone||window.top!==window)return;
+  const root=document.documentElement,vv=window.visualViewport,KEY='pl_screen',ios26=!!window.CSS&&CSS.supports('animation-timeline:scroll()');
+  let busy=false,touching=false,timers=[];
+  const typing=()=>document.body&&document.body.classList.contains('typing');
+  const moved=()=>Math.round(Math.min(0,window.scrollY)||(vv&&vv.scale===1?vv.offsetTop:0));
+  function note(short){
+    const t=[new Date().toLocaleString('en-AU'),screen.width+'x'+screen.height,'page '+innerHeight,'top '+(parseFloat(getComputedStyle(root).outlineOffset)||0),'moved '+moved(),short?'below clock':'','iOS '+(ios26?'26+':'older')].filter(Boolean).join(' · ');
+    try{localStorage.setItem(KEY,t)}catch(e){}
+  }
+  function room(){
+    if(typing())return;
+    const top=parseFloat(getComputedStyle(root).outlineOffset)||0;
+    const short=ios26&&innerHeight>innerWidth&&top>=20&&Math.abs(screen.height-innerHeight-top)<=3;
+    if(short===root.classList.contains('below-clock'))return;
+    const y=window.scrollY;root.classList.toggle('below-clock',short);if(short)note(true);
+    if(y<=1&&!touching)window.scrollTo(0,0);
+    window.dispatchEvent(new Event('resize'));
+  }
+  function nudge(){
+    if(busy||touching||typing()||!document.body)return;
+    const off=moved();if(off)note(false);
+    if(window.scrollY>1&&!off)return;   // already scrolled down, so iOS has lined it up
+    const y=Math.max(0,window.scrollY);busy=true;
+    root.style.minHeight='calc(100vh + 4px)';   // room to move, even on a page that fits the screen
+    window.scrollTo(0,y+2);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{root.style.minHeight='';if(!touching&&Math.abs(window.scrollY-y)<80)window.scrollTo(0,y);busy=false}));
+  }
+  function settle(){timers.forEach(clearTimeout);timers=[0,250,800,1800,3500].map(ms=>setTimeout(()=>{room();nudge()},ms))}
+  addEventListener('touchstart',()=>{touching=true},{passive:true,capture:true});
+  ['touchend','touchcancel'].forEach(t=>addEventListener(t,()=>{touching=false},{passive:true,capture:true}));
+  addEventListener('resize',e=>{if(e.isTrusted)room()});
+  addEventListener('orientationchange',settle);addEventListener('pageshow',settle);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){touching=false;settle()}});
+  addEventListener('typing',()=>{if(!typing())setTimeout(()=>{if(moved())settle()},350)});   // the keyboard can leave it out of place too
+  document.addEventListener('DOMContentLoaded',()=>{
+    settle();
+    const s=document.getElementById('tab-settings');let t='';try{t=localStorage.getItem(KEY)||''}catch(e){}
+    if(s&&t){const d=document.createElement('p');d.style.cssText='font-size:12px;color:var(--tx5);text-align:center;padding:14px 0';d.textContent='Screen check: '+t;s.appendChild(d)}
+  });
+  room();
+})();

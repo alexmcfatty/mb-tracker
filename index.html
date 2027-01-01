@@ -65,7 +65,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 body.light{--bg:#f1f5f9;--surf:#ffffff;--surf2:#f1f5f9;--bdr:#e2e8f0;--bdr2:#f1f5f9;--tx:#0f172a;--tx2:#1e293b;--tx3:#475569;--tx4:#64748b;--tx5:#94a3b8;--hover:#f8fafc;--inp:#f8fafc;--sel-opt:#ffffff;--row-alt:#dbeafe}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;font-size:14px;transition:background .2s,color .2s}
-.nav{background:var(--surf);border-bottom:1px solid var(--bdr);padding:0 16px;padding-top:env(safe-area-inset-top);display:flex;align-items:center;position:sticky;top:0;z-index:100}
+.nav{background:var(--surf);border-bottom:1px solid var(--bdr);padding:0 16px;padding-top:var(--sat);display:flex;align-items:center;position:sticky;top:0;z-index:100}
 .nav-brand{font-weight:700;font-size:14px;color:var(--acc);padding:14px 0;margin-right:14px;white-space:nowrap}
 .nav-tabs{display:flex;gap:0;overflow-x:auto}
 .nav-tab{padding:14px 13px;cursor:pointer;color:var(--tx4);font-size:12px;font-weight:600;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s;text-transform:uppercase;letter-spacing:.04em}
@@ -242,7 +242,7 @@ body:not(.touring) .nav-tabs:not(:has(.locked)) .nav-tab.off,.nav-tab[data-tab=o
 .nx-row .btn{flex-shrink:0;padding:10px 14px}
 #luck-line{font-size:13px;line-height:1.5;color:var(--tx3);margin:-4px 0 16px}#luck-line b{color:var(--tx)}
 @media(max-width:680px){
-  .nav{flex-wrap:wrap;padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .nav{flex-wrap:wrap;padding-top:calc(var(--sat) + 6px)}
   .nav-tabs{order:3;flex:1 0 100%;justify-content:space-between;margin-right:-6px}
   .nav-tab{padding:11px 4px;font-size:10px;letter-spacing:0}
   /* Bet lists: each bet is a block with its details wrapped under it, so nothing sits off the side */
@@ -287,7 +287,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
-<link rel="stylesheet" href="/look.css?v=7"> <!-- raise v when index.html needs the new styles at once -->
+<link rel="stylesheet" href="/look.css?v=8"> <!-- raise v when index.html needs the new styles at once -->
+<script src="/keyboard.js?v=3"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 <!-- MB TRACKER: the daily site check in coach-alerts looks for these two words on this page. Keep them until it looks for ProfitLab. -->
 </head>
@@ -353,7 +354,6 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 <!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
 <script src="/site.js?v=2"></script>
-<script src="/keyboard.js?v=2" defer></script>
 <script src="/promos.js?v=2" defer></script>
 <script src="/audit.js?v=1" defer></script>
 <script src="/learn-practice.js?v=2"></script>
@@ -793,14 +793,14 @@ applyTabs();
 
 <!-- Video modal -->
 <div id="video-modal" style="display:none;position:fixed;inset:0;background:#000;z-index:9000;flex-direction:column">
-  <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#111;flex-shrink:0;padding-top:max(12px,env(safe-area-inset-top))">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#111;flex-shrink:0;padding-top:max(12px,var(--sat))">
     <div style="min-width:0">
       <div id="vmodal-title" style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
       <div id="vmodal-desc" style="font-size:10px;color:#666;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
     </div>
   </div>
   <iframe id="vmodal-iframe" src="" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="flex:1;width:100%;background:#000;display:block;min-height:0"></iframe>
-  <button onclick="closeVideoModal()" style="position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;z-index:9999;background:rgba(0,0,0,0.7);border:1px solid #444;border-radius:50%;color:#fff;font-size:18px;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
+  <button onclick="closeVideoModal()" style="position:fixed;top:max(10px,var(--sat));right:12px;z-index:9999;background:rgba(0,0,0,0.7);border:1px solid #444;border-radius:50%;color:#fff;font-size:18px;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
 </div>
 
 <!-- SETTINGS -->
@@ -4565,7 +4565,7 @@ function balToggleTxns(id){
 function openPractice(){
   if(window.startLaySim){window.startLaySim();return;}
   const el=document.createElement('script');
-  el.src='learn-sim.js?v=1';
+  el.src='learn-sim.js?v=2';
   el.onload=()=>window.startLaySim();
   el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
   document.body.appendChild(el);
@@ -4575,7 +4575,7 @@ function openPractice(){
 function openGame(start){
   if(window[start]){window[start]();return;}
   const el=document.createElement('script');
-  el.src='learn-games.js?v=1';
+  el.src='learn-games.js?v=2';
   el.onload=()=>window[start]();
   el.onerror=()=>toast('Could not load the practice. Check your connection and try again.','warn');
   document.body.appendChild(el);

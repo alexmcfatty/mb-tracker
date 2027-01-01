@@ -218,7 +218,7 @@ body.light .btn-p,body.light .btn-p:hover{background:#0b0c0e;color:#fff}
 .td-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.5;color:var(--tx3)}.td-txt b{display:block;font-size:13.5px;color:var(--tx);overflow-wrap:anywhere}.td-txt b i{font-style:normal;font-weight:500;font-size:11px;color:var(--tx5)}
 .td-btns{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
 /* On a phone it drops from the top, so the keyboard never covers the results */
-@media(max-width:680px){#findmodal.open{align-items:flex-start;padding:0 0 44px}#findmodal.open>.mbox{margin:0;border-radius:0 0 26px 26px!important;padding-top:calc(env(safe-area-inset-top) + 22px)}#findmodal.open>.mbox:after{display:none}}
+@media(max-width:680px){#findmodal.open{align-items:flex-start;padding:0 0 44px}#findmodal.open>.mbox{margin:0;border-radius:0 0 26px 26px!important;padding-top:calc(var(--sat) + 22px)}#findmodal.open>.mbox:after{display:none}}
 .find-row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--tx3);font-family:inherit;font-size:12.5px;text-align:left;cursor:pointer}.find-row:last-child{border-bottom:0}.find-row>span:last-child{min-width:0;overflow-wrap:anywhere}.find-row b{display:block;font-size:14.5px;color:var(--tx)}
 .emp-chg{margin-top:14px;font-size:13px;color:var(--tx3)}.emp-chg b{font-weight:700}
 .emp-plot{position:relative;margin:12px -18px 0;touch-action:pan-y;cursor:crosshair}.emp-plot svg{display:block;width:100%;height:170px}.ln,.spark path{fill:none;stroke:var(--g);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -232,7 +232,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 @keyframes from-r{from{opacity:0;transform:translateX(34px)}}@keyframes from-l{from{opacity:0;transform:translateX(-34px)}}
 .drawing .emp-plot svg{clip-path:inset(0 calc((1 - var(--in))*100%) 0 0)}.drawing .emp-bar i{transform:scaleX(var(--in));transform-origin:0 0}
 #win{position:fixed;inset:0;z-index:400;pointer-events:none;overflow:hidden}
-.win-card{pointer-events:auto;position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);display:grid;gap:12px;width:max-content;max-width:calc(100vw - 28px);padding:16px 20px;border:0;border-radius:22px;font:inherit;font-size:14.5px;text-align:left;color:var(--tx);background:radial-gradient(260px 130px at 100% 0,color-mix(in srgb,var(--g) 26%,transparent),transparent),var(--surf2);box-shadow:var(--pop);cursor:pointer;animation:win-in .45s cubic-bezier(.2,1.3,.4,1)}.win-card small{color:var(--tx4);font-size:12.5px}
+.win-card{pointer-events:auto;position:absolute;left:50%;top:calc(var(--sat) + 74px);transform:translateX(-50%);display:grid;gap:12px;width:max-content;max-width:calc(100vw - 28px);padding:16px 20px;border:0;border-radius:22px;font:inherit;font-size:14.5px;text-align:left;color:var(--tx);background:radial-gradient(260px 130px at 100% 0,color-mix(in srgb,var(--g) 26%,transparent),transparent),var(--surf2);box-shadow:var(--pop);cursor:pointer;animation:win-in .45s cubic-bezier(.2,1.3,.4,1)}.win-card small{color:var(--tx4);font-size:12.5px}
 @keyframes win-in{from{opacity:0;transform:translate(-50%,-30px) scale(.9)}}
 #win i{position:absolute;top:-16px;left:var(--x);width:8px;height:14px;border-radius:3px;animation:fall var(--t) var(--d) cubic-bezier(.3,.2,.7,1) both}
 @keyframes fall{to{transform:translateY(105vh) rotate(var(--r));opacity:.5}}
@@ -277,8 +277,8 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
-<link rel="stylesheet" href="/look.css?v=5">
-<script src="/keyboard.js?v=2" defer></script>
+<link rel="stylesheet" href="/look.css?v=8">
+<script src="/keyboard.js?v=3"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
 </head>
 <body>
@@ -684,7 +684,7 @@ html{overflow-x:clip}.from-r{animation:from-r .28s cubic-bezier(.2,.8,.3,1)}.fro
 </div>
 
 <!-- A student's own app, on top of the dashboard -->
-<div id="appview" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);padding-top:env(safe-area-inset-top)"></div>
+<div id="appview" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);padding-top:var(--sat)"></div>
 
 <div class="toast" id="toast"></div>
 
