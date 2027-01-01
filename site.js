@@ -32,12 +32,11 @@
   if(d){
     const set=w=>{
       d.querySelectorAll('.pick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w));
-      const a=w==='a';
-      d.querySelector('.r1').innerHTML=a?'<span class="neg">Loses. Costs you $0</span>':'<span class="pos">Wins $180.00</span>';
-      d.querySelector('.r2').innerHTML=a?'<span class="pos">Wins $58.38</span>':'<span class="neg">Loses $121.62</span>';
-      d.querySelector('.who').textContent=a?'Team A won. You keep':'Team B won. You keep';
+      const red=w==='Red',yes='<span class="pos">Pays $190</span>',no='<span class="neg">Pays $0</span>';
+      d.querySelector('.r1').innerHTML=red?yes:no;d.querySelector('.r2').innerHTML=red?no:yes;
+      d.querySelector('.who').textContent=w+" won. You're ahead about";
     };
     d.querySelectorAll('.pick button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.w)));
-    set('b');
+    set('Red');
   }
 })();
