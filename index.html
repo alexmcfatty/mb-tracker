@@ -33,32 +33,32 @@ const FRONT=(function(){try{
   return true;
 }catch(e){return false}})();
 if(FRONT)document.documentElement.classList.add('front');
-function closeFront(){document.documentElement.classList.remove('front');document.title='MB Tracker';}
+function closeFront(){document.documentElement.classList.remove('front');document.title='ProfitLab';}
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Matched betting in Australia, one step at a time | MB Tracker</title>
-<script>if(!FRONT)document.title='MB Tracker';</script>
+<title>Matched betting in Australia, one step at a time | ProfitLab</title>
+<script>if(!FRONT)document.title='ProfitLab';</script>
 <meta name="description" content="Learn matched betting in Australia with a free step-by-step walkthrough, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
 <link rel="canonical" href="https://matchedbtracker.com/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="MB Tracker">
+<meta property="og:site_name" content="ProfitLab">
 <meta property="og:title" content="Matched betting in Australia, one step at a time">
 <meta property="og:description" content="A free step-by-step walkthrough, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
 <meta property="og:url" content="https://matchedbtracker.com/">
-<meta property="og:image" content="https://matchedbtracker.com/share/home.png">
+<meta property="og:image" content="https://matchedbtracker.com/share/home.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon-192.png?v=2">
+<link rel="icon" href="icon-192.png?v=3">
 <link rel="stylesheet" href="/site.css?v=2">
 <style>#front{display:none}html.front #front{display:block;min-height:100vh}html.front body>:not(#front){display:none!important}</style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MB Tracker">
-<link rel="apple-touch-icon" href="icon-192.png?v=2">
+<meta name="apple-mobile-web-app-title" content="ProfitLab">
+<link rel="apple-touch-icon" href="icon-192.png?v=3">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/themes/dark.min.css">
 <style>
 :root{--bg:#0f172a;--surf:#1e293b;--surf2:#0f172a;--bdr:#334155;--bdr2:#263348;--tx:#e2e8f0;--tx2:#cbd5e1;--tx3:#94a3b8;--tx4:#64748b;--tx5:#475569;--hover:#263348;--inp:#0f172a;--sel-opt:#1e293b;--row-alt:#0f172a}
@@ -285,11 +285,13 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
 <link rel="stylesheet" href="/look.css?v=3"> <!-- raise v when index.html needs the new styles at once -->
+<link rel="stylesheet" href="/brand.css?v=1">
+<!-- MB TRACKER: the daily site check in coach-alerts looks for these two words on this page. Keep them until it looks for ProfitLab. -->
 </head>
 <body>
 
 <div id="front" class="site" data-page="home">
-<header><div class="wrap"><a class="brand" href="/">MB TRACKER</a><a class="opt" href="/guide/">Guide</a><a class="opt" href="/calculator/">Calculator</a><a href="/?signin=">Student sign in</a></div></header>
+<header><div class="wrap"><a class="brand" href="/">Profit<b>Lab</b></a><a class="opt" href="/guide/">Guide</a><a class="opt" href="/calculator/">Calculator</a><a href="/?signin=">Student sign in</a></div></header>
 <main class="wrap wide">
 <div class="split"><div>
 <h1>Matched betting, one step at a time</h1>
@@ -361,7 +363,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 
 <nav class="nav">
-  <div class="nav-brand">MB TRACKER</div>
+  <div class="nav-brand">Profit<b>Lab</b></div>
   <div class="nav-tabs">
     <div class="nav-tab active" data-tab="dashboard">Dashboard</div>
     <div class="nav-tab" data-tab="logbet">Log Bet</div>
@@ -1846,7 +1848,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=2';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=3';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -1858,7 +1860,8 @@ function renderOdds(){
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
     load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
-    players:async(sport,event)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,event})),
+    players:async(sport,events)=>startOdds.oddsFromArbifold(await askOddsFeed({sport,events})),
+    worth:()=>depositRate()*100,
     quote:(event,legs)=>askOddsFeed({quote:{event,legs}})
   });
 }
@@ -1869,16 +1872,18 @@ async function askOddsFeed(body){
 }
 // Fills the Log Bet form from the Odds tab, the way Scan slip does. Nothing is saved until a result is pressed.
 function oddsToLogBet(b){
-  showTab('logbet');setBetCat('non-promo');
+  // a bonus bet is used from Bonuses: logged as a bet, a loss would count as your own cash
+  if(b.bonus){showTab('bonuses');toast('Pick the bonus you are using. Odds '+b.odds+' at '+startOdds.bookName(b.book)+'.','info');return}
+  showTab('logbet');setBetCat(b.promo?'promo':'non-promo');
   const mine=ls(K.bookies,[]).filter(x=>x.active&&startOdds.sameBook(x.name,b.book));
   const sports=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
   document.getElementById('f-bookie').value=mine.length===1?(mine[0].alias||mine[0].name):'';
-  document.getElementById('f-nonpromo-type').value=sports?sports.name:'';
+  document.getElementById('f-nonpromo-type').value=sports&&!b.promo?sports.name:'';
   document.getElementById('f-stake').value='';document.getElementById('f-bsp').value='';
   document.getElementById('f-odds').value=b.odds;
   document.getElementById('notes-wrap').style.display='';document.getElementById('f-notes').value=b.note;
   updateKellyDisplay();updateEVPreview();
-  toast((mine.length===1?'Form filled.':'Form filled. Pick the bookie account.')+' Add your stake, then press Pending.','info');
+  toast((mine.length===1?'Form filled.':'Form filled. Pick the bookie account.')+(b.promo?' Add the promo type and stake, then press Pending.':' Add your stake, then press Pending.'),'info');
 }
 // "Sign in to start" link from the approval email: ?signin=their@email
 (async function(){
