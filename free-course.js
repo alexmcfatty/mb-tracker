@@ -373,7 +373,9 @@
     document.querySelector('#fc-help .fc-help-in').innerHTML=`<h3 id="fc-help-h" tabindex="-1">Sent</h3><p>${C.help.sent}</p><div class="fc-help-b">${btn('Back to my step','fcHelpClose()')}</div>`;
     document.getElementById('fc-help-h').focus();
   };
-  window.fcContact=()=>{S.call=new Date().toISOString();save(true);const u=C.cta.url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener');else toast(C.cta.message||'Booking opens soon.','info');};
+  window.fcContact=()=>{S.call=new Date().toISOString();delete S.booked;save(true);const u=C.cta.url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener');else return toast(C.cta.message||'Booking opens soon.','info');
+    if(place().L[place().i].k==='finish'){render();const b=$('.fc-book');if(b)b.scrollIntoView({block:'center'});}};
+  window.fcBooked=y=>{if(y)S.booked=new Date().toISOString();else{delete S.booked;delete S.call;}save(true);render();const b=$('.fc-book');if(b)b.scrollIntoView({block:'center'});};
   let helpFrom=null;
   // Every pop-up sheet: a title, what's in it, and one way back
   function sheet(t,body){
@@ -401,13 +403,42 @@
 
   // ── The last page ──
   function finishHtml(){
-    const P=C.page,t=total(),b=`${btn(P.button,'fcContact()')}<p class="fc-note c">${P.under}</p>`;
-    return `<div class="fc-big${t>0?' up':''}"><span>${t>0?P.kicker:'Your result'}</span><b>${t>0?'+':''}${money(t)}</b></div>${head(t>0?P.title:P.titleDown,t>0?P.lead:P.leadDown)}${b}
-      <div class="fc-stairs" role="img" aria-label="${(P.stairs||[]).join(', then ')}">${(P.stairs||[]).map((x,i)=>`<div><span>${i?x:x+'<small>You did this</small>'}</span><i>${i?'':tick}</i></div>`).join('')}</div>
-      <h3>${P.turnTitle}</h3>${checks(P.gets)}<p class="fc-note">${P.turn}</p>
+    const P=C.page,t=total(),W=P.who;
+    const faces=`<div class="fc-faces" aria-hidden="true">${W.names.map(n=>`<i>${n[0]}</i>`).join('')}</div>`;
+    const book=S.booked?`<div class="fc-book on">${tick}<h3>${W.bookedTitle}</h3><p>${W.booked}</p><ul>${W.ready.map(x=>`<li>${x}</li>`).join('')}</ul>${btn(W.undo,'fcBooked(0)','fc-link')}</div>`
+      :S.call?`<div class="fc-book">${faces}<h3>${W.askTitle}</h3>${btn(W.yes,'fcBooked(1)')}${btn(W.again,'fcContact()','fc-alt')}${btn(W.none,'fcPerson()','fc-link')}</div>`
+      :`<div class="fc-book">${faces}<h3>${W.title}</h3><p>${P.under}</p>${btn(P.button,'fcContact()')}${btn(W.ask,'fcPerson()','fc-link')}</div>`;
+    return `<div class="fc-big${t>0?' up':''}"><span>${t>0?P.kicker:'Your result'}</span><b>${t>0?'+':''}${money(t)}</b></div>${head(t>0?P.title:P.titleDown,t>0?P.lead:P.leadDown)}${book}
+      <div class="fc-stairs" role="img" aria-label="${P.stairs.join(', then ')}">${P.stairs.map((x,i)=>`<div><span>${i?x:x+'<small>You did this</small>'}</span><i>${i?'':tick}</i></div>`).join('')}</div>
+      <h3>${P.turnTitle}</h3><div class="fc-vsc" role="table" aria-label="${P.turnTitle}"><div role="row" class="h"><span role="columnheader">${P.vsHead[0]}</span><span role="columnheader">${P.vsHead[1]}</span></div>${P.vs.map(([q,x,y])=>`<h4>${q}</h4><div role="row"><span role="cell">${x}</span><span role="cell">${tick}${y}</span></div>`).join('')}</div><p class="fc-note">${P.turn}</p>
       <h3>${P.callTitle}</h3><ol class="fc-ol">${P.call.map(c=>`<li>${c}</li>`).join('')}</ol>
       <h3>${P.faqTitle}</h3><div class="fc-faq">${P.faq.map(f=>`<details><summary>${f.q}</summary><p>${f.a}</p></details>`).join('')}</div>
-      <div class="fc-acts">${btn(P.button,'fcContact()')}</div>`;
+      ${S.booked?'':`<div class="fc-acts">${btn(S.call?W.again:P.button,'fcContact()')}</div>`}`;
+  }
+
+  // ── Coming back after a break ──
+  // Shown once, in front of the step they stopped at. Never in front of a bet that is half done.
+  let away=0;
+  const NEXT={spot:'a quick practice at picking a match',find:'find a match',prices:'type in the prices',same:'get both apps ready',bet1:'place your two bets',see:'check your bonus has shown up',money:'move some money across',put:'put your money in',won:'use your next bonus',cash:'take your money out'};
+  function backHtml(s){
+    const E=entries(),t=total(),n=E.filter(e=>e.step!=='deposits').length,left=[A(),B()].filter(b=>!E.some(e=>e.step==='bonus'+(b===B()?1:2))),sum=left.reduce((x,b)=>x+b.bonus,0);
+    const[h,p]=!E.length?['Your spot is saved',`You haven't placed a bet yet, so there's nothing to catch up on.`]
+      :!n?[`You've got ${money(sum)} in bonuses to use`,'You\'ve done the part that costs money. Next is the part that pays you back.']
+      :left.length?[t>0?`You're ${money(t)} ahead, with one to go`:'One bonus to go',`Your ${money(sum)} ${left[0].name} bonus is next. Same steps as last time.`]
+      :['Your bets are all done','Last thing: take your money out and see your result.'];
+    return head(h,p)+(E.length?steps():'')+(E.length&&left.length?`<p class="fc-swap">Bonus bets run out, often after about a week. Check the date in the app.</p>`:'')
+      +`<p class="fc-note">Next up: ${NEXT[s.k]||s.title||'carry on from your last step'}.</p>`+acts(btn('Keep going','fcResume()'),btn('Something put me off','fcPerson()','fc-alt'));
+  }
+  window.fcResume=()=>{away=0;render();window.scrollTo(0,0);};
+  function cameBack(was){
+    const{L,i}=place(),s=L[i],gone=(Date.now()-new Date(was))/36e5;
+    if(s.k==='wait'){hello='Welcome back. Has your match finished?';return;}
+    if(s.k==='finish')return;
+    hello='Welcome back. You\'re up to here.';
+    if(!(gone>=20)||['demo','bet2'].includes(s.k))return;
+    // Prices typed in yesterday are no good today
+    if(s.k==='same'||s.k==='prices'){S.cur=s.pair+':find';hello='Prices have moved since last time, so pick a fresh match.';}
+    if(gone>=44&&s.k!=='bet1')away=1;
   }
 
   // ── Drawing ──
@@ -424,10 +455,10 @@
     const first=!S.seen[s.id];if(first){S.seen[s.id]=new Date().toISOString();save();}
     // No going back into a pair whose result is in, or behind a bet that is already on
     const back=(i>0||beat>0)&&s.k!=='won'&&!(s.k==='bet2'&&S.m[s.pair].on)&&s.k!=='wait';
-    el.innerHTML=`<div class="fc-wrap">${bar(L,i)}${hello?`<div class="fc-hello">${hello}</div>`:''}<div class="fc-card" data-k="${s.k}">${V[s.k](s)}</div>
-      <div class="fc-foot">${back?btn('‹ Back','fcBack()','fc-link'):'<span></span>'}${s.ph>0&&!['offer-a','offer-b','put','finish'].includes(s.k)?btn('My money','fcMoney()','fc-link'):''}${btn('Stuck? Get help','fcHelp()','fc-link')}</div>
+    el.innerHTML=`<div class="fc-wrap">${bar(L,i)}${hello&&!away?`<div class="fc-hello">${hello}</div>`:''}<div class="fc-card" data-k="${away?'back':s.k}">${away?backHtml(s):V[s.k](s)}</div>
+      <div class="fc-foot">${back&&!away?btn('‹ Back','fcBack()','fc-link'):'<span></span>'}${s.ph>0&&!['offer-a','offer-b','put','finish'].includes(s.k)?btn('My money','fcMoney()','fc-link'):''}${btn('Stuck? Get help','fcHelp()','fc-link')}</div>
       <p class="fc-small">18+ only. Profit isn't guaranteed and mistakes can cost you money. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a>. ${btn(document.body.classList.contains('light')?'Dark mode':'Light mode','fcTheme()','fc-link in')}</p></div>`;
-    hello='';
+    if(!away)hello='';
     if(first&&(s.k==='won'||s.k==='finish'))countUp(el.querySelector('.fc-big b'));
   }
   function countUp(b){
@@ -438,7 +469,7 @@
   }
   function lock(){
     if(document.getElementById('tab-course'))return;
-    document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="/free-course.css?v=4">');
+    document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="/free-course.css?v=5">');
     document.body.classList.add('fc-on');
     document.querySelector('.nav-tabs').insertAdjacentHTML('afterbegin','<div class="nav-tab" data-free="course">Free course</div>');
     document.querySelector('.content').insertAdjacentHTML('afterbegin','<div class="tab-pane" id="tab-course"><div class="empty">Loading…</div></div>');
@@ -467,7 +498,7 @@
       const[{data,error}]=await Promise.all([supa.from('free_course').select('content').eq('id','v2').single(),load()]);
       if(error||!data){loading=null;document.getElementById('tab-course').innerHTML='<div class="empty">The course didn\'t load. Check your connection.<br><br><button class="btn btn-p" onclick="startFreeCourse()">Try again</button></div>';return;}
       C=data.content;
-      if(Object.keys(S.seen).length>1)hello='Welcome back. You\'re up to here.';
+      if(Object.keys(S.seen).length>1)cameBack(S.at);
       render();
     })();
   };

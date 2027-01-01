@@ -37,7 +37,7 @@ function closeFront(){document.documentElement.classList.remove('front');documen
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Matched betting in Australia, one step at a time | ProfitLab</title>
+<title>Matched betting Australia: free course and calculator | ProfitLab</title>
 <script>if(!FRONT)document.title='ProfitLab';</script>
 <meta name="description" content="Learn matched betting in Australia with a free step-by-step course, a bonus bet calculator and plain guides. 18+. Profit is not guaranteed.">
 <link rel="canonical" href="https://matchedbtracker.com/">
@@ -347,6 +347,8 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <li><a href="/guide/"><b>Matched betting in Australia: a beginner's guide</b><span>The whole idea with one example worked through to the cent.</span></a></li>
 <li><a href="/bonus-bets/"><b>How bonus bets work</b><span>Why you can't withdraw them, and which odds keep the most.</span></a></li>
 <li><a href="/lay-betting/"><b>Lay betting, explained</b><span>Betting against something, what liability means and what commission costs.</span></a></li>
+<li><a href="/is-matched-betting-worth-it/"><b>Is it worth it?</b><span>Who it suits, what you need and how to spot a scam.</span></a></li>
+<li><a href="/without-betfair/"><b>Matched betting without Betfair</b><span>How to do it with two ordinary bookies.</span></a></li>
 <li><a href="/legal-and-tax/"><b>Is it legal, and is it taxed?</b><span>What the tax office says, and what bookies can do to your account.</span></a></li>
 <li><a href="/deposit-bonus/"><b>Deposit bonuses and turnover</b><span>What a deposit match really asks for.</span></a></li>
 <li><a href="/account-limited/"><b>Why bookies limit accounts</b><span>What they can take away and what you can do about it.</span></a></li>
@@ -356,7 +358,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 </div>
 </main>
 <footer><div class="wrap wide">
-<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/glossary/">Glossary</a><a href="/join/">Free course</a></p>
+<p class="nl"><a href="/guide/">Matched betting guide</a><a href="/bonus-bets/">How bonus bets work</a><a href="/lay-betting/">Lay betting</a><a href="/legal-and-tax/">Legal and tax</a><a href="/calculator/">Calculator</a><a href="/practice/">Practice</a><a href="/deposit-bonus/">Deposit bonuses</a><a href="/account-limited/">Limited accounts</a><a href="/how-much-can-you-make/">How much can you make</a><a href="/is-matched-betting-worth-it/">Is it worth it</a><a href="/without-betfair/">Without Betfair</a><a href="/matched-betting-vs-arbitrage/">Matched betting vs arbitrage</a><a href="/home-loan-and-centrelink/">Home loans and Centrelink</a><a href="/glossary/">Glossary</a><a href="/join/">Free course</a></p>
 <p><b>18+ only. Profit is not guaranteed.</b> You can lose money through mistakes, price moves and ordinary losing bets. Only use money you can afford to lose. If gambling is a problem for you, matched betting is not a way around it. Gambling Help Online is free, 24/7: <a href="tel:1800858858">1800 858 858</a> or <a href="https://www.gamblinghelponline.org.au/">gamblinghelponline.org.au</a>. BetStop, at <a href="https://www.betstop.gov.au/">betstop.gov.au</a>, blocks you from every licensed Australian betting site.</p>
 <p>General information only, not financial, tax or legal advice. We are not a bookmaker and no bookmaker pays us.</p>
 <p class="nl"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></p>
@@ -368,7 +370,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <script src="/audit.js?v=1" defer></script>
 <script src="/learn-practice.js?v=2"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
-<script src="/slip-scan.js?v=3" defer></script>
+<script src="/slip-scan.js?v=5" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
@@ -1910,7 +1912,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else{if(window.practiceDot)practiceDot();maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=5';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=6';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }
@@ -1977,7 +1979,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=7';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=8';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;

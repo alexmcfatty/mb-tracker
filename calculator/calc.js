@@ -20,7 +20,7 @@
   if(q.get('t')==='cash')st.type='cash';
   if(q.get('how')==='lay')st.how='lay';
   const num=(k,id)=>{const v=parseFloat(q.get(k));if(v>0&&v<1e6)$(id).value=v;};
-  const EX={hedge:['2.80','1.48'],lay:['5.00','5.20']};
+  const EX={hedge:['3.00','1.40'],lay:['5.00','5.20']};
   $('back').value=EX[st.how][0];$('other').value=EX[st.how][1];
   num('s','stake');num('b','back');num('o','other');
   if([...$('comm').options].some(o=>o.value===q.get('c')))$('comm').value=q.get('c');

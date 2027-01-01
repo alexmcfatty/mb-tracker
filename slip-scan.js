@@ -5,16 +5,20 @@
 // The bookies whose slips we have tested. Add one here once its promo and bonus slips read correctly.
 // has: letters and numbers that must be in the name. not: a different bookie with a similar name. short: what people call it for short.
 const BOOKIES=[{name:'TAB',has:'tab',not:'tabtouch'},{name:'CrownBet',has:'crownbet',short:'crown'},{name:'Bet365',has:'bet365',short:'365'}];
-const MAX=20,AT_ONCE=3,PICKS='mb_scan_picks';
+const MAX=20,AT_ONCE=4,PICKS='mb_scan_picks';
 const $=id=>document.getElementById(id);
 const squash=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 // Whose account it is, when the name carries two capital letters at either end: "TAB - AM", "AM TAB" or "TAB AM"
 const parts=name=>{const s=String(name||'').trim(),m=/^(.+?)[\s\-–(]+([A-Z]{2})\)?$/.exec(s);if(m)return{rest:m[1],who:m[2]};const f=/^([A-Z]{2})[\s\-–]+(.+)$/.exec(s);return f?{rest:f[2],who:f[1]}:{rest:s,who:''}};
 const kindOf=name=>{const n=squash(name),r=squash(parts(name).rest);return BOOKIES.find(b=>(n.includes(b.has)||r===b.short)&&!(b.not&&n.includes(b.not)))||null};
 const bname=b=>b.alias||b.name;
+// Reading the bets takes a moment once there are thousands, and one redraw asks for them many times over.
+// So each list is read once per press and forgotten straight after. Saving never uses these copies to write.
+let memo=null;
+const get=(k,f)=>{if(!memo){memo={};queueMicrotask(()=>{memo=null})}return k in memo?memo[k]:(memo[k]=ls(k,f))};
 const and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const me=()=>_syncUser&&_syncUser.id;
-const accounts=kind=>ls(K.bookies,[]).filter(b=>b.active&&kind&&(kindOf(b.name)===kind||kindOf(b.alias)===kind));
+const accounts=kind=>get(K.bookies,[]).filter(b=>b.active&&kind&&(kindOf(b.name)===kind||kindOf(b.alias)===kind));
 
 // ── What kind of promo some words describe. The same reading is used on the slip and on the student's own promo names. ──
 function promoKind(text){
@@ -71,39 +75,54 @@ function suits(b,name){
 function guessType(b){
   const names=typeNames(b),said=b.photo.lot.promo;
   if(b.cat==='promo'&&said&&names.includes(said)&&suits(b,said))return said;
-  const last=b.cat==='promo'&&vague(b)?'':ls(PICKS,{})[pickKey(b)];
+  const last=b.cat==='promo'&&vague(b)?'':get(PICKS,{})[pickKey(b)];
   if(last&&names.includes(last))return last;
   return b.cat==='promo'?pickPromo(b,names.map(name=>({name}))):b.cat==='non-promo'?pickType(b,names):'';
 }
 
 // ── Reading photos ──
 let photos=[],bets=[],run=0,open=null,next=0,said={};
-function shrink(file){
-  return new Promise((ok,no)=>{
-    const url=URL.createObjectURL(file),img=new Image();
-    img.onload=()=>{
-      const sc=Math.min(1,1568/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
-      c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      const out=c.toDataURL('image/jpeg',.82);c.width=c.height=0;   // iPhones run out of canvas memory if these pile up
-      ok({url,data:out.split(',')[1]});
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('bad_image'))};
-    img.src=url;
-  });
+// Photos are made smaller one at a time, and only the small copies are kept: twenty full-size photos can crash an iPhone.
+// A long scrolling screenshot is cut into overlapping parts, because shrunk whole its words are too small to read.
+let line=Promise.resolve();
+const shrink=file=>{const r=line.then(()=>shrinkNow(file));line=r.catch(()=>{});return r};
+function copy(img,y,h,most){
+  const w=img.naturalWidth,sc=Math.min(1,most/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,y,w,h,0,0,c.width,c.height);return c;
 }
-const WHY={unreadable:'No bets could be read in this photo. Try a clearer one.',daily_limit:'You have used today\'s scans. Log the rest by hand.',no_access:'Scanning isn\'t switched on for your account yet. Ask your coach.',not_logged_in:'Sign in again, then scan.',too_big:'This photo couldn\'t be used.',bad_image:'This photo couldn\'t be used.'};
+async function shrinkNow(file){
+  const src=URL.createObjectURL(file),img=new Image();
+  try{
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('bad_image'));img.src=src});
+    const w=img.naturalWidth,h=img.naturalHeight,long=h>w*2.7,tall=long?w*2:h,n=long?Math.min(8,Math.ceil((h-tall)/(w*1.3))+1):1,out=[];
+    for(let i=0;i<n;i++){
+      const y=n>1?Math.round(i*(h-tall)/(n-1)):0,c=copy(img,y,tall,1568),t=copy(img,y,tall,160);
+      const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));if(!blob)throw new Error('bad_image');
+      const data=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(blob)});
+      out.push({thumb:t.toDataURL('image/jpeg',.7),url:URL.createObjectURL(blob),data});
+      c.width=c.height=t.width=t.height=0;   // iPhones run out of canvas memory if these pile up
+    }
+    return out;
+  }finally{URL.revokeObjectURL(src);img.src=''}
+}
+const WHY={unreadable:'No bets could be read in this photo. Try a clearer one.',daily_limit:'You have used today\'s scans. Log the rest by hand.',no_access:'Scanning isn\'t switched on for your account yet. Ask your coach.',not_logged_in:'Sign in again, then scan.',too_big:'This photo couldn\'t be used.',bad_image:'This photo couldn\'t be used.',too_many:'Too many bets in one photo to read. Take it in two.'};
+const LATE=80000,LOST='This photo didn\'t go through.',OFF='No signal. This photo tries again by itself when you\'re back online.';
 async function readOne(p,who,mine){
   p.state='reading';p.err='';draw();
   try{
-    if(!p.data){const s=await shrink(p.file);p.url=s.url;p.data=s.data;p.file=null}
-    const names=ls(K.bookies,[]).filter(b=>b.active).map(bname);
-    const{data,error}=await supa.functions.invoke('read-betslip',{body:{image:p.data,media_type:'image/jpeg',bookies:names}});
+    if(!p.data){
+      const s=await shrink(p.file);if(mine!==run||me()!==who){s.forEach(x=>URL.revokeObjectURL(x.url));return}
+      Object.assign(p,s[0]);p.file=null;
+      if(s.length>1){p.parts=s.length;photos.splice(photos.indexOf(p)+1,0,...s.slice(1).map(x=>({...x,lot:p.lot,from:p,state:'wait',kind:null,acct:'',read:''})))}
+    }
+    if(!navigator.onLine){p.state='failed';p.err=OFF;p.again=true;return draw()}
+    const names=get(K.bookies,[]).filter(b=>b.active).map(bname);
+    let bell;const{data,error}=await Promise.race([supa.functions.invoke('read-betslip',{body:{image:p.data,media_type:'image/jpeg',bookies:names}}),new Promise((_,no)=>{bell=setTimeout(()=>no(new Error('late')),LATE)})]).finally(()=>clearTimeout(bell));
     let out=data;if(error){try{out=await error.context.json()}catch(e){out={error:'server'}}}
     if(mine!==run||me()!==who)return;   // closed, or someone else signed in, while it was reading
-    if(!out||out.error||!Array.isArray(out.bets)){p.state='failed';p.err=WHY[out&&out.error]||'This photo didn\'t go through.';p.again=!WHY[out&&out.error]}
-    else{p.state='done';p.data=null;take(p,out.bets)}
-  }catch(e){if(mine!==run)return;p.state='failed';p.err=e&&e.message==='bad_image'?WHY.bad_image:'This photo didn\'t go through.';p.again=!!p.data}
+    if(!out||out.error||!Array.isArray(out.bets)){p.state='failed';p.err=WHY[out&&out.error]||(navigator.onLine?LOST:OFF);p.again=!WHY[out&&out.error]}
+    else{p.state='done';p.data=null;p.left=+out.left_out||0;take(p,out.bets)}
+  }catch(e){if(mine!==run)return;p.state='failed';p.err=e&&e.message==='bad_image'?WHY.bad_image:navigator.onLine?LOST:OFF;p.again=!!p.data}
   draw();
 }
 // What the photo showed, plus what the student said about this lot: with a promo picked, no promo showing means non-promo
@@ -115,14 +134,17 @@ function sortBet(b){
 }
 function take(p,list){
   p.read=(list.find(b=>b.bookie_read)||{}).bookie_read||'';
-  setKind(p,kindOf(p.read));
+  // only the top of a long screenshot shows the bookie, and its parts can come back in any order
+  const same=photos.filter(x=>(x.from||x)===(p.from||p)),seen=same.find(x=>x!==p&&x.kind);
+  if(!p.read&&seen){setKind(p,seen.kind);if(seen.byHand){p.acct=seen.acct;p.byHand=true}}
+  else{setKind(p,kindOf(p.read));if(p.kind)same.filter(x=>x.state==='done'&&!x.kind&&!x.read).forEach(x=>{setKind(x,p.kind);bets.filter(b=>b.photo===x).forEach(sortBet)})}
   list.forEach(r=>{
     const other=r.bookie_read&&kindOf(r.bookie_read)!==p.kind;
     const t=r.code!=='sport'&&window.slipTrack?slipTrack([r.track||r.event,r.race_no&&'R'+r.race_no].filter(Boolean).join(' '),{code:r.code,country:r.country}):null;
     const b={id:++next,photo:p,skip:other?r.bookie_read:'',sel:r.selection||'',no:r.runner_no||null,event:r.event||'',track:(t&&t.track)||r.track||'',race:r.race_no||null,
       code:r.code||(t&&t.code)||null,country:t?t.country:r.country||null,market:r.market||null,legs:r.legs||null,promo:r.promo||'',note:r.note||'',
       cat:r.bet_type||'',stake:r.stake,odds:r.odds,date:r.date||today(),noDate:!r.date,undated:!r.date,bsp:null,
-      result:{win:'Win',loss:'Loss',bonus:'Bonus',void:'Void'}[r.result]||'Pending',unsure:(r.uncertain||[]).filter(x=>/^(odds|stake|date|bet_type)$/.test(x)),on:true,touched:false};
+      result:{win:'Win',loss:'Loss',bonus:'Bonus',void:'Void'}[r.result]||'Pending',unsure:(r.uncertain||[]).filter(x=>x==='result'?r.result&&r.result!=='pending':/^(odds|stake|date|bet_type)$/.test(x)),on:true,touched:false};
     b.read={cat:b.cat,result:b.result};sortBet(b);bets.push(b);
   });
 }
@@ -138,7 +160,7 @@ function pickAcct(p){
 
 // ── What a bet still needs ──
 const skipped=b=>b.skip||!b.photo.kind;
-const typeNames=b=>(b.cat==='promo'?ls(K.promos,[]):ls(K.npt,[])).map(x=>x.name).filter(Boolean);
+const typeNames=b=>(b.cat==='promo'?get(K.promos,[]):get(K.npt,[])).map(x=>x.name).filter(Boolean);
 // A promo, type or account can be renamed or removed on another device while the list is open, so each is looked up again
 function needs(b){
   const n=[],typed=typeNames(b).includes(b.type);
@@ -149,19 +171,19 @@ function needs(b){
   if(!(b.stake>0))n.push('stake');
   if(!(b.odds>1))n.push('odds');
   if((!b.date||b.noDate)&&b.cat!=='bonus')n.push('date');
-  return n.concat(b.unsure.map(x=>'check '+x.replace('bet_type','promo or not')));
+  return n.concat(b.unsure.filter(x=>!(x==='bet_type'?!b.cat:x==='odds'?!(b.odds>1):x==='stake'?!(b.stake>0):x==='date'&&n.includes('date'))).map(x=>'check '+x.replace('bet_type','promo or not')));
 }
 // The unused bonus a bonus bet is spending: same account, same amount, no odds on it yet. When several fit, the oldest
 // (Alex's rule), and the next bonus bet in the list takes the next oldest. With none left, the bet is only labelled.
 const unused=(b,x)=>!x.deleted&&x.result==='Pending'&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&!x.backOdds&&!x.fixedOdds;
 function bonusFor(b){
   const ahead=bets.filter(x=>x.id<b.id&&x.cat==='bonus'&&!skipped(x)&&x.photo.acct===b.photo.acct&&+x.stake===+b.stake&&(x.touched?x.on:!twin(x))).length;
-  return ls(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
+  return get(K.bonuses,[]).filter(x=>unused(b,x)).sort((x,y)=>Date.parse(x.createdAt)-Date.parse(y.createdAt))[ahead]||null;
 }
 // The same bonus bet photographed again: its odds are already on a bonus
-const spent=b=>ls(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&Math.abs(Date.now()-Date.parse(x.updatedAt||x.createdAt))<30*864e5);
+const spent=b=>get(K.bonuses,[]).some(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.bonusAmount===+b.stake&&[+x.backOdds,+x.fixedOdds].includes(+b.odds)&&Math.abs(Date.now()-Date.parse(x.updatedAt||x.createdAt))<30*864e5);
 function bonusName(x){
-  const from=x.parentBetId&&ls(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(ls(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
+  const from=x.parentBetId&&get(K.bets,[]).find(t=>t.id===x.parentBetId),promo=from&&(get(K.promos,[]).find(p=>p.id===from.promoId)||{}).name;
   return['Got '+new Date(x.createdAt).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}),x.sourceType==='deposit_match'?'Deposit match':promo,x.notes||(from&&from.notes)].filter(Boolean).join(' · ').slice(0,90);
 }
 const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
@@ -171,18 +193,25 @@ const sameRun=(x,b)=>x.race&&b.race&&x.race!==b.race?false:squash(x.sel)===squas
 // A note typed by hand may not name the runner, so only a note this scanner wrote can show that it was a different bet
 const sameNote=(t,b)=>!t||!b.sel||!t.includes(' · ')||squash(t).includes(squash(b.sel))||!!(b.no&&b.race&&t.startsWith(b.no+'. ')&&squash(t).includes(squash(b.track+'R'+b.race)));
 // Anything that looks like a repeat starts unticked. The student can still tick it.
+const twinOf=b=>bets.find(x=>x.id<b.id&&!(x.touched&&!x.on)&&!skipped(x)&&x.photo.acct===b.photo.acct&&(x.cat==='bonus')===(b.cat==='bonus')&&alike(x,b)&&(x.undated||b.undated||x.date===b.date)&&sameRun(x,b));
 function twin(b){
   if(!b.photo.acct)return'';
-  const early=bets.find(x=>x.id<b.id&&!(x.touched&&!x.on)&&!skipped(x)&&x.photo.acct===b.photo.acct&&(x.cat==='bonus')===(b.cat==='bonus')&&alike(x,b)&&(x.undated||b.undated||x.date===b.date)&&sameRun(x,b));
+  const early=twinOf(b);
   if(early)return early.photo===b.photo?'In this photo twice':'Already in this list, from another photo';
   if(b.cat==='bonus')return spent(b)?'Looks already logged':'';
-  const was=ls(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&sameNote(x.notes,b));
+  const was=get(K.bets,[]).find(x=>!x.deleted&&x.bookieId===b.photo.acct&&+x.stake===+b.stake&&+x.fixedOdds===+b.odds&&days(x.date,b.date)<=1&&sameNote(x.notes,b));
   return was?'Looks already logged':'';
 }
 // A bonus bet with no unused bonus to go on is only labelled
 const labelOnly=b=>b.cat==='bonus'&&!!b.photo.acct&&b.stake>0&&!bonusFor(b);
 function wanted(b){return!skipped(b)&&!labelOnly(b)&&(b.touched?b.on:!twin(b))}
 const ready=b=>wanted(b)&&!needs(b).length;
+// The overlap between two parts of one long screenshot shows the same bets twice
+const seam=b=>{if(b.touched||!b.photo.acct||!(b.photo.from||b.photo.parts))return false;const o=twinOf(b);return!!o&&o.photo!==b.photo&&(o.photo.from||o.photo)===(b.photo.from||b.photo)};
+// Photos still waiting for the student to say which bookie they are
+const asking=()=>photos.filter(p=>p.state==='done'&&!p.kind&&!p.read&&bets.some(b=>b.photo===p));
+// Bets this list can't save, which would otherwise vanish without a word when it closes
+const byHandOnly=()=>bets.filter(b=>!b.touched&&(labelOnly(b)&&!twin(b)||skipped(b)&&(b.skip||b.photo.read)));
 // A non-promo result can't be settled without its BSP, so it waits in Pending Bets
 // A picked Hong Kong type takes its BSP when it is settled, never here
 const hkLater=b=>b.cat==='non-promo'&&typeof isHk==='function'&&!!isHk('non-promo',b.type);
@@ -205,8 +234,8 @@ function typesFor(b){
 }
 function card(b){
   const need=needs(b),dup=twin(b),on=wanted(b),isOpen=open===b.id,tag=(t,c)=>`<span class="${c||''}">${esc(t)}</span>`;
-  const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code]!==b.type?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
-  const say=dup?dup:labelOnly(b)?'No unused $'+b.stake+' bonus at this account':!on?'Left out':need.length?'Needs '+and(need):'';
+  const tags=[b.cat?tag(CAT[b.cat],b.cat==='bonus'?'':'hi'):'',b.type?tag(b.type):'',b.country&&b.country!=='AU'?tag(PLACE[b.country]||b.country,'far'):'',b.code&&CODE[b.code].replace(/s$/,'').toLowerCase()!==String(b.type).replace(/s$/,'').toLowerCase()?tag(CODE[b.code]):'',b.noDate?'':tag(nice(b.date)),final(b)!=='Pending'?tag(final(b)==='Bonus'?'Bonus back':final(b),'hi'):''].join('');
+  const say=dup?dup:labelOnly(b)?'No unused $'+b.stake+' bonus at this account':!on?'Left out':need.length?[['Needs ',need.filter(x=>!/^check /.test(x))],['Check ',need.filter(x=>/^check /.test(x)).map(x=>x.slice(6))]].filter(x=>x[1].length).map(x=>x[0]+and(x[1])).join('. '):'';
   const f=(label,html,bad)=>`<label class="sl-f${bad?' bad':''}"><span>${label}</span>${html}</label>`,bad=x=>need.some(n=>n===x||n==='check '+x);
   const seg=(k,list)=>`<div class="sl-seg" role="group">${list.map(([v,t])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${b[k]===v}">${t}</button>`).join('')}</div>`;
   const mine=b.cat==='bonus'&&b.photo.acct&&bonusFor(b);
@@ -237,21 +266,25 @@ function group(p){
   }else{
     head=!acc.length?`<b>${p.kind.name}</b><em>You have no ${p.kind.name} account in the tracker. Add it in Settings first.</em>`
       :acc.length===1&&p.acct?`<b>${esc(bname(acc[0]))}</b>`:`<b>${p.kind.name}</b><select data-k="acct" aria-label="Account" class="${p.acct?'':'bad'}">${p.acct?'':'<option value="">Which account?</option>'}${acc.map(a=>`<option value="${esc(a.id)}"${a.id===p.acct?' selected':''}>${esc(bname(a))}</option>`).join('')}</select>${!p.acct&&p.lot.who&&!acc.some(a=>whose(a)===p.lot.who)?`<em>No ${p.kind.name} account has ${esc(p.lot.who)} in its name. Pick one, or add it in Settings.</em>`:''}`;
+    if(p.parts)head+=`<em>Long screenshot, read in ${p.parts} parts. Check every bet is here.</em>`;
+    else if(p.left&&!p.from)head+=`<em>${p.left===1?'1 more bet in this photo is':p.left+' more bets in this photo are'} cut off, closed up or too blurry, so ${p.left===1?'it isn\'t':'they aren\'t'} in this list.</em>`;
     const un=mine.filter(b=>b.undated&&!skipped(b));
     if(un.length){const d=un.every(b=>!b.noDate&&b.date===un[0].date)?un[0].date:'',dd=[[today(),'Today'],[dayBefore(),'Yesterday']];
       body=`<div class="sl-when"><span>The photo doesn't show the day. Which day ${un.length===1?'is this bet':'are these'} for?</span><div class="sl-seg" role="group">${dd.map(([v,t])=>`<button type="button" data-day="${v}" aria-pressed="${d===v}">${t}</button>`).join('')}</div><input type="date" data-k="day" aria-label="Another day" value="${esc(d)}"></div>`}
-    body+=mine.map(b=>b.skip?`<div class="sl-bet off"><p class="sl-p">${esc(b.sel)}: ${kindOf(b.skip)?'this one looks like '+esc(b.skip)+', so scan it in its own photo.':esc(b.skip)+' slips aren\'t supported yet. Log it by hand.'}</p></div>`:card(b)).join('');
+    const dup=mine.filter(seam);if(p.from&&dup.length&&dup.length===mine.length)return`<section class="sl-photo" data-p="${n-1}" hidden></section>`;
+    if(dup.length)body+=`<p class="sl-p">${dup.length===1?'1 bet':dup.length+' bets'} here also in the next or last part of this screenshot, so shown once.</p>`;
+    body+=mine.filter(b=>!dup.includes(b)).map(b=>b.skip?`<div class="sl-bet off"><p class="sl-p">${esc(b.sel)}: ${kindOf(b.skip)?'this one looks like '+esc(b.skip)+', so scan it in its own photo.':esc(b.skip)+' slips aren\'t supported yet. Log it by hand.'}</p></div>`:card(b)).join('');
   }
-  return`<section class="sl-photo" data-p="${n-1}"><div class="sl-head">${p.url?`<button type="button" class="sl-pic" data-act="zoom" aria-label="See photo ${n}"><img src="${p.url}" alt=""></button>`:''}<div>${head}</div></div>${body}</section>`;
+  return`<section class="sl-photo" data-p="${n-1}"><div class="sl-head">${p.url?`<button type="button" class="sl-pic" data-act="zoom" aria-label="See photo ${n}"><img src="${p.thumb}" alt=""></button>`:''}<div>${head}</div></div>${body}</section>`;
 }
 // Promo names, the ones used most in the last 60 days first
 function promoNames(){
-  const from=Date.now()-60*864e5,n={};ls(K.bets,[]).forEach(b=>{if(!b.deleted&&b.promoId&&Date.parse(b.date)>from)n[b.promoId]=(n[b.promoId]||0)+1});
-  return ls(K.promos,[]).filter(p=>p.name).sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)).map(p=>p.name);
+  const from=Date.now()-60*864e5,n={};get(K.bets,[]).forEach(b=>{if(!b.deleted&&b.promoId&&Date.parse(b.date)>from)n[b.promoId]=(n[b.promoId]||0)+1});
+  return get(K.promos,[]).filter(p=>p.name).sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)).map(p=>p.name);
 }
 // Two questions for a whole lot of photos: whose accounts (only for anyone with more than one set of initials) and which promo
 function lotHead(lot,who,names){
-  const n=photos.filter(p=>p.lot===lot).length,them=n===1?'this photo':'these '+n+' photos';if(who.length<2&&!names.length)return'';
+  const n=photos.filter(p=>p.lot===lot&&!p.from).length,them=n===1?'this photo':'these '+n+' photos';if(who.length<2&&!names.length)return'';
   return `<div class="sl-who" data-lot="${lot.id}">${who.length<2?'':`<div><span>Whose accounts ${n===1?'is this photo':'are these '+n+' photos'} from?</span><div class="sl-seg" role="group" aria-label="Whose accounts">${who.map(w=>`<button type="button" data-who="${w}" aria-pressed="${lot.who===w}">${w}</button>`).join('')}</div></div>`}
     ${names.length?`<label><span>Which promo is in ${them}?</span><select data-k="lotpromo"><option value="">Work it out from each slip</option>${opts(names,lot.promo)}</select></label>${lot.promo?`<p class="sl-p">Slips that only say stake or bonus back count as ${esc(lot.promo)}. No promo on the slip counts as non-promo.</p>`:''}`:''}</div>`;
 }
@@ -262,7 +295,9 @@ function draw(){
   // never redraw under someone's typing: a photo finishing in the background waits until they leave the box
   if(key&&!draw.now){draw.late=true}
   else{const who=people(),names=promoNames();box.innerHTML=photos.map((p,i)=>(i&&photos[i-1].lot===p.lot?'':lotHead(p.lot,who,names))+group(p)).join('');box.scrollTop=top;draw.late=false}
-  $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':good?'All good. Have a quick look, then save.':'Nothing to save'):'No bets found';
+  const asks=asking().length,lost=photos.filter(p=>p.state==='failed'&&p.again).length;$('sl-next').hidden=!left&&!asks;
+  $('sl-say').textContent=busy?'Reading photo '+(photos.length-busy+1>photos.length?photos.length:photos.length-busy+1)+' of '+photos.length:bets.length?(left?left+(left===1?' bet needs':' bets need')+' a look':asks?(asks===1?'1 photo needs':asks+' photos need')+(asks===1?' its bookie':' their bookie'):good?'All good. Have a quick look, then save.':byHandOnly().length?'Not saved. See why below, then log by hand.':'Nothing to save'):lost?'':'No bets found';
+  if(lost&&!busy)$('sl-say').textContent=(lost===1?'1 photo':lost+' photos')+' didn\'t go through. '+$('sl-say').textContent;
   const s=$('sl-save');s.disabled=!good;s.textContent=good?'Save '+good+' bet'+(good===1?'':'s'):'Save';
 }
 
@@ -274,6 +309,7 @@ function save(){
   const go=bets.filter(ready);if(!go.length){redraw();toast('Something just changed. Check the list again','warn');return}
   for(const b of go){const bad=badNumbers(b.stake,b.odds,b.cat==='non-promo'&&!hkLater(b)&&b.bsp>0?b.bsp:null,true);if(bad){open=b.id;draw();toast((b.sel||'A bet')+': '+bad,'warn');return}}
   const spend=go.filter(b=>b.cat==='bonus').map(b=>[b,bonusFor(b).id]);
+  const over=bets.filter(b=>seam(b)&&go.includes(twinOf(b)));
   const at=now(),promos=ls(K.promos,[]),picks=ls(PICKS,{}),made=[];
   // Everything from here to the last ss() runs in one go, so a bet arriving from another device can't be written over
   const list=ls(K.bets,[]);
@@ -296,12 +332,13 @@ function save(){
   }
   const keys=Object.keys(picks);if(keys.length>80)keys.slice(0,keys.length-80).forEach(k=>delete picks[k]);
   localStorage.setItem(PICKS,JSON.stringify(picks));
-  bets=bets.filter(b=>!go.includes(b));open=null;
+  bets=bets.filter(b=>!go.includes(b)&&!over.includes(b));open=null;
   photos=photos.filter(p=>p.state!=='done'||bets.some(b=>b.photo===p)||(URL.revokeObjectURL(p.url),false));
+  memo=null;   // the list must see what was just saved
   renderTodayBets();renderPendingBets();renderDashboard();if(back.length||spend.length)renderBonuses();
   const left=bets.filter(b=>wanted(b)).length,busy=photos.some(p=>p.state!=='done');
   toast(go.length+' bet'+(go.length===1?'':'s')+' saved'+(left?'. '+left+' still to check':''));
-  if(!left&&!busy)close();else draw();
+  if(!left&&!busy&&!asking().length&&!byHandOnly().length)close();else{$('sl-list').scrollTop=0;draw()}
 }
 
 // ── Opening, closing and presses ──
@@ -309,6 +346,7 @@ function build(){
   document.head.insertAdjacentHTML('beforeend',`<style>
 #slip-modal{z-index:190}#slip-modal .modal-box{display:flex;flex-direction:column;width:560px;height:min(860px,92vh);height:min(860px,92dvh);padding:0;overflow:hidden}
 .sl-bar{display:flex;align-items:center;gap:10px;padding:20px 20px 12px}#sl-h{outline:0}.sl-bar h3{margin:0!important;flex:1}.sl-bar p{margin:4px 0 0;font-size:13px;color:var(--tx3)}
+#sl-next{border:0;background:none;padding:12px 8px;margin:-12px 0;font:inherit;font-weight:700;color:var(--tx);text-decoration:underline;text-underline-offset:3px;cursor:pointer}#sl-next[hidden]{display:none}
 #sl-list{flex:1;overflow-y:auto;padding:0 20px 16px;overscroll-behavior:contain}
 .sl-foot{display:flex;gap:10px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.sl-foot .btn{min-height:48px;font-size:15px}#sl-save{flex:1}#sl-save:disabled{opacity:.45}
 .sl-photo{margin-top:16px}.sl-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}.sl-head>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.sl-head b{font-size:15px;color:var(--tx)}.sl-head em{font-style:normal;font-size:13px;line-height:1.4;color:var(--tx3);flex-basis:100%}.sl-head select{flex:1;min-width:150px;font-size:16px;min-height:44px}
@@ -327,28 +365,29 @@ function build(){
 @media(max-width:680px){#slip-modal{align-items:flex-end}#slip-modal .modal-box{width:100%;max-width:100%;height:94vh;height:94dvh;border-radius:24px 24px 0 0!important}.sl-bar{padding:22px 16px 10px}#sl-list{padding:0 14px 16px}.sl-foot{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.sl-busy:before{animation:none}}
 </style>`);
-  document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="slip-modal" role="dialog" aria-modal="true" aria-labelledby="sl-h"><div class="modal-box"><div class="sl-bar"><div style="flex:1"><h3 id="sl-h" tabindex="-1">Check your bets</h3><p id="sl-say" role="status"></p></div><button type="button" class="btn btn-s btn-sm" data-act="close">Close</button></div><div id="sl-list"></div><div class="sl-foot"><button type="button" class="btn btn-s" data-act="more">Add photos</button><button type="button" class="btn btn-p" id="sl-save" data-act="save">Save</button></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="slip-modal" role="dialog" aria-modal="true" aria-labelledby="sl-h"><div class="modal-box"><div class="sl-bar"><div style="flex:1"><h3 id="sl-h" tabindex="-1">Check your bets</h3><p><span id="sl-say" role="status"></span> <button type="button" id="sl-next" data-act="next" hidden>Show me</button></p></div><button type="button" class="btn btn-s btn-sm" data-act="close">Close</button></div><div id="sl-list"></div><div class="sl-foot"><button type="button" class="btn btn-s" data-act="more">Add photos</button><button type="button" class="btn btn-p" id="sl-save" data-act="save">Save</button></div></div></div>`);
   const m=$('slip-modal');
   m.addEventListener('click',e=>{
     const t=e.target.closest('[data-act],[data-set],[data-day],[data-who]');if(!t)return;
     const b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id),p=photos[+t.closest('[data-p]')?.dataset.p],a=t.dataset.act;
     if(t.dataset.who){const lot=photos.map(x=>x.lot).find(x=>x.id===+t.closest('[data-lot]').dataset.lot);lot.who=lot.who===t.dataset.who?'':t.dataset.who;photos.filter(x=>x.lot===lot&&x.kind).forEach(pickAcct);return redraw()}
     if(t.dataset.day){setDay(p,t.dataset.day);return redraw()}
-    if(t.dataset.set){b.byHand=true;b[t.dataset.set]=t.dataset.v;if(t.dataset.set==='cat'){if(b.cat!=='promo'&&b.result==='Bonus')b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='bet_type');b.type=b.guess=guessType(b)}return redraw()}
+    if(t.dataset.set){b.byHand=true;b[t.dataset.set]=t.dataset.v;if(t.dataset.set==='cat'){if(b.cat!=='promo'&&b.result==='Bonus')b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='bet_type');b.type=b.guess=guessType(b)}if(t.dataset.set==='result')b.unsure=b.unsure.filter(x=>x!=='result');return redraw()}
     if(a==='save')return save();if(a==='close')return tryClose();if(a==='more')return $('scan-file').click();
     if(a==='tick'){const was=wanted(b);b.touched=true;b.on=!was;return redraw()}
     if(a==='open'){open=open===b.id?null:b.id;return redraw()}
     if(a==='sure'){b.unsure=[];return redraw()}
-    if(a==='again'){p.state='wait';return pump()}
+    if(a==='again')return retry();
+    if(a==='next')return showNext();
     if(a==='zoom'){const z=document.createElement('button');z.id='sl-zoom';z.type='button';z.setAttribute('aria-label','Close photo');z.innerHTML=`<img src="${p.url}" alt="Your photo">`;z.onclick=()=>z.remove();document.body.append(z);z.focus()}
   });
   m.addEventListener('change',e=>{
     const t=e.target,k=t.dataset.k;if(!k)return;
     if(k==='lotpromo'){const lot=photos.map(x=>x.lot).find(x=>x.id===+t.closest('[data-lot]').dataset.lot);lot.promo=t.value;said={name:t.value,day:today()};bets.filter(x=>x.photo.lot===lot).forEach(sortBet);return setTimeout(redraw,0)}
     const p=photos[+t.closest('[data-p]').dataset.p],b=bets.find(x=>x.id===+t.closest('[data-id]')?.dataset.id);
-    if(k==='kind'){const kind=BOOKIES.find(x=>x.name===t.value)||null;setKind(p,kind);bets.filter(x=>x.photo===p).forEach(x=>{if(!x.byHand)sortBet(x)})}
+    if(k==='kind'){const kind=BOOKIES.find(x=>x.name===t.value)||null;photos.filter(x=>(x.from||x)===(p.from||p)&&x.state==='done'&&!x.kind&&!x.read).forEach(y=>{setKind(y,kind);bets.filter(x=>x.photo===y).forEach(sortBet)})}
     else if(k==='day')setDay(p,t.value);
-    else if(k==='acct'){p.acct=t.value;p.byHand=true}
+    else if(k==='acct')photos.filter(x=>(x.from||x)===(p.from||p)&&x.kind===p.kind).forEach(x=>{x.acct=t.value;x.byHand=true})
     else if(k==='type'||k==='date'){b[k]=t.value;if(k==='type')b.byHand=true;if(k==='date')b.noDate=!t.value}
     else b[k]=parseFloat(t.value)||null;
     if(b)b.unsure=b.unsure.filter(x=>x!==k);
@@ -368,14 +407,31 @@ function redraw(){
   draw.now=true;draw();draw.now=false;
   if(find&&find.trim()){const n=$('sl-list').querySelector(find);if(n)n.focus({preventScroll:true})}
 }
+// Every photo that didn't go through is sent again. By itself (signal back, or back in the app) only a few times each.
+function retry(auto){
+  const list=photos.filter(p=>p.state==='failed'&&p.again&&(!auto||p.err===OFF||(p.tries||0)<2));if(!list.length)return;
+  list.forEach(p=>{if(auto&&p.err!==OFF)p.tries=(p.tries||0)+1;p.state='wait'});pump();
+}
+addEventListener('online',()=>retry(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine)retry(true)});
+// The next bet that needs something, after the one that is open
+function showNext(){
+  const list=bets.filter(b=>wanted(b)&&needs(b).length).sort((a,b)=>photos.indexOf(a.photo)-photos.indexOf(b.photo)||a.id-b.id),box=$('sl-list');
+  const go=at=>{if(at)box.scrollTop+=at.getBoundingClientRect().top-box.getBoundingClientRect().top-12};
+  if(!list.length)return asking()[0]&&go(box.querySelector(`[data-p="${photos.indexOf(asking()[0])}"]`));
+  const b=list[list.findIndex(x=>x.id===open)+1]||list[0],need=needs(b);
+  open=b.id;redraw();
+  go(need[0]==='account'?box.querySelector(`[data-p="${photos.indexOf(b.photo)}"]`):box.querySelector(`[data-id="${b.id}"]`));
+}
 function pump(){
   const who=me(),mine=run;draw();
   const going=photos.filter(p=>p.state==='reading').length;
   photos.filter(p=>p.state==='wait').slice(0,Math.max(0,AT_ONCE-going)).forEach(p=>readOne(p,who,mine).then(()=>{if(mine===run&&photos.some(x=>x.state==='wait'))pump()}));
 }
 function tryClose(){
-  const n=bets.filter(wanted).length;
-  if(n&&typeof sure==='function'){if(!sure(n+(n===1?' bet hasn\'t':' bets haven\'t')+' been saved. Close anyway?','Close',close))return}
+  const n=bets.filter(b=>wanted(b)||asking().includes(b.photo)).length;
+  const busy=photos.some(p=>p.state==='wait'||p.state==='reading');
+  if((n||busy)&&typeof sure==='function'){if(!sure((n?n+(n===1?' bet hasn\'t':' bets haven\'t')+' been saved.':'Your photos are still being read.')+' Close anyway?','Close',close))return}
   close();
 }
 function close(){const m=$('slip-modal');if(m)m.classList.remove('open');run++;photos.forEach(p=>p.url&&URL.revokeObjectURL(p.url));photos=[];bets=[];open=null;$('sl-zoom')?.remove();const b=$('scan-btn');if(b)b.focus()}
@@ -384,7 +440,7 @@ window.scanSlip=inp=>{
   const files=[...(inp.files||[])];inp.value='';if(!files.length)return;
   if(!_syncUser){toast('Sign in to scan','warn');openAuthModal();return}
   if(!navigator.onLine){toast('No internet, can\'t scan','warn');return}
-  const room=MAX-photos.length;if(files.length>room)toast('Up to '+MAX+' photos at a time. The rest were left out.','warn');
+  const room=Math.max(0,MAX-photos.filter(p=>!p.from).length);if(files.length>room)toast('Up to '+MAX+' photos at a time. The rest were left out.','warn');
   if(!$('slip-modal'))build();
   // the promo carries over to the next photos that day, the initials never do
   const lot={id:++next,who:'',promo:said.day===today()?said.name:''};

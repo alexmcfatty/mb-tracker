@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>Coach Dashboard</title>
 <link rel="manifest" href="/coach/coach-manifest.json">
 <meta name="theme-color" content="#0b0c0e">
@@ -1473,7 +1474,7 @@ function todayItems(){
       const q=st.p.ask;
       if(q&&_daysOld(q.at)<=7)add(1,'ask:'+l.id+':'+q.at,l.name,'Stuck in the free course. Asked: “'+q.t+'”',[b('Copy email',`copyEmail('${l.id}')`,1),open]);
       const seen=_daysOld(st.p.lastActive||l.created_at);
-      if(st.n===4&&seen<=45)add(2,'free:'+l.id+':4',l.name,'Finished the free course. Good time to offer a call.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
+      if(st.n===4&&seen<=45)add(2,'free:'+l.id+':4',l.name,st.p.booked?'Finished the free course and says they booked a call. Check your calendar.':st.p.call?'Finished the free course and opened your booking page. Check if they picked a time.':'Finished the free course. Good time to offer a call.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
       else if(st.n<4&&seen>=2&&seen<=30)add(4,'free:'+l.id+':'+st.n,l.name,'Free course: '+st.label.toLowerCase()+(st.p.lastActive?', last active ':', signed up ')+_quiet(seen)+'.',[b('Copy message',`copyNudge('${l.id}')`,1),open]);
       return;
     }
@@ -2635,7 +2636,7 @@ async function loadFreeProgress(){
     const row=saved[r.user_id],p=prog[r.user_id],st=(p&&p.state)||{};
     const logged=((row&&row.adj)||[]).filter(a=>a.source==='free-course'&&a.delta);
     const last=[row&&row.updated_at,p&&p.updated_at].filter(Boolean).sort((x,y)=>new Date(x)-new Date(y)).pop()||null;
-    _freeProg[r.email.toLowerCase()]={opened:!!(row||p),done:[...new Set(logged.map(a=>a.step))],step:p?String(p.step):'',call:st.call||null,
+    _freeProg[r.email.toLowerCase()]={opened:!!(row||p),done:[...new Set(logged.map(a=>a.step))],step:p?String(p.step):'',call:st.call||null,booked:st.booked||null,
       ask:st.ask&&st.ask.t?{t:String(st.ask.t).slice(0,600),at:st.ask.at}:null,profit:logged.reduce((t,a)=>t+(Number(a.amount)||0),0),lastActive:last};
   });
   // Nothing saved for them yet, so ask for the real last sign-in. Newest 40 only, so a busy day doesn't flood it.
@@ -2662,7 +2663,7 @@ function freeStage(l){
   const p=_freeProg[(l.email||'').trim().toLowerCase()];
   if(!p)return null;
   const has=id=>p.done.includes(id),stage=freeStep(p.step),k=p.step.split(':').pop();
-  if(has('bonus1')&&has('bonus2'))return{label:'Finished',stage:'Finished',n:4,p,msg:'you finished the course, nice work. Want to jump on a quick call about what comes next?'};
+  if(has('bonus1')&&has('bonus2'))return{label:'Finished',stage:'Finished',n:4,p,msg:p.booked?'nice work finishing the course. Looking forward to our call. Anything you want to cover?':p.call?'nice work finishing the course. Did you find a time for a call? If none of them suit, tell me what does.':'you finished the course, nice work. Want to jump on a quick call about what comes next? It\'s free and there\'s no pressure.'};
   if(has('bonus1')||has('bonus2'))return{label:'1 bonus done',stage,n:3,p,msg:'you are one bonus down. Need a hand finding a match for the second one?'};
   if(has('deposits'))return{label:'Deposits done',stage,n:2,p,msg:'your first bets are done. Have your bonus bets shown up? Happy to help with the next step.'};
   const where={had:'have you used either of those bookies before? Tell me which ones and I\'ll tell you where you can start.',cash400:'no rush on the course. Any questions about the money side before you start?',find:'finding the first match is the trickiest bit. Want a hand picking one?',prices:'finding the first match is the trickiest bit. Want a hand picking one?','offer-a':'can you see the offer in the app? If it looks different, tell me what it says before you put any money in.','offer-b':'can you see the offer in the app? If it looks different, tell me what it says before you put any money in.',wait:'how did your first match go? Tap who won and it\'ll show you what\'s next.'}[k];
@@ -2677,7 +2678,7 @@ function freeStageHtml(l){
   const seen=days===null?'':days<=0?'active today':days===1?'active yesterday':'quiet '+days+' days';
   const bar=[1,2,3,4].map(i=>`<i style="display:inline-block;width:14px;height:6px;border-radius:6px;margin-right:3px;background:${i<=st.n?'var(--g)':'var(--soft2)'}"></i>`).join('');
   return`<div class="free-st" style="font-weight:400;font-size:11px;margin-top:6px;min-width:190px;line-height:1.7"><span style="white-space:nowrap">${bar} <b>${escL(st.stage||st.label)}</b></span>${st.p.done.length?` <span class="${st.p.profit>=0?'g':'r'}">${fmt$0(st.p.profit)}</span>`:''}${seen?` <span style="color:var(--tx5)">· ${seen}</span>`:''}
-${st.p.call?'<br><b class="g">Opened your booking page</b>':''}${st.p.ask?`<div class="fq"><b>Asked:</b> ${escL(st.p.ask.t)}</div>`:''}
+${st.p.booked?'<br><b class="g">Says they booked a call</b>':st.p.call?'<br><b class="g">Opened your booking page</b>':''}${st.p.ask?`<div class="fq"><b>Asked:</b> ${escL(st.p.ask.t)}</div>`:''}
     <br><button class="btn btn-s btn-xs" onclick="event.stopPropagation();copyNudge('${l.id}')">Copy message</button></div>`;
 }
 async function copyEmail(id){
@@ -2686,7 +2687,7 @@ async function copyEmail(id){
 }
 async function copyNudge(id){
   const l=_leads.find(x=>x.id===id),st=l&&freeStage(l);if(!st)return;
-  const text='Hey '+String(l.name||'').trim().split(' ')[0]+', '+st.msg;
+  const text='Hey '+String(l.name||'').trim().split(' ')[0]+', '+st.msg+(st.p.opened&&st.n<4?' Your spot is saved at matchedbtracker.com whenever you\'re ready.':'');
   try{await navigator.clipboard.writeText(text);toast('Message copied','ok');}
   catch(e){await ask('Copy this message','Copy','copy',text);}
 }
