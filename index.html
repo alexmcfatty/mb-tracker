@@ -287,7 +287,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 #cv-bar select{flex:1;min-width:0;max-width:300px;font:inherit;font-weight:700;padding:6px;border-radius:7px;border:1px solid #ffffff55;background:#0b0c0e;color:#fff}
 #cv-note{margin-left:auto;text-align:right;line-height:1.25;font-size:11px}
 </style>
-<link rel="stylesheet" href="/look.css?v=6"> <!-- raise v when index.html needs the new styles at once -->
+<link rel="stylesheet" href="/look.css?v=7"> <!-- raise v when index.html needs the new styles at once -->
 <link rel="stylesheet" href="/brand.css?v=1">
 <!-- MB TRACKER: the daily site check in coach-alerts looks for these two words on this page. Keep them until it looks for ProfitLab. -->
 </head>
@@ -356,7 +356,7 @@ body.cv-edit #cv-bar{background:#9a3412;color:#fff}
 <script src="/keyboard.js?v=2" defer></script>
 <script src="/promos.js?v=2" defer></script>
 <script src="/audit.js?v=1" defer></script>
-<script src="/learn-practice.js?v=1"></script>
+<script src="/learn-practice.js?v=2"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=1" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -752,9 +752,9 @@ applyTabs();
 <div class="tab-pane" id="tab-odds"></div>
 
 <div class="tab-pane" id="tab-agent" data-view="chat">
-  <div id="learn-wrap" style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;height:calc(100vh - 120px);padding:12px 0">
+  <div id="learn-wrap" style="max-width:860px;margin:0 auto;display:flex;flex-direction:column;height:calc(100vh - 120px)">
 
-    <!-- Phones show one half at a time, so the chat gets the screen. Wider screens show both and hide these two buttons. -->
+    <!-- One half at a time, so the chat always gets the screen. Anything new for Learn goes in learn-more, never above the chat. -->
     <div id="learn-switch"><button type="button" class="btn btn-p" id="learn-chat-btn" onclick="setLearn('chat')">Ask the coach</button><button type="button" class="btn btn-s" id="learn-more-btn" onclick="setLearn('more')">Videos and practice</button></div>
 
     <!-- Video library row -->
@@ -4599,21 +4599,20 @@ function _studentCp(){
   return n>=1?Math.min(n,10):1;
 }
 function selectLearnCp(n){_learnCp=n;renderLearnVideos();}
-// On a phone Learn is either the chat or the videos and practice. The chat runs from the top bar down to the tabs.
+// Learn is either the chat or the videos and practice. The chat runs from the top bar down to the tabs, or the window's edge.
 let _learnPicked=false;
 const _learnPhone=()=>matchMedia('(max-width:680px)').matches;
 function setLearn(v,auto){
   if(!auto)_learnPicked=true;
   document.getElementById('tab-agent').dataset.view=v;
-  document.getElementById('learn-chat-btn').className='btn '+(v==='chat'?'btn-p':'btn-s');
-  document.getElementById('learn-more-btn').className='btn '+(v==='chat'?'btn-s':'btn-p');
+  [['learn-chat-btn',v==='chat'],['learn-more-btn',v!=='chat']].forEach(([id,on])=>{const c=document.getElementById(id).classList;c.toggle('btn-p',on);c.toggle('btn-s',!on)});
   sizeLearn();
   const m=document.getElementById('agent-msgs');if(v==='chat')m.scrollTop=m.scrollHeight;
 }
 function sizeLearn(){
   const w=document.getElementById('learn-wrap');
   if(!w.offsetParent)return;
-  w.style.height=_learnPhone()?Math.max(320,document.querySelector('.nav-tabs').getBoundingClientRect().top-w.offsetTop)+'px':'calc(100vh - 120px)';
+  w.style.height=_learnPhone()?Math.max(320,document.querySelector('.nav-tabs').getBoundingClientRect().top-w.offsetTop)+'px':Math.max(380,innerHeight-w.getBoundingClientRect().top-window.scrollY-18)+'px';
 }
 window.addEventListener('resize',()=>{if(!_chatFit)sizeLearn()});
 // Typing to the coach on a phone: the chat shrinks to the space above the keyboard, with the box right on top of it and the

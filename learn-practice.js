@@ -74,6 +74,7 @@
     const flat=String(text).replace(/[’]/g,"'").replace(/\*/g,'').toLowerCase(),cp=_studentCp();
     const hit=NAMES.filter(([id,n])=>flat.includes('practice: '+n.toLowerCase())&&(!TOPICS.some(t=>t[0]===id&&t[3]>cp))).slice(0,3);
     if(!hit.length)return;
+    bubble.textContent=String(text).replace(/^[ \t*]*Practice: .*$/gmi,'').trim();   // the button says it instead
     const row=document.createElement('div');row.className='pp-links';
     hit.forEach(([id,n])=>{const b=document.createElement('button');b.type='button';b.className='btn btn-p btn-sm';b.textContent='Practise: '+n;b.onclick=()=>openPracticePage(id);row.appendChild(b)});
     bubble.appendChild(row);
@@ -87,7 +88,7 @@
     if(on&&!el.innerHTML)el.innerHTML='Not sure what to do with these? Practise <button type="button" onclick="openPracticePage(\'tour\')">turning one into cash</button> or <button type="button" onclick="openPracticePage(\'log\')">logging it here</button>.';
   };
 
-  // A dot on the Learn tab until they have opened it once
-  function newDot(){const t=document.querySelector('.nav-tab[data-tab="agent"]');if(t)t.classList.toggle('pp-new',!!_syncUser&&!COACHVIEW&&!seen())}
+  // A dot on the Learn tab, and on its Videos and practice button, until they have opened it once
+  function newDot(){const on=!!_syncUser&&!COACHVIEW&&!seen();document.querySelectorAll('.nav-tab[data-tab="agent"],#learn-more-btn').forEach(t=>t.classList.toggle('pp-new',on))}
   window.practiceDot=newDot;
 })();
