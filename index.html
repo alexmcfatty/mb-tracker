@@ -2782,14 +2782,13 @@ function renderBonuses(){
   // The search box filters this list too; the totals under it always cover every bonus
   const hist=_bq?completed.filter(b=>[bkName(b.bookieId),(b.bonusType||''),(b.notes||'')].join(' ').toLowerCase().includes(_bq)):completed;
   const histNote=_bq?`<div style="padding:8px 0;font-size:12px;color:var(--tx3)">${hist.length} of ${completed.length} match your search. The totals below cover every bonus.</div>`:'';
-  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}${b.createdAt&&_localDay(bonWhen(b))!==_localDay(b.createdAt)?`<div style="font-size:11px;color:var(--tx4)">result ${fmtDt(bonWhen(b))}</div>`:''}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.notLogged?'Not logged':b.result)}</td><td class="${clr(p)}">${b.notLogged?'-':fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
-  const face=completed.reduce((s,b)=>s+b.bonusAmount,0);
+  hel.innerHTML=(_bq&&!hist.length)?histNote:histNote+`<table><thead><tr><th>Date</th><th>Type</th><th>Bookie</th><th>Bonus $</th><th>Odds</th><th>Lay odds</th><th>Lay stake</th><th>Liability</th><th>BSP</th><th>EV%</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>${hist.slice(0,_shown.bonuses).map(b=>{const p=bonusPnl(b);const hasLay=b.layStake&&b.layOdds;const ev=(b.fixedOdds&&b.bsp)?((b.fixedOdds-1)/b.bsp*100).toFixed(1)+'%':'-';return`<tr><td>${fmtDt(b.createdAt)}${b.createdAt&&_localDay(bonWhen(b))!==_localDay(b.createdAt)?`<div style="font-size:11px;color:var(--tx4)">result ${fmtDt(bonWhen(b))}</div>`:''}</td><td>${b.sourceType==='deposit_match'?badge('Deposit Match'):b.sourceType==='free_hit'?badge('Free Hit'):b.sourceType==='money_back'?badge('Money Back'):badge('Bonus')}</td><td>${esc(bkName(b.bookieId))}</td><td>${fmt$(b.bonusAmount)}</td><td>${esc(b.fixedOdds||'-')}</td><td>${hasLay?esc(b.layOdds):'-'}</td><td>${hasLay?fmt$(b.layStake):'-'}</td><td>${hasLay?fmt$(b.layStake*(b.layOdds-1)):'-'}</td><td>${esc(b.bsp||'-')}</td><td class="bl">${ev}</td><td>${badge(b.notLogged&&b.result==='Cleared'?'Not logged':b.result)}</td><td class="${clr(p)}">${b.notLogged&&b.result==='Cleared'?'-':fmt$(p)}</td><td style="white-space:nowrap"><button class="btn btn-s btn-xs" onclick="editCompletedBonus('${ej(b.id)}')">Edit</button> <button class="btn btn-d btn-xs" onclick="deleteCompletedBonus('${ej(b.id)}')">Del</button></td></tr>`}).join('')}</tbody></table>${moreRows('bonuses',hist.length)}`;
   const pnl=completed.reduce((s,b)=>s+bonusPnl(b),0);
   const wins=completed.filter(b=>b.result==='Win'&&b.fixedOdds);
   // Same sum as the dashboard: all profit over all face value, so a laid bonus that loses still counts
   const conv=completed.filter(b=>b.result!=='Cleared');const winR=conv.length?wins.length/conv.length*100:0;const convFace=conv.reduce((s,b)=>s+b.bonusAmount,0);
   const extR=convFace?conv.reduce((s,b)=>s+bonusPnl(b),0)/convFace*100:0;
-  document.getElementById('bonus-totals').innerHTML=`<div class="totals"><div class="totrow"><span>Total face value</span><span>${fmt$(face)}</span></div><div class="totrow"><span>Total profit extracted</span><span class="${clr(pnl)}">${fmt$(pnl)}</span></div><div class="totrow"><span>Win rate</span><span class="bl">${fmtP(winR)}</span></div><div class="totrow"><span>Extraction rate</span><span class="bl">${fmtP(extR)}</span></div></div>`;
+  document.getElementById('bonus-totals').innerHTML=`<div class="totals"><div class="totrow"><span>Total face value</span><span>${fmt$(convFace)}</span></div><div class="totrow"><span>Total profit extracted</span><span class="${clr(pnl)}">${fmt$(pnl)}</span></div><div class="totrow"><span>Win rate</span><span class="bl">${fmtP(winR)}</span></div><div class="totrow"><span>Extraction rate</span><span class="bl">${fmtP(extR)}</span></div></div>`;
   // Set adj-date default
   const adjDate=document.getElementById('adj-date');if(adjDate&&!adjDate.value)adjDate.value=today();
   renderAdjList();
@@ -3252,7 +3251,7 @@ function renderMonthlyData(bets,bonuses,cfg,arrived){
   while(d<=now){months.push({y:d.getFullYear(),m:d.getMonth(),lbl:d.toLocaleDateString('en-AU',{month:'short',year:'numeric'})});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
   const rows=months.map(mo=>{
     const mb=bets.filter(b=>{const dd=new Date(b.date);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m});
-    const mn=bonuses.filter(b=>{const dd=new Date(bonWhen(b));return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m&&b.result!=='Pending'});
+    const mn=bonuses.filter(b=>{const dd=new Date(bonWhen(b));return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m&&b.result!=='Pending'&&b.result!=='Cleared'});
     const nv=mb.filter(b=>b.result!=='Void');
     const dmE=depositEV(arrived.filter(b=>{const dd=new Date(b.createdAt);return dd.getFullYear()===mo.y&&dd.getMonth()===mo.m}),dmR);
     if(!nv.length&&!mn.length&&!dmE)return null;
@@ -3460,7 +3459,7 @@ function renderWeeklyAvg(bets,bonuses,cfg,arrived){
   const weeks={};
   const wk=day=>{const w=isoWeek(day);return weeks[w]=weeks[w]||{bets:[],bonuses:[],deposits:[]}};
   nonVoid.forEach(b=>wk(b.date).bets.push(b));
-  bonuses.filter(b=>b.result!=='Pending').forEach(b=>wk(_localDay(bonWhen(b))).bonuses.push(b));
+  bonuses.filter(b=>b.result!=='Pending'&&b.result!=='Cleared').forEach(b=>wk(_localDay(bonWhen(b))).bonuses.push(b));
   arrived.filter(b=>b.sourceType==='deposit_match').forEach(b=>wk(_localDay(b.createdAt)).deposits.push(b));
   const wKeys=Object.keys(weeks).sort(),dmR=depositRate();
   const promos=ls(K.promos,[]);
