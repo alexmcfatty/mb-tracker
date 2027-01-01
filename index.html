@@ -1940,7 +1940,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else{if(window.practiceDot)practiceDot();maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=6';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=7';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }

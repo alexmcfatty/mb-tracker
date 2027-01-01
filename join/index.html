@@ -176,7 +176,7 @@ $('f').addEventListener('submit',async e=>{
   const body={name:$('name').value.trim(),email:$('email').value.trim(),heard:SRC,website:$('website').value,over18:$('over18').checked};
   const err=$('err');err.textContent='';
   if(!body.name||!body.email){err.textContent='Enter your name and email.';return;}
-  if(!body.over18){err.textContent='You need to be 18 or over.';return;}
+  if(!body.over18){err.textContent='Tick the box to say you\'re 18 or over.';return;}
   $('btn').disabled=true;$('btn').textContent='Sending…';
   try{
     const r=await fetch(URL_+'/functions/v1/free-signup',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
