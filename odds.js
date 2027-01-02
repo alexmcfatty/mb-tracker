@@ -1084,13 +1084,13 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const page=()=>pro()?(S.page==='bets'?'find':S.page):['find','promos','plan'].includes(S.page)?'multis':S.page;
   const pages=()=>pro()?[['find','Find'],['promos','Promos'],PAGES[0],['games','Compare'],['plan','Plan']]:PAGES;
   const kinds=()=>Object.entries(KINDS).filter(([k])=>k==='players'?canPlayers():k!=='more'||pro()&&canPlayers());
-  async function getPlan(){
+  async function getPlan(solo){
     if(!host.feed||host.fixed)return;
     const was=pro();
     try{const u=await host.feed({usage:true});if(u&&u.plan){plan=u;if(u.credits_remaining!=null)left=u.credits_remaining}}catch(e){return}
     if(!pro()&&!S.f.mk.some(k=>k!=='more'))S.f.mk=[...FIND.mk]; // a search left on halves only would find nothing now
     if(pro()!==was||S.page==='settings')soft();
-    if(pro()&&!was){if(!placed)db.get('_placed').then(v=>{placed=Array.isArray(v)?v:[]});fillUp()}
+    if(pro()&&!was){if(!placed)db.get('_placed').then(v=>{placed=Array.isArray(v)?v:[]});if(!solo)fillUp()}
   }
   async function act1(name,body,done){
     if(doing)return;doing=name;draw();
@@ -1816,17 +1816,17 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const take=(sport,d)=>{const had=pulled[sport];d.events.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));d.events.forEach(g=>{g.sport=sport});if(d.left!=null)left=d.left;pulled[sport]={d,t:Date.now(),props:had?had.props:{},halves:had&&had.halves||{}};keep(sport);ver++;if(sport===S.sport)use(sport)};
   const use=sport=>{const p=pulled[sport];for(const id in p.props)if(Date.now()-p.props[id].t>OLD_OK*60000)delete p.props[id];if(!p.halves)p.halves={};for(const id in p.halves)if(Date.now()-p.halves[id].t>OLD_OK*60000)delete p.halves[id];data=p.d;at=p.t;props=p.props;halves=p.halves};
   const asking={};let tried=0; // one paid call at a time for each sport, however often it is switched
-  async function load(force,hand){
+  async function load(force,hand,solo){
     const sport=S.sport,n=++req;err='';
     if(!pulled[sport]&&!host.fixed){const s=await db.get(sport);if(n!==req)return;if(s&&s.d&&Date.now()-s.t<KEEP_MIN*60000)pulled[sport]={d:s.d,t:s.t,props:s.props||{},halves:s.halves||{}}}
-    const had=pulled[sport];if(had){use(sport);if(!force&&Date.now()-had.t<(pro()?2:REUSE_MIN)*60000){busy=false;draw();return fillUp()}}
+    const had=pulled[sport];if(had){use(sport);if(!force&&Date.now()-had.t<(pro()?2:REUSE_MIN)*60000){busy=false;draw();return solo?0:fillUp()}}
     busy=true;tried=Date.now();soft();
     if(!await enough()){if(n===req){busy=false;err=lowMsg();soft()}return}
     try{const d=await(asking[sport]=asking[sport]||host.load(sport).finally(()=>{delete asking[sport]}));d.events.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));d.events.forEach(g=>{g.sport=sport});if(d.left!=null)left=d.left;pulled[sport]={d,t:Date.now(),props:had?had.props:{},halves:had?had.halves:{}};ver++;keep(sport);if(n!==req)return;use(sport)}
     catch(e){if(n!==req)return;err=(e&&e.message)||'Could not get odds. Try again.'}
     busy=false;
     soft();
-    if(!err)return fillUp(hand);
+    if(!err&&!solo)return fillUp(hand);
   }
   // for changes nobody asked for just now, such as a refresh by itself: leave what is being typed alone
   function soft(){if(!typing())return draw();redo();const a=box.querySelector('.od-age span'),n=box.querySelector('#od-note');if(a&&data)a.textContent=busy?'Getting odds…':ageText();if(n)n.innerHTML=err&&data?alert(esc(err)+' Showing the last prices.'):oldData()}
@@ -1966,7 +1966,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     else if(d.line){pick[d.line]=t.value;draw();back_('[data-line]')}};
   // a page that was reloaded with a bet open still holds that step, and Back would land on it and do nothing
   if(!host.demo)try{if(history.state&&history.state.od)history.replaceState({od:0},'')}catch(e){}
-  (host.demo?getPlan().then(()=>tour(0)):load().then(getPlan).then(()=>{if(S.myFirst&&S.mySet&&!detail&&!trail.length){show({kind:'usual'});loadMine();if(oneOn())askResults()}}));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
+  const first=S.myFirst&&S.mySet&&!host.fixed; // their own bets come first: open that page before reading every other sport
+  (host.demo?getPlan().then(()=>tour(0)):first?load(false,false,true).then(()=>getPlan(true)).then(async()=>{if(!detail&&!trail.length){show({kind:'usual'});if(oneOn())askResults();await loadMine()}fillUp()}):load().then(()=>getPlan()));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
   setInterval(()=>{if(oneOn()&&!host.demo&&detail&&detail.kind==='usual'&&!document.hidden&&box.offsetParent&&!typing())oneTick()},15000);
   setInterval(()=>{const a=box.querySelector('.od-age span');if(a&&data&&!busy&&!document.hidden&&box.offsetParent)a.textContent=ageText();if(!S.auto||busy||host.fixed||document.hidden||!box.offsetParent||!data)return;if(Date.now()-Math.max(at,tried)>=(pro()?S.auto:Math.max(2,S.auto))*60000){if(wide())loadWide(true);else load(true)}},15000);
   if(window.matchMedia)matchMedia('(min-width:900px)').addEventListener('change',()=>{if(page()==='find'&&!detail&&box.offsetParent){sheet=false;draw()}});
