@@ -12,7 +12,11 @@ const SPORT={
   nfl:{total:45,sm:12.5,st:13,games:[['Kansas City Chiefs','Buffalo Bills',1.4],['Green Bay Packers','Detroit Lions',4.1],['San Francisco 49ers','Seattle Seahawks',-1.8],['Dallas Cowboys','Philadelphia Eagles',6.2]]},
   nhl:{total:6,sm:2.3,st:2.3,games:[['Toronto Maple Leafs','Boston Bruins',.2],['Edmonton Oilers','Vegas Golden Knights',.3],['New York Rangers','Florida Panthers',.6]]},
   afl:{total:168,sm:34,st:28,games:[['Collingwood','Carlton',3],['Geelong','Brisbane Lions',9],['Sydney Swans','Melbourne',-12]]},
-  nrl:{total:42,sm:13,st:12,games:[['Penrith Panthers','Melbourne Storm',2],['Brisbane Broncos','Sydney Roosters',-3],['Parramatta Eels','Canterbury Bulldogs',5]]}};
+  nrl:{total:42,sm:13,st:12,games:[['Penrith Panthers','Melbourne Storm',2],['Brisbane Broncos','Sydney Roosters',-3],['Parramatta Eels','Canterbury Bulldogs',5]]},
+  soccer:{total:2.8,sm:1.7,st:1.65,lg:'epl',games:[['Arsenal','Liverpool',.3],['Chelsea','Manchester City',.6],['Everton','Aston Villa',.5],['Melbourne Victory','Sydney FC',.2]]},
+  tennis:{sm:10,win:1,games:[['Alex de Minaur','Taylor Fritz',.8],['Casper Ruud','Jack Draper',3],['Daria Kasatkina','Coco Gauff',7]]},
+  cricket:{sm:10,win:1,games:[['Melbourne Stars','Sydney Sixers',2],['Perth Scorchers','Brisbane Heat',-1]]},
+  ncaab:{total:148,sm:11,st:14,games:[['Duke','North Carolina',1.5],['Kansas','Houston',4]]}};
 const FIRST=['Jalen','Marcus','Tyrese','Devin','Andre','Cam','Isaiah','Malik','Jordan','Trey','Noah','Eli','Dre','Kobe','Xavier','Miles'],LAST=['Carter','Whitlock','Bennett','Okafor','Hayes','Mercer','Dalton','Rhodes','Ellison','Vaughn','Pryor','Sutton','Langley','Boone','Archer','Tate'];
 // stat: [average for a star, spread as a share of the average]
 const STATS={nba:{player_points:[24,.3],player_rebounds:[8,.38],player_assists:[6.5,.4],player_made_threes:[2.8,.55],player_points_rebounds_assists:[36,.25],player_points_assists:[30,.27],player_points_rebounds:[31,.27],player_steals:[1.3,.8],player_blocks:[1.1,.8]},
@@ -29,7 +33,7 @@ for(const sp in SPORT)GAMES[sp]=SPORT[sp].games.map(([away,home,mu],i)=>({id:'de
 
 const prices=(ps,o)=>{
   const out=ps.map(()=>[]),add=(b,vig,sd,t)=>{const sh=gauss()*sd,slow=!SHARP.includes(b)&&rnd()<.0022?.033*(rnd()<.5?1:-1):0;
-    const off=o.off&&o.off[b]===o.i,pull=off?.006+.048*o.slip[b]:0;ps.forEach((p0,i)=>{const p=p0+Math.sign(.5-p0)*Math.min(pull,Math.abs(.5-p0)),q=Math.min(.97,Math.max(.02,p+(i?-1:1)*(sh+slow)*Math.sqrt(p*(1-p))*1.6))*(1+vig),pr=tick(1/q);if(pr>1.01)out[i].push({bookmaker:b,price:pr,read_at:iso(now()-t*1000)})})};
+    const off=o.off&&o.off[b]===o.i,pull=off?.006+.048*o.slip[b]:0;ps.forEach((p0,i)=>{const p=p0+Math.sign(.5-p0)*Math.min(pull,Math.abs(.5-p0)),q=Math.min(.97,Math.max(.02,p+(i?-1:1)*(sh+slow)*Math.sqrt(p*(1-p))*1.6))*(1+vig),pr=tick(1/q);if(pr>1.01)out[i].push({bookmaker:b,price:pr,read_at:iso(now()-t*1000),liquidity:{stake:Math.round(300+rnd()*4000)}})})};
   for(const b of SOFT)if(o.has?o.has[b]:rnd()<.94)add(b,b==='bet365'?.045:.045+rnd()*.025,.0035,10+rnd()*80);
   for(const b of SHARP)if(rnd()<(b==='pinnacle'?.97:o.thin?.3:.8))add(b,b==='pinnacle'?.022:.015,.004,5+rnd()*20);
   return out};
@@ -42,9 +46,11 @@ const wins=(g,key,mu,sm,cat)=>two(key,cat,[market(key,cat,[{name:g.home},{name:g
 const spreads=(g,key,mu,sm,cat,n)=>{const c=-(Math.round(mu)+.5*(Math.round(mu)===0?-1:Math.sign(mu-Math.round(mu))||1));const h=hang(n,(n-1)>>1);return two(key,cat,[...Array(n)].map((_,i)=>{const L=c+(i-((n-1)>>1))*(sm>20?3:1),p=cdf((mu+L)/sm);return market(key,cat,[{name:g.home,line:L},{name:g.away,line:-L}],[p,1-p],{has:h[i],off:h.off,slip:h.slip,i})}))};
 const totals=(key,T,st,cat,n)=>{const c=Math.floor(T)+.5;const h=hang(n,(n-1)>>1);return two(key,cat,[...Array(n)].map((_,i)=>{const L=c+(i-((n-1)>>1)),p=1-cdf((L-T)/st);return market(key,cat,[{name:'Over',line:L},{name:'Under',line:L}],[p,1-p],{has:h[i],off:h.off,slip:h.slip,i})}))};
 
-const wrap=(sp,fn,ids)=>({meta:{snapshot_at:iso(now())},delay_minutes:0,credits_left:left,data:GAMES[sp].filter(g=>!ids||ids.includes(g.id)).map(g=>({id:g.id,home:g.home,away:g.away,commence_time:iso(g.start),markets:note_(g.id,fn(g))}))});
+const wrap=(sp,fn,ids)=>({meta:{snapshot_at:iso(now())},delay_minutes:0,credits_left:left,data:GAMES[sp].filter(g=>!ids||ids.includes(g.id)).map(g=>({id:g.id,sport:SPORT[sp].lg||sp,home:g.home,away:g.away,commence_time:iso(g.start),markets:note_(g.id,fn(g))}))});
 let left=2460;const SEEN={},note_=(id,ms)=>{for(const m of ms)for(const o of m.outcomes)(SEEN[id]=SEEN[id]||{})[[m.key,o.label,o.line==null?'':o.line].join('|')]=o;return ms};const spend=n=>{left=Math.max(400,left-n)};
-const mainOf=(sp,g)=>{const s=SPORT[sp];return[wins(g,'h2h',g.mu,s.sm,'main'),spreads(g,'spreads',g.mu,s.sm,'main',3),totals(sp==='nhl'?'total_goals_ou':'total_points_ou',g.total,s.st,'main',3)]};
+const pc=cdf,mainOf=(sp,g)=>{const s=SPORT[sp];if(s.win)return[wins(g,'h2h',g.mu,s.sm,'main')];
+  if(sp==='soccer'){const d=.26,h=(1-d)*pc(g.mu/1.1),hd=(1-d)*pc((g.mu-1.5)/1.1)*.75;return[two('result_match_3w','main',[market('result_match_3w','main',[{name:g.home},{name:'Draw'},{name:g.away}],[h,d,1-d-h])]),two('spreads','main',[market('spreads','main',[{name:g.home,line:-1.5},{name:g.away,line:1.5}],[hd,1-hd])]),totals('total_goals_ou',g.total,s.st,'main',3)]}
+  return[wins(g,'h2h',g.mu,s.sm,'main'),spreads(g,'spreads',g.mu,s.sm,'main',3),totals(sp==='nhl'?'total_goals_ou':'total_points_ou',g.total,s.st,'main',3)]};
 const moreOf=(sp,g)=>{const s=SPORT[sp],h=Math.SQRT1_2,A='alternate',tt=(k,t)=>({...totals(k,t,s.st*.62,A,2),participant:k.includes('home')?g.home:g.away});
   if(sp==='nhl')return[wins(g,'1st_period_money_line',g.mu/3,s.sm*.58,A),totals('1st_period_total_goals_ou',g.total/3,s.st*.58,A,2),tt('team_totals_home_goals',(g.total+g.mu)/2),tt('team_totals_away_goals',(g.total-g.mu)/2)];
   return[wins(g,'result_1st_half_2w',g.mu*.52,s.sm*h,A),spreads(g,'spreads_1h',g.mu*.52,s.sm*h,A,2),totals('1st_half_total_points_ou',g.total*.5,s.st*h,A,2),wins(g,'result_1st_quarter_2w',g.mu*.27,s.sm*.5,A),spreads(g,'spreads_q1',g.mu*.27,s.sm*.5,A,2),totals('1st_quarter_total_points_ou',g.total*.25,s.st*.5,A,2),tt('team_totals_home',(g.total+g.mu)/2),tt('team_totals_away',(g.total-g.mu)/2)]};
@@ -56,6 +62,9 @@ function playersOf(sp,g){
     const m=meanOf(sp,g,p,st),sd=Math.max(.7,m*STATS[sp][st][1]),c=Math.max(.5,Math.floor(m)+.5),gap=m>100?5:m>40?3:1;
     const Ls=[c-gap,c,c+gap].filter(L=>L>0),h=hang(Ls.length,Ls.indexOf(c),true);return Ls.map((L,i)=>{const q=Math.min(.95,Math.max(.05,1-cdf((L-m)/sd)));return market(st,'player',[{name:'Over',line:L,player:p.name},{name:'Under',line:L,player:p.name}],[q,1-q],{thin:true,has:h[i],off:h.off,slip:h.slip,i})})})));
 }
+// a made-up two months of notes for the Best times page
+const PAT={since:'2026-11-09',days:54,weeks:8,bets:612,repeats:[['sportsbet','nfl','players','player_receptions',31,7,.036,55],['tab','nba','players','player_rebounds',44,6,.031,40],['pointsbet','nba','players','player_made_threes',27,6,.042,25],['ladbrokes','soccer','h2h','',18,5,.029,180],['unibet','tennis','h2h','',22,5,.033,70],['betr','nbl','totals','',9,3,.027,35],['bet365','nhl','players','player_shots_on_goal',7,2,.038,15]].map(([book,sport,kind,stat,bets,weeks,edge,mins])=>({book,sport,kind,stat,bets,weeks,edge,mins})),
+  times:['nba','nfl','soccer','tennis'].flatMap((sport,a)=>['h2h','spreads','totals','players'].flatMap((kind,k)=>[1,2,3,4,5,6,7].flatMap((dow,d)=>[0,3,12,24,48].map((bucket,b)=>({sport,kind,dow,bucket,looks:60,finds:Math.round((k===3?9:2)*[1,1.7,1.4,1,.8,.6,.7][d]*[.5,.9,1.5,1.2,.8][b]*(1+a*.1))})))))};
 const name=g=>g.away+' at '+g.home;
 function promos(){
   const out=[],add=(sp,g,book,label,legs,price,was)=>out.push({id:'pr'+out.length,bookmaker:book,type:was?'bet_boost':'special',label,title:legs.join(' / '),legs,price,was_price:was,sport:sp,event_id:g.id,event_name:name(g),home:g.home,away:g.away,commence_time:iso(g.start)});
@@ -93,6 +102,7 @@ const TOUR=[ // the short tour first. The ones marked extra are only in its menu
   {extra:1,name:'Every player, every bookie',text:'Pick a stat, then a game. Tap any price to open that player.',set:{page:'games',sport:'nba',market:'players',stat:'player_points',cv:'all',cg:0,book:''}},
   {extra:1,name:'Same game multi with a bonus bet',text:'Three legs from one game, 5 to 9 odds, ranked by how much of the bonus you keep.',set:{page:'multis',sport:'nba',f:{n:3,lo:5,hi:9,same:true,promo:'bonus',mk:['h2h','spreads','totals','players','more']}}},
   {extra:1,name:'Inside one multi',text:'Swap a leg, or type the price bet365 really gives you. Log it fills your bet form.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}},tap:['#od-res [data-act=multi]']},
+  {extra:1,name:'Best times to bet',text:'Which bookies make the same mistake week after week, and which day good prices turn up. Made-up numbers here. The real one fills in over time.',set:{page:'plan',ptab:'when',wSport:'',wKind:''}},
   {extra:1,name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}}];
 
 root.oddsDemo=h=>{
@@ -111,6 +121,7 @@ root.oddsDemo=h=>{
       if(b.more){spend(4);return wait(wrap(b.sport,x=>moreOf(b.sport,x),b.events))}
       if(b.full){spend(4);return wait(wrap(b.sport,x=>playersOf(b.sport,x),b.events))}
       if(b.closing){spend(1);const id=b.closing.event.replace(/x$/,''),r=wrap(b.closing.sport,x=>mainOf(b.closing.sport,x),[id]);r.data.forEach(e=>{e.id=b.closing.event});return wait(r)}
+      if(b.patterns)return wait({patterns:PAT});
       if(b.watch){if(b.watch.save)watch={...watch,...b.watch.save};return wait(b.watch.test?{ok:true}:{watch})}
       throw new Error('Not part of the preview.')},
     demo:{close:h.close,tour:TOUR,alert:`2 bets above fair price\n\n+5.2%  ${p.name} Over 26.5 points\n2.10 at sportsbet (fair 2.00)\n${g.away} at ${g.home}, Sat 2:00 pm\n\n+3.4%  ${g.home} -4.5\n1.97 at tab (fair 1.91)\n${g.away} at ${g.home}, Sat 2:00 pm\n\nCheck the price is still there before you bet.`}};

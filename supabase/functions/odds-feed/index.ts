@@ -15,6 +15,7 @@
 //   { promos: true } / { pickem: sport }   bet365 boosts and Dabble specials / Dabble's Pick'em board
 //   { start: true }     the one call that is meant to start the trial. The screen warns and asks twice before sending it.
 //   { watch: { get | save | test } }   phone alert settings. { watch: { run: true } } is the schedule's call (see odds_watch_cron.sql).
+//   { patterns: true }   what has been noted so far about which bookies slip up and when (see NOTES below; no credits)
 //   { closing: { sport, event, markets } }   the last prices before a game started (works on every plan)
 // The first two return the feed's own shape: { data, meta, delay_minutes, credits_left }.
 // Secrets: ODDS_API_KEY (the feed key). Optional: ODDS_DELAY_MINUTES (5 on the free plan, 1 on Hobby), shown on the screen.
@@ -31,7 +32,24 @@ const MARKETS: Record<string, string> = {
   nhl: "h2h,spreads,total_goals_ou",
   afl: "h2h,spreads",
   nrl: "h2h,spreads",
+  soccer: "result_match_3w,spreads,total_goals_ou",
+  tennis: "h2h",
+  cricket: "h2h",
+  ufc: "h2h",
+  ncaab: "h2h,spreads,total_points_ou",
+  ncaaf: "h2h,spreads,total_points_ou",
 };
+// One "sport" here can be several of the feed's competitions, read in one call (ten at most).
+const LEAGUES: Record<string, string> = { soccer: "epl,laliga,seriea,bundesliga,ligue1,aleague,ucl,uel,efl1,efl2" };
+// Sports with a great many games are only read this many hours ahead, because the feed charges by the game.
+const AHEAD: Record<string, number> = { soccer: 72, tennis: 48, ncaab: 24 };
+const mainPath = (sport: string, hours?: number) => {
+  const h = Math.min(hours ?? Infinity, AHEAD[sport] ?? Infinity);
+  return `sports/${LEAGUES[sport] || sport}/odds?markets=${MARKETS[sport]}${h < Infinity ? "&commence_to=" + new Date(Math.ceil(Date.now() / 600000) * 600000 + h * 3600000).toISOString().slice(0, 19) + "Z" : ""}&bookmakers=${BOOKS}`;
+};
+// Pinnacle hardly prices these, so the exchanges set the fair price there
+const ALT = new Set(["tennis", "cricket", "ufc", "ncaab", "ncaaf"]);
+const EXCHANGES = ["kalshi", "polymarket", "novig", "matchbook", "smarkets", "sxbet"];
 // Player markets, by sport. The Overs are in the plain key and the Unders in the "_ou" one. Ten keys cost one credit a call.
 const PLAYERS: Record<string, string[]> = {
   nba: ["player_points", "player_rebounds", "player_assists", "player_made_threes", "player_points_rebounds_assists"],
@@ -53,7 +71,8 @@ const MORE: Record<string, string[]> = {
 // Every Australian bookie in the feed, and the sharp books. The feed charges by market, not by bookie, so one call for all of
 // them costs half of what two calls did. The free /v1/bookmakers list shows any new ones to add.
 const BOOKS = "123bet,allbets,bet365,bet777,betcha,betfocus,betnation,betr,betright,chasebet,colossalbet,dabble,elitebet,grsbet,hotbet,ladbrokes,neds,nextbet,palmerbet,pointsbet,puntsport,sportsbet,swiftbet,tab,tabtouch,teambet,topbet,unibet," +
-  "pinnacle,kalshi,polymarket,novig,matchbook";
+  "pinnacle,kalshi,polymarket,novig,matchbook,smarkets,sxbet";
+const PROMO_SPORTS = "nba,nbl,nfl,nhl,afl,nrl,epl,tennis,cricket,ufc";
 const KEEP_SECONDS = 90, KEEP_LIVE = 20; // two coaches, or a double press, share one paid pull
 
 const CORS = {
@@ -134,12 +153,12 @@ function slim(res: Any): Any {
   const list = Array.isArray(res.data) ? res.data : res.data ? [res.data] : [];
   return {
     data: list.map((e: Any) => ({
-      id: e.id, home: e.home, away: e.away, commence_time: e.commence_time,
+      id: e.id, sport: e.sport, home: e.home, away: e.away, commence_time: e.commence_time,
       markets: (e.markets || []).map((m: Any) => ({
         key: m.key, category: m.category, participant: m.participant,
         outcomes: (m.outcomes || []).map((o: Any) => ({
           name: o.name, label: o.label, line: o.line, player: o.player, fair: o.fair?.prob ?? null,
-          prices: (o.prices || []).map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, single_only: p.single_only })),
+          prices: (o.prices || []).map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, single_only: p.single_only, ...(p.liquidity?.stake != null ? { liquidity: { stake: p.liquidity.stake } } : {}) })),
         })),
       })),
     })),
@@ -183,50 +202,99 @@ export function fairProbs(odds: number[]): number[] | null {
   return p.map((x) => x / t);
 }
 const STAT = (k: string) => k.replace(/^player_/, "").replace(/_/g, " ");
-// Bets that beat the coach's own fair price, from one answer of the feed
+// Bets that beat the coach's own fair price, from one answer of the feed.
+// cfg.minMoney: an exchange price with less than this (US$) behind it doesn't count. cfg.all: every bookie that beats fair, not just the best.
 export function watchBets(res: Any, cfg: Any, now: number): Any[] {
-  const out: Any[] = [], sharp = new Set(["pinnacle", "kalshi", "polymarket", "novig", "matchbook"]), only = new Set(cfg.books || []);
+  const out: Any[] = [], sharp = new Set(["pinnacle", ...EXCHANGES]), only = new Set(cfg.books || []), least = +cfg.minMoney || 0;
   for (const e of res.data || []) {
     const start = Date.parse(e.commence_time); if (!(start > now)) continue;
-    const lines = new Map<string, Any[]>();
+    const lines = new Map<string, Any[]>(), soccer = (e.markets || []).some((m: Any) => m.key === "result_match_3w") && LEAGUES.soccer.split(",").includes(e.sport), alt = ALT.has(e.sport);
     for (const m of e.markets || []) {
       const base = m.key.replace(/_ou$/, ""), player = m.category === "player";
-      if (!player && !["h2h", "spreads", "total_points_ou", "total_goals_ou"].includes(m.key)) continue;
+      if (!player && !["h2h", "spreads", "total_points_ou", "total_goals_ou"].includes(m.key) && !(soccer && m.key === "result_match_3w")) continue;
       for (const o of m.outcomes || []) {
         if (player && (!o.player || / [+&] /.test(o.player) || !/^(Over|Under)$/.test(o.name))) continue;
         const l = o.line == null ? "" : m.key === "spreads" && o.name === e.away ? 0 - o.line : +o.line;
+        if (soccer && o.line != null && Math.abs(o.line % 1) !== 0.5) continue; // a goal line that can tie or half win isn't a plain bet
         const k = [base, player ? o.player : "", l].join("|");
         if (!lines.has(k)) lines.set(k, []);
-        lines.get(k)!.push({ o, stat: player ? STAT(base) : base, px: new Map((o.prices || []).filter((p: Any) => p.price > 1 && !p.single_only && now - Date.parse(p.read_at) <= STALE).map((p: Any) => [p.bookmaker, +p.price])) });
+        lines.get(k)!.push({ o, stat: player ? STAT(base) : base, px: new Map((o.prices || []).filter((p: Any) => p.price > 1 && !p.single_only && now - Date.parse(p.read_at) <= STALE && !(least && EXCHANGES.includes(p.bookmaker) && !(p.liquidity?.stake >= least))).map((p: Any) => [p.bookmaker, +p.price])) });
       }
     }
     for (const [k, sides] of lines) {
-      if (sides.length !== 2 || sides[0].o.name === sides[1].o.name) continue;
-      let total = 0; const prob = [0, 0];
-      for (const b in cfg.weights || {}) {
-        const w = +cfg.weights[b], f = w > 0 && sides.every((s) => s.px.has(b)) ? fairProbs(sides.map((s) => s.px.get(b))) : null;
+      if (sides.length !== (k.startsWith("result_match_3w") ? 3 : 2) || new Set(sides.map((s) => s.o.name)).size !== sides.length) continue;
+      let total = 0; const prob = sides.map(() => 0);
+      const add = (b: string, w: number, tight: boolean) => {
+        if (!(w > 0) || !sides.every((s) => s.px.has(b))) return;
+        const odds = sides.map((s) => s.px.get(b)), f = tight && odds.reduce((a: number, x: number) => a + 1 / x, 0) > 1.05 ? null : fairProbs(odds);
         if (f) { total += w; f.forEach((v, i) => prob[i] += v * w); }
-      }
+      };
+      for (const b in cfg.weights || {}) add(b, +cfg.weights[b], false);
+      if (!total && alt) for (const b of EXCHANGES) add(b, 1, true);
       if (!total) continue;
       sides.forEach((s, i) => {
         const soft = [...s.px].filter(([b]) => !sharp.has(b)).sort((a, b) => b[1] - a[1]);
-        const hit = soft.find(([b]) => !only.size || only.has(b)); if (!hit) return;
-        const others = soft.filter(([b]) => b !== hit[0]).map((x) => x[1]), p = prob[i] / total, edge = hit[1] * p - 1;
-        if (hit[1] > cfg.maxOdds || edge * 100 < cfg.minEv || (others.length > 1 && hit[1] > 1.15 * Math.max(...others))) return;
-        const line = s.o.line == null ? " to win" : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
-        out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, text: `+${(edge * 100).toFixed(1)}%  ${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)} at ${hit[0]} (fair ${(1 / p).toFixed(2)})\n${e.away} at ${e.home}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}` });
+        for (const hit of (cfg.all ? soft : soft.filter(([b]) => !only.size || only.has(b)).slice(0, 1))) {
+          const others = soft.filter(([b]) => b !== hit[0]).map((x) => x[1]), p = prob[i] / total, edge = hit[1] * p - 1;
+          if (hit[1] > cfg.maxOdds || edge * 100 < cfg.minEv || (others.length > 1 && hit[1] > 1.15 * Math.max(...others))) continue;
+          const win = s.stat === "h2h" || s.stat === "result_match_3w";
+          const line = win ? (s.o.name === "Draw" ? "" : " to win") : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
+          out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, book: hit[0], start, kind: s.o.player ? "players" : win ? "h2h" : s.stat === "spreads" ? "spreads" : "totals", stat: s.o.player ? k.split("|")[0] : "", text: `+${(edge * 100).toFixed(1)}%  ${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)} at ${hit[0]} (fair ${(1 / p).toFixed(2)})\n${soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}` });
+        }
       });
     }
   }
   return out.sort((a, b) => b.edge - a.edge);
 }
+// ── NOTES ── Every time prices are read, the bets that beat fair are noted with the bookie, the day and how long before the
+// start it was, and so is how many games were checked. Over weeks that shows which bookies make the same slip, and when.
+// Always measured the same way, whatever the coach's own settings are. Kept in odds_finds and odds_looks (supabase/odds_notes.sql).
+const NOTE = { weights: { pinnacle: 100 }, minEv: 2, maxOdds: 6, minMoney: 250, all: true };
+const bucket = (h: number) => h < 3 ? 0 : h < 12 ? 3 : h < 24 ? 12 : h < 48 ? 24 : 48; // hours before the start, from
+async function note(res: Any, sport: string): Promise<void> {
+  const at = Date.parse(res?.meta?.snapshot_at) || Date.now(), looks = new Map<string, number>();
+  for (const e of res?.data || []) {
+    const h = (Date.parse(e.commence_time) - at) / 3600000; if (!(h > 0)) continue;
+    const kinds = new Set((e.markets || []).map((m: Any) => m.category === "player" ? "players" : m.key === "h2h" || m.key === "result_match_3w" ? "h2h" : m.key === "spreads" ? "spreads" : /^total_(points|goals)_ou$/.test(m.key) ? "totals" : ""));
+    for (const k of kinds) if (k) looks.set(k + "|" + bucket(h), (looks.get(k + "|" + bucket(h)) || 0) + 1);
+  }
+  if (!looks.size) return;
+  const finds = watchBets(res, NOTE, at).filter((f) => f.edge < 0.15).slice(0, 400).map((f) => ({ key: f.key.slice(5) + ":" + f.book, sport, book: f.book, kind: f.kind, stat: f.stat, edge: +f.edge.toFixed(4), bucket: bucket((f.start - at) / 3600000), start: new Date(f.start).toISOString() }));
+  const { error } = await admin.rpc("odds_note", { p_sport: sport, p_at: new Date(at).toISOString(), p_finds: finds, p_looks: [...looks].map(([k, n]) => ({ kind: k.split("|")[0], bucket: +k.split("|")[1], n })) });
+  if (error) console.error("odds note", error.message);
+}
+// The odds never wait for the note, and a note that fails is only a gap in the record
+const noteSoon = (res: Any, sport: string) => {
+  const p = note(res, sport).catch((e) => console.error("odds note", e instanceof Error ? e.message : e));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(p);
+};
+// On the paid plan only, the schedule can read every sport once an hour just to keep the record going.
+async function keepNotes(key: string): Promise<Response> {
+  if (!(await claim("odds_notes_run", 60))) return json({ waiting: true });
+  const p = await getPlan(key, true);
+  if (!isStarter(p) || p.unlock?.until || !(Number(p.credits_remaining) > 20000)) return json({ off: true });
+  let n = 0;
+  for (const sport of Object.keys(MARKETS)) {
+    try {
+      const now = Date.now(), main = await call(mainPath(sport, 72), key); await note(main, sport); n++;
+      const ids = PLAYERS[sport] ? (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > now && Date.parse(e.commence_time) < now + 30 * 3600000).slice(0, 12).map((e: Any) => e.id) : [];
+      for (let i = 0; i < ids.length; i += 6) await note(await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${ids.slice(i, i + 6).join(",")}&bookmakers=${BOOKS}`, key), sport);
+    } catch (e) { console.error("notes", sport, e instanceof Error ? e.message : e); }
+  }
+  return json({ noted: n });
+}
+// Claim a turn in one step, so many calls at once still make only one run
+async function claim(k: string, minutes: number): Promise<boolean> {
+  const due = new Date(Date.now() - (minutes - 1) * 60000).toISOString(), at = new Date().toISOString();
+  const { data } = await admin.from("coach_alert_log").update({ sent_at: at }).eq("key", k).lt("sent_at", due).select("key");
+  return !!data?.length || !(await admin.from("coach_alert_log").insert({ key: k, sent_at: at })).error;
+}
 async function runWatch(key: string): Promise<Response> {
   const cfg = await getSetting(WATCH_KEY);
-  if (!cfg?.on) return json({ off: true });
-  // Claim this turn in one step, so many calls at once still make only one run. No claim, no run.
-  const due = new Date(Date.now() - (Math.max(5, +cfg.every || 10) - 1) * 60000).toISOString(), at = new Date().toISOString();
-  const { data: claimed } = await admin.from("coach_alert_log").update({ sent_at: at }).eq("key", RUN_KEY).lt("sent_at", due).select("key");
-  if (!claimed?.length && (await admin.from("coach_alert_log").insert({ key: RUN_KEY, sent_at: at })).error) return json({ waiting: true });
+  const notes = cfg?.notes === true ? await keepNotes(key) : null;
+  if (!cfg?.on) return notes || json({ off: true });
+  if (!(await claim(RUN_KEY, Math.max(5, +cfg.every || 10)))) return json({ waiting: true });
   const p = await getPlan(key, true);
   if (!isStarter(p)) {
     await saveWatch({ ...cfg, on: false }, "odds-feed");
@@ -236,11 +304,10 @@ async function runWatch(key: string): Promise<Response> {
   const now = Date.now(), found: Any[] = [];
   for (const sport of (cfg.sports || []).filter((s: string) => Object.hasOwn(MARKETS, s))) {
     try {
-      const to = new Date(now + 12 * 3600000).toISOString().slice(0, 19) + "Z";
-      const main = await call(`sports/${sport}/odds?markets=${MARKETS[sport]}&commence_to=${to}&bookmakers=${BOOKS}`, key);
+      const main = await call(mainPath(sport, 12), key); noteSoon(main, sport);
       found.push(...watchBets(main, cfg, now));
       const soon = (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > now && Date.parse(e.commence_time) < now + 3 * 3600000).slice(0, 6).map((e: Any) => e.id);
-      if (soon.length && PLAYERS[sport]) found.push(...watchBets(await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${soon.join(",")}&bookmakers=${BOOKS}`, key), cfg, now));
+      if (soon.length && PLAYERS[sport]) { const pl = await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${soon.join(",")}&bookmakers=${BOOKS}`, key); noteSoon(pl, sport); found.push(...watchBets(pl, cfg, now)); }
     } catch (e) { console.error("watch", sport, e instanceof Error ? e.message : e); }
   }
   if (!found.length) return json({ found: 0 });
@@ -257,9 +324,9 @@ async function runWatch(key: string): Promise<Response> {
 function cleanWatch(v: Any): Any {
   const num = (x: Any, lo: number, hi: number, d: number) => Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : d;
   const weights: Record<string, number> = {};
-  for (const b of ["pinnacle", "kalshi", "polymarket", "novig", "matchbook"]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
+  for (const b of ["pinnacle", ...EXCHANGES]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
   const list = (a: Any, ok: (x: string) => boolean) => (Array.isArray(a) ? a : []).filter((x: Any) => typeof x === "string" && ok(x)).slice(0, 40);
-  return { on: v?.on === true, sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
+  return { on: v?.on === true, notes: v?.notes === true, minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
 }
 
 Deno.serve(async (req) => {
@@ -296,22 +363,27 @@ Deno.serve(async (req) => {
       if (body.watch.test === true) { await telegram("Test from your odds alerts. They work."); return json({ ok: true }); }
       if (body.watch.save) {
         const w = cleanWatch(body.watch.save);
-        if (w.on && !(key && isStarter(await getPlan(key)))) return json({ error: NOT_ON }, 403);
+        if ((w.on || w.notes) && !(key && isStarter(await getPlan(key)))) return json({ error: NOT_ON }, 403);
         if (w.on && !(await getSetting("alerts"))?.chat_id) return json({ error: "Connect Telegram first: coach dashboard, Phone alerts." }, 400);
         await saveWatch(w, caller); return json({ watch: w });
       }
       return json({ watch: await getSetting(WATCH_KEY) || { on: false } });
     }
+    if (body.patterns === true) {
+      const { data, error } = await admin.rpc("odds_patterns");
+      if (error) throw new Error("Could not read the record yet.");
+      return json({ patterns: data });
+    }
     const paid = body.promos === true || body.pickem !== undefined || body.full === true || body.more === true;
     if (paid && !(key && isStarter(await getPlan(key)))) return json({ error: NOT_ON }, 403);
-    if (body.promos === true) { const d = (await call(`promos?sport=${Object.keys(MARKETS).join(",")}`, key!)).data || {}; return json({ promos: d.promos || [], credits_left: creditsLeft }); }
+    if (body.promos === true) { const d = (await call(`promos?sport=${PROMO_SPORTS}`, key!)).data || {}; return json({ promos: d.promos || [], credits_left: creditsLeft }); }
     if (body.pickem !== undefined) {
       if (!Object.hasOwn(MARKETS, String(body.pickem))) return json({ error: "Unknown sport" }, 400);
       return json({ lines: (await call(`pickem?sport=${body.pickem}`, key!)).data || [], credits_left: creditsLeft });
     }
     if (body.closing) {
       const c = body.closing, own = [...Object.values(PLAYERS), ...Object.values(PLAYERS_PLUS)].flat().flatMap((k) => [k, k + "_ou"]), half: string[] = Object.values(MORE).flat();
-      const ok = isId(c.event) && Array.isArray(c.markets) && c.markets.length >= 1 && c.markets.length <= 30 && c.markets.every((k: Any) => half.includes(k) || own.includes(k) || ["h2h", "spreads", "total_points_ou", "total_goals_ou"].includes(k));
+      const ok = isId(c.event) && Array.isArray(c.markets) && c.markets.length >= 1 && c.markets.length <= 30 && c.markets.every((k: Any) => half.includes(k) || own.includes(k) || ["h2h", "spreads", "total_points_ou", "total_goals_ou", "result_match_3w"].includes(k));
       if (!ok) return json({ error: "That bet can't be checked." }, 400);
       if (!key) return noKey();
       if (c.markets.some((k: string) => half.includes(k)) && !isStarter(await getPlan(key))) return json({ error: NOT_ON }, 403);
@@ -325,13 +397,13 @@ Deno.serve(async (req) => {
 
     if (body.quote) return await quote(body.quote, key);
 
-    const markets = !games ? MARKETS[sport] : body.more === true ? MORE[sport].join(",") : [...PLAYERS[sport], ...(body.full === true ? PLAYERS_PLUS[sport] : [])].flatMap((k) => [k, k + "_ou"]).join(",");
+    const markets = !games ? "" : body.more === true ? MORE[sport].join(",") : [...PLAYERS[sport], ...(body.full === true ? PLAYERS_PLUS[sport] : [])].flatMap((k) => [k, k + "_ou"]).join(",");
     const keep = isStarter(plan) ? KEEP_LIVE : KEEP_SECONDS;
-    const path = `sports/${sport}/odds?markets=${markets}${games ? "&event_ids=" + [...games].sort().join(",") : ""}&bookmakers=${BOOKS}&include_links=true`;
+    const path = (games ? `sports/${sport}/odds?markets=${markets}&event_ids=${[...games].sort().join(",")}&bookmakers=${BOOKS}` : mainPath(sport)) + "&include_links=true";
     for (const [k, v] of kept) if (Date.now() - v.at > keep * 1000) kept.delete(k);
     let hit = kept.get(path);
     if (!hit) {
-      hit = { at: Date.now(), body: call(path, key).then(slim) };
+      hit = { at: Date.now(), body: call(path, key).then((raw) => { if (!body.more) noteSoon(raw, sport); return slim(raw); }) };
       kept.set(path, hit);
       const mine = hit;
       hit.body.catch(() => { if (kept.get(path) === mine) kept.delete(path); });
