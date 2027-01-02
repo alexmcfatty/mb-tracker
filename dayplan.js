@@ -35,7 +35,7 @@ function bonusStep(p){
   return{id:'bonus',when:'Before they run out',title:'Use '+(a.length===1?'your '+usd(sum)+' bonus bet':a.length+' bonus bets, '+usd(sum)+' in total'),phones:[...by].map(([k,v])=>{const m=k.match(/^(.*?)[ -]+([A-Z]{2})$/);return m?[m[2],m[1]+' '+usd(v)]:['',k+' '+usd(v)]}),
     stake:'The whole bonus on one horse at $6 to $16',pick:'Pick a race where the bookie is within 10% of Betfair. Those are worth about 90c in the dollar. At 15% or more under, it drops to about 69c, so try another race.',
     why:'Most of them lose. It is the average over many that pays.'+(old.length?' '+(old.length===1?'One more is':old.length+' more are')+' over 30 days old. If '+(old.length===1?'it has':'they have')+' run out, mark '+(old.length===1?'it':'them')+' off in Bonuses.':''),
-    sure:'you',worth:0,n:a.length,likely:0,worthTxt:'worth about '+usd(sum*((p.rules||{}).bonus||.78)),at:[600,1200],mins:3*a.length,hr:500,go:'bonus'};
+    sure:'you',worth:0,n:a.length,likely:0,worthTxt:'worth about '+usd(sum*((p.rules||{}).bonus||.78)),at:[600,1380],mins:3*a.length,hr:clock()<1200?500:100,go:'bonus'};
 }
 const stepsOf=d=>{const b=d.day===today()?bonusStep(d.plan):null,s=d.plan.steps;return b?[...s.filter(x=>x.id==='look'),b,...s.filter(x=>x.id!=='look')]:s};
 // The day being worked on: a Hong Kong night runs past midnight, so until 2:10 am it is still yesterday's
@@ -44,12 +44,18 @@ function work(){
   if(y&&t<130&&y.plan.steps.some(x=>x.at&&x.at[1]>1440+t&&!marks(y.day)[x.id]))return{d:y,t:t+1440};
   const d=days.find(x=>x.day===today());return d?{d,t}:null;
 }
+// Each plan says which day it was made. A remake that didn't run leaves one made earlier, so from 7:30 am that is said out loud,
+// and an offer confirmed back then only counts as one that might be on. Hong Kong's race days are set months ahead
+const longDay=v=>new Date(v+'T00:00:00').toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'});
+const old=d=>!!d.plan.made&&d.plan.made<d.day&&d.day===today()&&clock()>=450;
+const tag=(x,d)=>SURE[x.sure==='yes'&&x.id!=='hk'&&old(d)?'check':x.sure]||SURE.check;
+const oldNote=d=>old(d)?`<p class="dp-old"><b>This plan is from ${e(longDay(d.plan.made))}.</b> This morning’s update didn’t come through, so check each offer is still on.</p>`:'';
 // What to do first: see what's on, then whatever is about to close, then bonus bets, then the most money for the time it takes
 let later={};
 function order(w){
   const m=marks(w.d.day),todo=stepsOf(w.d).filter(x=>!m[x.id]&&x.at),soon=x=>x.at[1]-w.t<(x.mins||5)+50;
   const open=todo.filter(x=>x.at[0]<=w.t&&x.at[1]>w.t),rank=x=>(later[x.id]>Date.now()?-1e6:0)+(x.id==='look'?1e5:0)+(soon(x)&&x.likely?5e4:0)+(x.id==='join'?250:x.hr||0);
-  return{open:open.sort((a,b)=>rank(b)-rank(a)),next:todo.filter(x=>x.at[0]>w.t).sort((a,b)=>a.at[0]-b.at[0]),m};
+  return{open:open.sort((a,b)=>rank(b)-rank(a)),next:todo.filter(x=>x.at[0]>w.t).sort((a,b)=>a.at[0]-b.at[0]),gone:todo.filter(x=>x.at[1]<=w.t&&x.id!=='look'&&!logged(x,w.d.day)),m};
 }
 // What is logged for a step: same day, same bookie and phone, same kind of promo
 const flat=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -73,10 +79,11 @@ function fill(x,p){
   toast('Filled in for '+(k.alias||k.name)+'. Check it, add the odds, then press Pending.','info');
 }
 const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>{const t=x.m&&acct(p)?'button':'span';return`<${t}${t==='button'?` type="button" data-fill="${e(x.id+'|'+p[0]+'|'+p[1])}" title="Log a bet here"`:''}${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}${t==='button'?'<i>Log</i>':''}</${t}>`}).join('')}</div>`:''};
-const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
+const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'&&typeof openOffer==='function'?`<button type="button" class="btn ${c} btn-sm" data-go="freehit">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
 const worth=x=>x.worthTxt||(x.likely?'about '+usd(x.likely)+' on average'+(x.n>1&&x.id!=='odds'?', $'+(x.worth%1?x.worth.toFixed(2):x.worth)+' a bet':''):'');
-function row(x,i,m,day){
-  const s=m[x.id]||0,t=SURE[x.sure]||SURE.check,w=worth(x),n=logged(x,day),label=s===2?'Not on today':x.when+(n?' · '+n+' logged':'');
+function row(x,i,m,d){
+  const day=d.day,late=day===today()&&x.at&&x.at[1]<=clock();
+  const s=m[x.id]||0,t=tag(x,d),w=worth(x),n=logged(x,day),label=s===2?'Not on today':(late&&!s?'Time has passed':x.when)+(n?' · '+n+' logged':'');
   return`<div class="dp-row${s?' dp-s'+s:''}"><button type="button" class="dp-tick" data-tick="${e(x.id)}" aria-pressed="${s===1}" aria-label="Done: ${e(x.title)}">${s===1?'✓':s===2?'–':i+1}</button><div class="dp-in"><small>${e(label)}</small><b>${e(x.title)}</b>${s?'':`${chips(x)}${x.stake?`<p class="dp-k">${e(x.stake)}</p>`:''}${x.pick?`<p>${e(x.pick)}</p>`:''}<p class="dp-why">${e(x.why)}</p>${t[0]||w?`<div class="dp-tags">${t[0]?`<span class="${t[1]}">${t[0]}</span>`:''}${w?`<em>${e(w)}</em>`:''}</div>`:''}<div class="dp-act">${goBtn(x,x.go==='odds'?'btn-p':'btn-s')}${x.sure==='you'?'':`<button type="button" class="btn btn-s btn-sm" data-off="${e(x.id)}">Not on today</button>`}</div>`}</div></div>`;
 }
 // Everything for the top of To do, or nothing when this account has no plan
@@ -88,13 +95,14 @@ function html(){
   const now=today(),list=days.filter(x=>x.day>=now);if(!list.length)return'';
   const d=list.find(x=>x.day===cur)||list[0];cur=d.day;const p=cp=d.plan,m=marks(d.day),st=stepsOf(d),left=st.filter(x=>!m[x.id]).length,r=p.racing||{};
   return`<div class="dp" onclick="DayPlan.tap(event)"><div class="dp-days">${list.slice(0,8).map(x=>{const q=new Date(x.day+'T00:00:00');return`<button type="button" data-day="${x.day}" aria-pressed="${x.day===d.day}" aria-label="${e(x.plan.name)}">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][q.getDay()]}<b>${q.getDate()}</b></button>`}).join('')}</div>
-<div class="dp-head"><h3>${e(p.name)}</h3><p>${e(p.line)}</p><p><b>${left?left+' of '+st.length+' to go':'All done'}${p.likely?', about '+usd(p.likely)+' on average if you do the lot':''}</b></p></div>
-${st.map((x,i)=>row(x,i,m,d.day)).join('')}
+<div class="dp-head"><h3>${e(p.name)}</h3>${oldNote(d)}${list[0].day!==now?'<p class="dp-old"><b>Today’s plan hasn’t come through.</b> The next one is below.</p>':''}<p>${e(p.line)}</p><p><b>${left?left+' of '+st.length+' to go':'All done'}${p.likely?', about '+usd(p.likely)+' on average if you do the lot':''}</b></p></div>
+${st.map((x,i)=>row(x,i,m,d)).join('')}
 <details><summary>${r.list?'Best races':'Racing'}</summary><p>${e(r.note)}</p>${r.list?`<table>${r.list.map(x=>`<tr><td>${e(x.t)}</td><td>${e(x.track)} race ${e(x.r)}</td><td>${e(x.n)} runners</td></tr>`).join('')}</table>`:''}${r.bad?`<p>${e(r.bad)}</p>`:''}</details>
+<details><summary>If something goes wrong</summary><ul><li>The offer isn’t there: press Not on today and go to the next step.</li><li>Your horse is scratched: the bookie gives the stake back. Delete the bet and pick another race.</li><li>Scratchings take the field under 8: most offers stop paying 3rd, and some stop altogether. Read the offer before you bet.</li><li>You missed a race: leave it. Only take the next one if its price passes too.</li><li>No signal: keep going. Ticks stay on this phone and save when you’re back.</li></ul></details>
 <details><summary>Leave these alone</summary><ul>${(p.skip||[]).map(x=>`<li>${e(x)}</li>`).join('')}</ul></details>
 <p class="dp-foot">${e(p.checked)} The dollar figures are averages over many bets. Any single day can lose.</p></div>`;
 }
-const left=()=>{const d=days.find(x=>x.day===today());return d?stepsOf(d).filter(x=>!marks(d.day)[x.id]).length:0};
+const left=()=>{const d=days.find(x=>x.day===today());return d?stepsOf(d).filter(x=>!marks(d.day)[x.id]&&!(x.at&&x.at[1]<=clock())).length:0};
 // To do closes when a button in it is pressed, so a tick keeps the press to itself
 const set=(id,v)=>{const t=ticks[cur]=ticks[cur]||{m:{}};t.m={...t.m};v?t.m[id]=v:delete t.m[id];t.w=1;keep();send(cur)};
 function tap(ev){
@@ -103,6 +111,7 @@ function tap(ev){
   if(D.go==='log'){showTab('logbet');return}
   if(D.go==='bonus'){showTab('bonuses');return}
   if(D.go==='odds'){openOdds();return}
+  if(D.go==='freehit'){closeNext();openOffer('freehit');return}
   ev.stopPropagation();
   if(D.day)cur=D.day;
   if(D.tick)set(D.tick,marks(cur)[D.tick]?0:1);
@@ -112,14 +121,19 @@ function tap(ev){
 // The card at the top of Home: one thing to do now, what comes after it, and a check on whether a price is good enough
 function home(){
   const pane=document.getElementById('tab-dashboard');let c=document.getElementById('dp-home');
-  const w=mine()?work():null;if(!w){if(c)c.remove();return}
+  const w=mine()?work():null;
+  if(!w){
+    if(!mine()||!at||!days.length){if(c)c.remove();return}
+    if(!c||!c.dataset.none){if(c)c.remove();c=document.createElement('section');c.id='dp-home';c.className='card';c.dataset.none=1;c.innerHTML='<div id="dp-now"><div class="dp-top"><span>Today</span></div><h2>Today’s plan hasn’t come through</h2><p>Bet now still works, and so do any offers you can see in the apps.</p><div class="dp-act"><button type="button" class="btn btn-p btn-sm" data-none="1">Open Bet now</button></div></div>';pane.prepend(c);c.addEventListener('click',ev=>{if(ev.target.closest('[data-none]'))openOdds()})}
+    return}
+  if(c&&c.dataset.none){c.remove();c=null}
   if(!c){c=document.createElement('section');c.id='dp-home';c.className='card';c.innerHTML='<div id="dp-now"></div>'+(w.d.plan.rules?check():'');pane.prepend(c);c.addEventListener('click',press);c.addEventListener('input',answer)}
-  cp=w.d.plan;const o=order(w),x=o.open[0]&&betNow(o.open[0]),all=stepsOf(w.d),done=all.filter(s=>o.m[s.id]).length,t=x&&(SURE[x.sure]||SURE.check),n=x?logged(x,w.d.day):0,then=[...o.open.slice(1),...o.next];
+  cp=w.d.plan;const o=order(w),x=o.open[0]&&betNow(o.open[0]),all=stepsOf(w.d),done=all.filter(s=>o.m[s.id]).length,t=x&&tag(x,w.d),n=x?logged(x,w.d.day):0,then=[...o.open.slice(1),...o.next];
   const line=s=>`<li><b>${e(s.title)}</b><span>${s.at[0]>w.t?'from '+say(s.at[0]):s.likely?'about '+usd(s.likely):''}</span></li>`;
-  document.getElementById('dp-now').innerHTML=`<div class="dp-top"><span>${x?'Do this now':then.length?'Nothing to do right now':'All done for today'}</span><button type="button" data-all="1">${done} of ${all.length} done</button></div>
+  document.getElementById('dp-now').innerHTML=`<div class="dp-top"><span>${x?'Do this now':then.length?'Nothing to do right now':o.gone.length?'That’s it for today':'All done for today'}</span><button type="button" data-all="1">${done} of ${all.length} done</button></div>${oldNote(w.d)}
 ${x?`<h2>${e(x.title)}</h2>${chips(x)}${x.stake?`<p class="dp-k">${e(x.stake)}</p>`:''}${x.pick?`<p>${e(x.pick)}</p>`:''}<p class="dp-why">${e(x.why)}</p>
 <div class="dp-tags">${t[0]?`<span class="${t[1]}">${t[0]}</span>`:''}<em>${[worth(x),x.hr&&x.likely?'about '+usd(x.hr)+' an hour when it’s on':'',x.at[1]<1440&&x.likely?'until about '+say(x.at[1]):'',n?n+' logged':''].filter(Boolean).map(e).join(' · ')}</em></div>
-${x.id==='look'?`<div class="dp-on"><p>Tap the ones that aren’t on today:</p>${all.filter(s=>s.likely&&s.sure!=='you'&&s.sure!=='yes').map(s=>`<button type="button" data-flip="${e(s.id)}" aria-pressed="${o.m[s.id]===2}">${e(s.title)}</button>`).join('')}</div>`:''}<div class="dp-act">${goBtn(x,'btn-p')}<button type="button" class="btn ${goBtn(x,'')?'btn-s':'btn-p'} btn-sm" data-tick="${e(x.id)}">Done</button>${x.sure==='you'?'':`<button type="button" class="btn btn-s btn-sm" data-off="${e(x.id)}">Not on today</button>`}${o.open.length>1?`<button type="button" class="btn btn-s btn-sm" data-later="${e(x.id)}">Later</button>`:''}</div>`:then.length?`<h2>Next: ${e(then[0].title)}</h2><p>From ${say(then[0].at[0])}.</p>`:'<h2>Nothing left on today’s plan</h2><p>Tomorrow’s is in To do.</p>'}
+${x.id==='look'?`<div class="dp-on"><p>Tap the ones that aren’t on today:</p>${all.filter(s=>s.likely&&s.sure!=='you'&&s.sure!=='yes').map(s=>`<button type="button" data-flip="${e(s.id)}" aria-pressed="${o.m[s.id]===2}">${e(s.title)}</button>`).join('')}</div>`:''}<div class="dp-act">${goBtn(x,'btn-p')}<button type="button" class="btn ${goBtn(x,'')?'btn-s':'btn-p'} btn-sm" data-tick="${e(x.id)}">Done</button>${x.sure==='you'?'':`<button type="button" class="btn btn-s btn-sm" data-off="${e(x.id)}">Not on today</button>`}${o.open.length>1?`<button type="button" class="btn btn-s btn-sm" data-later="${e(x.id)}">Later</button>`:''}</div>`:then.length?`<h2>Next: ${e(then[0].title)}</h2><p>From ${say(then[0].at[0])}.</p>`:`<h2>Nothing left on today’s plan</h2>${o.gone.length?`<p>Not ticked, and the time has passed: ${e(o.gone.slice(0,3).map(s=>s.title).join(', '))}${o.gone.length>3?' and '+(o.gone.length-3)+' more':''}. If you did them, tick them in To do.</p>`:''}<p>Tomorrow’s is in To do.</p>`}
 ${then.length>(x?0:1)?`<ol class="dp-then">${then.slice(x?0:1,x?3:4).map(line).join('')}</ol>`:''}`;
 }
 function press(ev){
@@ -127,7 +141,7 @@ function press(ev){
   if(D.all){openNext();return}
   if(D.fill){const f=D.fill.split('|');fill(w.d.plan.steps.find(x=>x.id===f[0]),f.slice(1));return}
   if(D.kind){document.querySelectorAll('#dp-check [data-kind]').forEach(k=>k.setAttribute('aria-pressed',k===b));answer();return}
-  if(D.go){if(D.go==='odds')openOdds();else showTab(D.go==='bonus'?'bonuses':'logbet');return}
+  if(D.go){if(D.go==='odds')openOdds();else if(D.go==='freehit')openOffer('freehit');else showTab(D.go==='bonus'?'bonuses':'logbet');return}
   if(D.flip){const was=cur;cur=w.d.day;set(D.flip,marks(cur)[D.flip]===2?0:2);cur=was}
   if(D.later)later[D.later]=Date.now()+36e5;
   if(D.tick||D.off){const was=cur;cur=w.d.day;set(D.tick||D.off,D.off?2:1);cur=was;toast(D.off?'Marked not on today. Undo it in To do.':'Done. Undo it in To do.','ok')}
@@ -150,8 +164,9 @@ function answer(){
   const r=price(k,o,b,n,s,cp.rules),m='$'+Math.abs(r.ev).toFixed(2);a.className=r.ok?'yes':'no';
   a.innerHTML=`<b>${r.ok?'Take it':k==='bonus'?'Try another race':'Skip it'}</b> ${r.ok?'Worth about '+m+' on average.':'You need $'+r.low.toFixed(2)+' or more at this Betfair price.'}${r.ok&&r.small?' With under 8 runners I only counted 2nd, so check the offer pays 3rd.':''}${r.ok&&r.long?' Longer than $5 has been up and down, so shorter is better.':''}${r.ok&&k==='bonus'?' It loses most of the time.':''}`;
 }
-setInterval(()=>{if(mine()&&!document.hidden)home()},6e4);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mine())home()});
+// An app left open overnight asks for the new plan when it is looked at again
+const wake=()=>{if(document.hidden||!mine())return;if(Date.now()-at>6e5)load();home()};
+setInterval(wake,6e4);document.addEventListener('visibilitychange',wake);
 const openOdds=()=>typeof openBetNow==='function'?openBetNow():showTab('odds');   // index.html: straight to Bet now
 // What Bet now has on top, once the Odds tab has read prices. It only reads what is already loaded
 function betNow(x){
@@ -175,6 +190,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #dp-home .dp-on p{margin:12px 0 8px;font-weight:600;color:var(--tx)}.dp-on button{min-height:44px;margin:0 6px 6px 0;padding:6px 14px;border:0;border-radius:14px;background:var(--soft2);color:var(--tx);font-size:14px;font-weight:600;text-align:left}.dp-on [aria-pressed=true]{background:none;box-shadow:inset 0 0 0 1.5px var(--tx4);color:var(--tx3);text-decoration:line-through}
 #dp-check{margin-top:6px;border-top:1px solid var(--line)}#dp-check summary{padding:14px 0 4px;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer}.dp-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.dp-kinds button{min-height:44px;padding:0 14px;border:0;border-radius:99px;background:var(--soft2);color:var(--tx2);font-size:14px;font-weight:600}.dp-kinds [aria-pressed=true]{background:var(--main);color:var(--on-main)}
 .dp-in4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(max-width:520px){.dp-in4{grid-template-columns:1fr 1fr}}.dp-in4 label{font-size:13px;font-weight:600;color:var(--tx3)}.dp-in4 input{width:100%;min-height:48px;margin-top:4px;font-size:17px}#dp-home #dp-a{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--soft)}#dp-a b{display:block;font-size:18px;color:var(--tx)}#dp-home #dp-a.yes{background:#22b86626}#dp-home #dp-a.no{background:#e0a10026}
+.dp .dp-old,#dp-home .dp-old{margin:8px 0;padding:10px 14px;border-radius:12px;background:#e0a10026;font-size:14px;color:var(--tx)}
 .dp-rest>summary{padding:4px 0 14px;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer}
 </style>`);
 window.DayPlan={html,left,tap,load,price};
