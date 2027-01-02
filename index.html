@@ -380,6 +380,7 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <script src="/promos.js?v=6" defer></script>
 <script src="/audit.js?v=2" defer></script>
 <script src="/plan.js?v=2" defer></script>
+<script src="/dayplan.js?v=1" defer></script>
 <script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=7" defer></script>
@@ -2035,7 +2036,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=40';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=42';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2066,7 +2067,7 @@ function renderOdds(){
 const ONE_FOR='df9a23ff5c85eaf2d993b89957b2ec82df1e95a9ea7cd393a54147cea3d40bb5';let _oneTap=false;
 supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{const id=session?.user?.id;let ok=false;
   if(id&&!COACHVIEW&&!SHAREVIEW&&!READONLY)try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));ok=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')===ONE_FOR}catch(e){}
-  _oneTap=ok},0)});
+  _oneTap=ok;queueNext()},0)});
 // b.feed is the feed's own name for the bet: {e event, m market, l label, n line, s start, b bookie, k kind, w value or arbs, x words, cut}. It lets the result be looked up.
 function oneSave(b){
   if(!navigator.onLine){toast('No internet, so it is not logged yet. Try again in a moment.','warn');return null}
@@ -2462,7 +2463,11 @@ function renderNext(bets,bonuses,cfg){
   if(audit&&!audit.due)h+=row(audit);
   const w=course||none?null:weekSoFar(bets,bonuses);
   if(w)h+=`<div class="nx-row"><div class="nx-txt"><b>Your week so far: <span class="${clr(w.profit)}">${fmt$(w.profit)}</span></b>${weekLine(w)}.</div>${COACHVIEW?'':'<button class="btn btn-s btn-sm" onclick="copyWeek()">Copy for coach</button>'}</div>`;
-  el.innerHTML=h+'</div>';
+  h+='</div>';
+  // dayplan.js: the day's betting plan goes on top for the one account that has it, with the usual jobs folded underneath
+  let dp='',dl=0;try{if(window.DayPlan){dl=DayPlan.left();dp=DayPlan.html()}}catch(er){console.error(er)}
+  if(dp){const k=dl+n;pill.innerHTML='To do'+(k?`<b>${k}</b>`:'');h=dp+`<details class="dp-rest"><summary>Other jobs in your tracker${n?' ('+n+')':''}</summary>${h}</details>`}
+  el.innerHTML=h;
 }
 function refreshNext(){
   const bets=peek(K.bets,[]).filter(b=>!b.deleted),bonuses=activeBonuses();
