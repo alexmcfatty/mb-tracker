@@ -36,7 +36,7 @@ function side(){
   $('side').innerHTML=`<div class="who"><div style="display:flex">${n.map(x=>face(x.toLowerCase(),x)).join('')}</div><span>${n.map(esc).join(' and ')}</span></div>
     <h1>${moving?'Pick a new time':mine?'Your free call':'Book a free call'}</h1><p>${moving?'Your old time stays yours until you choose a new one.':'A quick chat about how you\'re going and whether coaching suits you.'}</p>
     <div class="facts"><span>${I(ic.clock)}${D&&D.length||20} minutes</span><span>${I(phone?ic.phone:ic.video)}${phone?'We call you':'Video call'}</span><span>${I(ic.free)}Free</span></div>
-    ${moving?'':`<ol class="more"><li><b>You tell us where you're at</b>What you've tried and what you want out of it.</li><li><b>We explain the coaching</b>How it works, what it costs and the catches.</li><li><b>You decide in your own time</b>If it doesn't suit you, we'll say so.</li></ol>`}`;
+    ${moving?'':`<ol class="more"><li><b>You tell us where you're at</b>What you've tried and what you want out of it.</li><li><b>We explain the coaching</b>How it works, what it costs and the catches.</li><li><b>You decide in your own time</b>Think it over after the call. There's no rush.</li></ol>`}`;
 }
 function show(html,step){
   document.body.classList.toggle('step2',!!step);
