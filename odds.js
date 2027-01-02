@@ -1458,7 +1458,22 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
   // everything worth showing right now, by way
   // what is already bet on: the game, the kind of bet and the player. None of it is offered again, here or in messages
-  let onN=0;const betOn=()=>new Set((placed||[]).filter(x=>Date.parse(x.start)>now()-6*3600000).map(x=>x.id.split('|').slice(0,4).join('|'))),thingOn=c=>[c.g.id,c.mk||c.x&&c.x.mk,c.stat||c.x&&c.x.stat||'',c.player||c.x&&c.x.player||''].join('|');
+  // The same keys for what is waiting on a result in the tracker, so a bet logged on another device, or through the bet form, counts too.
+  // One logged from Bet now carries the feed's name for it. One from the form is read from its note, "LeBron James Over 25.5 points (Lakers at Suns)". A multi is its own bet, so its legs don't count.
+  let onKey='',onKeys=[];
+  const riders=()=>host.riding?host.riding():[],ridersKey=()=>{const l=riders();return l.length+'|'+l.reduce((t,x)=>t+x.st,0)};
+  function trackerOn(){
+    const l=riders(),k=JSON.stringify([ver,l]);if(k===onKey)return onKeys;onKey=k;const out=[],games=new Map();
+    for(const q of Object.values(pulled))for(const g of q.d.events)games.set(vsOf(g),[...(games.get(vsOf(g))||[]),g]);
+    for(const{ref:f,note}of l){
+      if(f){if(!f.legs)out.push([f.e,f.k,f.k==='players'?String(f.m).replace(/_ou$/,''):f.k==='more'?f.m:'',f.k==='players'?String(f.x).split(/ (?:Over|Under) -?\d/)[0]:''].join('|'));continue}
+      const m=/^(.+?) \(([^()]+)\)/.exec(note);if(!m)continue;const n=m[1],pl=/^(.+) (?:Over|Under) -?[\d.]+ (.+)$/.exec(n);
+      const st=pl&&Object.keys(PLAYERS).find(x=>unit(x)===pl[2]),mk=st?'players':/^(Over|Under) /.test(n)?'totals':/ to win$|^Draw$/.test(n)?'h2h':/ [+-]?[\d.]+$/.test(n)?'spreads':'';if(!mk||/: /.test(n))continue;
+      for(const g of games.get(m[2])||[])out.push([g.id,mk,st||'',st?pl[1]:''].join('|'));
+    }
+    return onKeys=[...new Set(out)];
+  }
+  let onN=0;const betOn=()=>new Set([...(placed||[]).filter(x=>Date.parse(x.start)>now()-6*3600000).map(x=>x.id.split('|').slice(0,4).join('|')),...trackerOn()]),thingOn=c=>[c.g.id,c.mk||c.x&&c.x.mk,c.stat||c.x&&c.x.stat||'',c.player||c.x&&c.x.player||''].join('|');
   function gather(){
     const end=now()+S.hours*3600000,want=plainName(S.q),hit=(...a)=>!want||a.some(t=>plainName(t).includes(want)),its=items().filter(x=>Date.parse(x.g.start)<=end&&(!S.betMk||x.mk===S.betMk)&&hit(x.g.home,x.g.away,x.player)),soonest=(a,b)=>Date.parse(a.g.start)-Date.parse(b.g.start);
     const by=(list,best,sure)=>list.sort(S.sort==='soon'?(a,b)=>soonest(a,b)||best(a,b):S.sort==='likely'&&sure?(a,b)=>sure(b)-sure(a)||best(a,b):best);
@@ -1477,7 +1492,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       middles:by(findMiddles(its,{ok:pairOk,min:-.08,fair:(ln,i,t)=>fairOf(ln,i,{...fo(),raw:1},t)}).filter(c=>c.e>0),(a,b)=>!!a.rough-!!b.rough||(a.e>TOO_GOOD)-(b.e>TOO_GOOD)||b.e-a.e,x=>x.hit),
       turn:by(pairs.filter(c=>c.profit<=0&&c.legs.every(l=>l.p>=1.5)),(a,b)=>b.profit-a.profit)};
     for(const k in out)out[k]=show_(k,out[k]);
-    onN=0;{const on=betOn();if(on.size)for(const k of['value','arbs','lines','middles','turn'])out[k]=out[k].filter(c=>!on.has(thingOn(c))||(onN++,false))}
+    {const on=betOn(),off=new Set();if(on.size)for(const k of['value','arbs','lines','middles','turn'])out[k]=out[k].filter(c=>{const t=thingOn(c);return!on.has(t)||(off.add(t),false)});onN=off.size} // counts bets, not every line of them
     for(const k of['arbs','value','middles','turn']){const first=new Map();for(const c of out[k]){const g=groupKey(k,c),h=first.get(g);if(h)h.lines_++;else{c.lines_=0;first.set(g,c)}}out[k]=[...first.values()]}
     return out;
   }
@@ -1542,7 +1557,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let lookKey='';
   // while players are still coming in, a few games at a time, the list is worked out again every few seconds at most
   let lookAt=0;
-  function look(){const k_=JSON.stringify([arbWant(),S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,placed&&placed.length,Math.floor(now()/30000)]),k=ver+k_;if(found&&(k===lookKey||scan&&lookKey.endsWith(k_)&&performance.now()-lookAt<4000))return;lookKey=k;lookAt=performance.now();found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
+  function look(){const k_=JSON.stringify([arbWant(),S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,placed&&placed.length,ridersKey(),Math.floor(now()/30000)]),k=ver+k_;if(found&&(k===lookKey||scan&&lookKey.endsWith(k_)&&performance.now()-lookAt<4000))return;lookKey=k;lookAt=performance.now();found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
   // bet365's regular sport free hits (Sydney days): one tap from Find to the multis for it
   const DAYHIT={1:['nfl','NFL'],2:['nba','NBA']};
   const hitCard=()=>{const d=DAYHIT[new Date(now()).getDay()],b=host.bookies();if(!d||host.demo||b.length&&!b.some(x=>sameBook(x,'bet365')))return'';
@@ -1580,7 +1595,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const perHour=()=>Math.round(S.my.sports.reduce((a,v)=>{const pl=S.my.kinds.includes('players')&&HAS_PLAYERS.has(v);return a+((v==='soccer'||v==='tennis'?6:v==='ncaab'?15:3)+(pl?12:0))*60/S.my.every+(+S.my.hours>24?(v==='soccer'?36:v==='ncaab'?15:6)+(pl?25:0):0)},0));
   const onceCost=()=>S.my.sports.reduce((a,v)=>{const q=pulled[v];return a+(q&&Date.now()-q.t<(pro()?2:REUSE_MIN)*60000?0:v==='soccer'?30:v==='ncaab'?15:v==='tennis'?10:5)+(S.my.kinds.includes('players')&&HAS_PLAYERS.has(v)?(pro()?30:6):0)},0);
   function myList(){
-    const m=S.my,k=JSON.stringify([ver,m,S.preset,S.custom,S.minMoney,S.myGone,placed&&placed.length,host.bookies(),Math.floor(now()/30000)]);if(k===myKey)return myAll;myKey=k;
+    const m=S.my,k=JSON.stringify([ver,m,S.preset,S.custom,S.minMoney,S.myGone,placed&&placed.length,ridersKey(),host.bookies(),Math.floor(now()/30000)]);if(k===myKey)return myAll;myKey=k;
     const gone=myGoneKeys(),on=betOn(),end=now()+m.hours*3600000,qs=m.sports.map(v=>pulled[v]).filter(Boolean).map(q=>({data:q.d,props:q.props,halves:{}}));
     const l=valueBets(items(qs).filter(x=>m.kinds.includes(x.mk)&&Date.parse(x.g.start)<=end),{ok:b=>m.who!=='mine'||mine(b),minEv:m.minEv,minOdds:m.minOdds,maxOdds:m.maxOdds,agree:0}).filter(b=>!b.odd).sort((a,b)=>rank(b)-rank(a)),top=new Map();
     for(const b of l){const g=groupKey('value',b);if(!gone.has(g)&&!on.has(thingOn(b))&&!top.has(g))top.set(g,b)}
@@ -1646,7 +1661,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const accts=b=>{const t=performance.now();if(t-acT>1000){acT=t;acM.clear();acF=funds()}if(!acM.has(b))acM.set(b,acF.filter(x=>sameBook(x.name,b)).map(x=>({id:x.id||x.name,name:x.label||x.name,free:(+x.bal||0)-(+x.wait||0)})).sort((a,z)=>z.free-a.free));return acM.get(b)};
   // the most this bookie has been taking: set when it last cut a stake, for two weeks. One place, so other evidence can feed it later
   // everything riding at one bookie, whatever kind of bet. Over BOOK_BIG of the bank the card says so: a warning only, never a cut
-  const ridingAt=b=>(host.riding?host.riding():[]).reduce((t,x)=>t+(x.st>0&&sameBook(x.book,b)?x.st:0),0);
+  const ridingAt=b=>riders().reduce((t,x)=>t+(x.st>0&&sameBook(x.book,b)?x.st:0),0);
   const bookBig=(b,add)=>{const on=ridingAt(b),all=on+add;return on>0&&bank()>0&&all>BOOK_BIG*bank()?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>You have ${whole(on)} riding at ${esc(bookName(b))}. This makes it <b>${whole(all)}</b>, which is a lot at one bookie. You can still place it.</span></p>`:''};
   const limitAt=(b,mk)=>{const c=(host.cuts?host.cuts():[]).filter(x=>x.book===b&&(x.mk==='players')===(mk==='players')&&now()-x.at<14*864e5).sort((x,y)=>y.at-x.at)[0];return c?c.took:1e9};
   const downTo=v=>v>=200?Math.floor(v/25)*25:v>=100?Math.floor(v/10)*10:Math.floor(v/5)*5;
@@ -1675,7 +1690,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const hitSports=()=>S.offers.filter(hitDay).map(o=>o.sport);
   const hitVal=(k,o,p,f)=>o*p-1+(k==='oneleg'?f:1-p)*fc().worth;
   function oneOffers(gone){
-    const out=[];if(!pro())return out;const used_=S.offers.length&&host.riding?host.riding():[];
+    const out=[];if(!pro())return out;const used_=S.offers.length?riders():[];
     for(const o of S.offers){const d=hitDay(o);if(!d)continue;
       const from_=Math.max(now()+5*60000,new Date(d+'T00:00:00').getTime()),q=pulled[o.sport];if(!q)continue;
       // already used for that day, maybe on another device
@@ -1738,8 +1753,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function hitType(k,t){if(!hitNew)return;hitNew[k]=t.type==='checkbox'?t.checked:t.type==='number'?parseFloat(t.value)||0:k==='same'?!!t.value:t.value;if(k==='b'){hitNew.acc=(accts(t.value)[0]||{}).id||'';draw()}}
   // everything that fits, best first by what it should really make: an arb's profit, or half a value bet's edge
   function oneQueue(){
-    const k=JSON.stringify([ver,S.my,S.myGone,S.lCash,S.arbT,S.kFrac,S.kCap,S.kOn,S.kOwn,S.kBank,placed&&placed.length,funds(),host.open?host.open():0,bonuses(),host.riding?host.riding().length:0,S.bonNo,S.offers,hitFirst,oneSolo,Math.floor(now()/15000)]);if(k===oneKey)return oneQ;
-    const m=S.my,cashOnly=S.lCash&&hasFunds(),gone=myGoneKeys(),on=new Set((placed||[]).map(x=>x.id.split('|').filter((_,i)=>i!==4&&i!==5).join('|'))),thing=c=>[c.g.id,c.mk,c.stat||'',c.player||''].join('|'),out=[],poor={};let tied=0;
+    const k=JSON.stringify([ver,S.my,S.myGone,S.lCash,S.arbT,S.kFrac,S.kCap,S.kOn,S.kOwn,S.kBank,placed&&placed.length,funds(),host.open?host.open():0,bonuses(),ridersKey(),S.bonNo,S.offers,hitFirst,oneSolo,Math.floor(now()/15000)]);if(k===oneKey)return oneQ;
+    const m=S.my,cashOnly=S.lCash&&hasFunds(),gone=myGoneKeys(),on=betOn(),thing=c=>[c.g.id,c.mk,c.stat||'',c.player||''].join('|'),out=[],poor={};let tied=0;
     acT=-1e9;const lack=(b,v)=>{poor[b]=Math.max(poor[b]||0,Math.ceil(v))},mb=myBets();
     for(const b of mb.l){
       if(on.has(thing(b))||Date.parse(b.g.start)<now()+3*60000)continue;
@@ -1874,7 +1889,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
   const copyStake=s=>{try{navigator.clipboard&&navigator.clipboard.writeText(String(s)).catch(()=>{})}catch(e){}};
   const skipped=()=>S.myGone.filter(x=>!x[2]&&x[1]>Date.now()); // a third value marks what was logged: that never comes back by itself
-  const oneEnd=(keys,logged)=>{S.myGone=[...S.myGone.filter(x=>x[1]>Date.now()),...keys.map(k=>[k,Date.parse(S.now.t),...(logged?[1]:[])])].slice(-300);S.now=null;oneTop='';kMemo=null;save()};
+  const oneEnd=(keys,logged)=>{S.myGone=[...S.myGone.filter(x=>x[1]>Date.now()),...keys.map(k=>[k,Date.parse(S.now.t),...(logged?[1]:[])])].slice(-300);S.now=null;oneTop='';kMemo=null;save();if(logged)tellSoon()};
   const bothKeys=k=>k[0]==='o'?[k]:k[0]==='n'?[k,'a'+k.slice(k.indexOf('|')+1),'v'+k.slice(k.indexOf('|')+1)]:['a'+k.slice(1),'v'+k.slice(1)];
   function oneAct(a,v,t,e){
     const n=S.now,l=n&&n.legs[n.i];
@@ -1995,6 +2010,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return q.p>l.p?`<span class="od-tag g">Up to ${q.p.toFixed(2)}</span>`:`<span class="od-tag w">Down to ${q.p.toFixed(2)}${x.w!=='arbs'&&f.prob&&q.p*f.prob<=1?', skip it':', check it'}</span>`;
   }
   function listPage(){
+    // one logged from Bet now since it was put here is done
+    for(const x of S.list)for(const l of x.legs)if(!l.ok&&riders().some(y=>y.ref&&!y.ref.legs&&y.st>0&&y.ref.e===l.id.split('|')[0]&&y.ref.x===l.n&&y.ref.b===l.b)){l.ok=1;kMemo=null}
     const L=S.list,t=listLeft(),arbs=L.filter(x=>x.w==='arbs'),one=L.filter(x=>x.w!=='arbs'),sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),by={};
     for(const x of one)(by[x.legs[0].b]=by[x.legs[0].b]||[]).push(x);
     const need={};for(const x of L)for(const l of x.legs)if(!l.ok)need[l.b]=(need[l.b]||0)+l.s;
