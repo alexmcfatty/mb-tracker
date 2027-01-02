@@ -100,7 +100,7 @@ function home(){
   const pane=document.getElementById('tab-dashboard');let c=document.getElementById('dp-home');
   const w=mine()?work():null;if(!w){if(c)c.remove();return}
   if(!c){c=document.createElement('section');c.id='dp-home';c.className='card';c.innerHTML='<div id="dp-now"></div>'+(w.d.plan.rules?check():'');pane.prepend(c);c.addEventListener('click',press);c.addEventListener('input',answer)}
-  cp=w.d.plan;const o=order(w),x=o.open[0],all=stepsOf(w.d),done=all.filter(s=>o.m[s.id]).length,t=x&&(SURE[x.sure]||SURE.check),n=x?logged(x,w.d.day):0,then=[...o.open.slice(1),...o.next];
+  cp=w.d.plan;const o=order(w),x=o.open[0]&&betNow(o.open[0]),all=stepsOf(w.d),done=all.filter(s=>o.m[s.id]).length,t=x&&(SURE[x.sure]||SURE.check),n=x?logged(x,w.d.day):0,then=[...o.open.slice(1),...o.next];
   const line=s=>`<li><b>${e(s.title)}</b><span>${s.at[0]>w.t?'from '+say(s.at[0]):s.likely?'about '+usd(s.likely):''}</span></li>`;
   document.getElementById('dp-now').innerHTML=`<div class="dp-top"><span>${x?'Do this now':then.length?'Nothing to do right now':'All done for today'}</span><button type="button" data-all="1">${done} of ${all.length} done</button></div>
 ${x?`<h2>${e(x.title)}</h2>${chips(x)}${x.stake?`<p class="dp-k">${e(x.stake)}</p>`:''}${x.pick?`<p>${e(x.pick)}</p>`:''}<p class="dp-why">${e(x.why)}</p>
@@ -137,12 +137,11 @@ function answer(){
 }
 setInterval(()=>{if(mine()&&!document.hidden)home()},6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mine())home()});
-// The Odds tab loads itself, so Bet now is pressed once it is there. If it never shows, they are still on the right tab
-function openOdds(){
-  showTab('odds');let n=0;const t=setInterval(()=>{
-    const tab=document.getElementById('tab-odds');if(!tab||!tab.classList.contains('active')||++n>60)return clearInterval(t);
-    const b=[...tab.querySelectorAll('[data-act="usual"]')].find(x=>x.offsetParent);if(b){clearInterval(t);b.click()}
-  },250);
+const openOdds=()=>typeof openBetNow==='function'?openBetNow():showTab('odds');   // index.html: straight to Bet now
+// What Bet now has on top, once the Odds tab has read prices. It only reads what is already loaded
+function betNow(x){
+  if(x.go!=='odds')return x;let n=null;try{n=window.startOdds&&startOdds.now?startOdds.now():null}catch(er){}
+  return n&&n.count&&n.title?{...x,title:'Bet now has '+n.count+' waiting',pick:'First up: '+n.title+(n.game?', '+n.game:'')+(n.book?' at '+n.book:'')+(n.stake?', '+usd(n.stake):'')+'.'}:x;
 }
 document.head.insertAdjacentHTML('beforeend',`<style>
 .dp{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}.dp button{font-family:inherit;cursor:pointer}.dp-days{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:14px}
