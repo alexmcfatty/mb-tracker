@@ -389,7 +389,7 @@ const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg 
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
 // the bets a coach always wants to take. Kept here and with the odds-feed function, which uses the same rules for messages
 const MY={sports:['nba','nfl'],kinds:['h2h','spreads','totals','players'],who:'mine',minEv:2,minOdds:1.5,maxOdds:4,hours:72,stake:50,from:7,to:23,every:10,arbs:1};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],now:null,last:null,okDay:'',wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,kPick:0,h72:1,minMoney:250,minEv:2,maxOdds:4,hours:72,go:'',book:'',auto:0,arbT:0,every:true,off:[],hid:[],list:[],lBud:0,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],now:null,last:null,okDay:'',wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,kPick:0,h72:1,minMoney:250,minEv:2,maxOdds:4,hours:72,go:'',book:'',auto:0,arbT:0,every:true,off:[],hid:[],list:[],lBud:0,lMix:'both',lCash:0,b0:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -602,7 +602,7 @@ root.startOdds=function(el,host){
   const trail=[],pulled={},pick={},skip=new Set(),quotes={};
   let props={},halves={},part_='';
   // kPick: the cap was chosen by hand. Otherwise it follows the usual one, whatever an older version saved. Same for the old $100 and $200 amounts
-  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';if(!p.kPick)delete p.kCap;delete p.total;if(p.lBud===200)p.lBud=0;if(!p.h72){if(p.hours===24)delete p.hours;if(p.my&&p.my.hours===24)p.my.hours=72;p.h72=1}S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
+  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';if(!p.kPick)delete p.kCap;delete p.total;if(p.lBud===200)p.lBud=0;if(!p.h72){if(p.hours===24)delete p.hours;if(p.my&&p.my.hours===24)p.my.hours=72;p.h72=1}if(!p.b0){delete p.lCash;p.b0=1}S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
   const sports=host.sports||SPORTS;
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(!['settings','bets','find','promos','plan'].includes(S.page)&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
@@ -1135,10 +1135,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // two prices only work together if both are real right now
   const pairOk=(b,x)=>allowed(b)&&realAge(x)<=STALE_MIN;
   // the stakes to show, and what is left whichever side wins with exactly those stakes
-  // How much on each arb, both sides together: what was typed, or a tenth of the bank held to the biggest account at each bookie
+  // How much on each arb, both sides together: what was typed, or a tenth of the bank. Balances only hold it back when that was asked for (S.lCash), because money can always be put in
   const arbWant=()=>S.arbT>0?S.arbT:Math.max(100,Math.floor(bank()*.1/50)*50),most=b=>Math.max(0,...funds().filter(x=>sameBook(x.name,b)).map(x=>+x.bal||0));
   function arbSize(c){
-    const t=arbWant();if(S.arbT>0||!hasFunds())return{t};
+    const t=arbWant();if(S.arbT>0||!S.lCash||!hasFunds())return{t};
     const l=c.legs.map(l=>({b:l.b,have:fundAt(l.b),need:l.share*t})).sort((a,b)=>a.have/a.need-b.have/b.need)[0],fit=Math.floor(t*l.have/l.need/10)*10;
     return fit>=t?{t}:fit>=100?{t:fit,held:l}:{t,short:l};
   }
@@ -1412,10 +1412,12 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function oneOffer(x,i){
     const l=x.legs[i],cur=legNow(l)||{},arb=x.w==='arbs',second=arb&&i===1,win=arb?(second?oneGain(x,1,l.p,l.s):x.gain):0,age=cur.at?realAge(cur):0,link=cur.link,word=!link&&!host.demo?'I\'m placing it now':cur.lt==='bet_slip'||host.demo?'Place it at '+bookName(l.b):'Open '+bookName(l.b);
     const why=x.cut==='limit'?'Kept to what this bookie last let you have.':x.cut==='money'?'Kept to the money you have there.':x.thin?'Few bookies to compare it with, so the stake is halved.':'';
+    const top=S.lCash||!hasFunds()?[]:(arb&&!second?x.legs:[l]).filter(y=>((accts(y.b)[0]||{}).free||0)<y.s).map(y=>`${whole(Math.ceil(y.s-Math.max(0,(accts(y.b)[0]||{}).free||0)))} at ${esc(bookName(y.b))}`);
     const attrs=`class="od-btn main od-1go" data-act="onego"`;
     return`<article class="od-card od-one"><div class="od-top"><div class="od-val"><small>${arb?second?'Side 2 of 2':'Arb, side 1 of 2':'Bet'} at ${esc(bookName(l.b))}</small><span class="od-big">${stk(l.s)}</span></div>${priced(l.b,l.p)}</div>
       <div class="od-1n"><b>${esc(l.n)}</b><small>${esc(l.v)}</small></div>
       <p class="od-1f">${second?(win>=0?`Locks in <b class="g">${cash(win)}</b> whoever wins. Don't go under <b>${l.least.toFixed(2)}</b>.`:`The price moved, so this now costs <b>${cash(-win)}</b> whoever wins. Without it you have one side on by itself.`):arb?`Makes <b class="g">${cash(win)}</b> whoever wins. Then ${stk(x.legs[1].s)} at ${esc(bookName(x.legs[1].b))}.`:`Good down to <b>${l.least.toFixed(2)}</b>. ${pct(x.e)} edge.`}${why&&!second?' '+why:''}</p>
+      ${top.length?`<p class="od-mut od-1c">Going by your tracker, you'd need to deposit ${top.join(' and ')}${arb&&!second?' before you start':''}.</p>`:''}
       ${age>5?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>This price was read ${mins(age)} ago. Make sure the slip says ${l.least.toFixed(2)} or better.</span></p>`:''}
       ${link?`<a ${attrs} ${goTo(link)}>${ic('out')}${esc(word)}</a>`:`<button type="button" ${attrs}>${esc(word)}</button>`}
       <p class="od-mut od-1c">${link||host.demo?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}Your stake is copied when you tap. Before you place it, check the slip shows this same bet, line and price.</p>
@@ -1470,7 +1472,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return hd+`<div class="od-usplit"><div>${n?'':oneResults()}<div class="od-top" style="margin-bottom:10px"><small class="od-mut">${n?'Finish this one first':busy_?'Checking prices…':old<0?'':old<1?'Checked just now':'Checked '+old+' min ago'}</small>${n?'':`<button type="button" class="od-link" data-act="mygo"${busy_?' disabled':''}>${ic('fresh')}Check now</button>`}</div>
       ${last&&!(n&&n.i)?last:''}${main}
       ${!n&&!bad&&rest.length?`<details class="od-card od-1more" data-open4${oneMore?' open':''}><summary>${rest.length} more after this</summary><div class="od-rows">${rest.slice(0,30).map(row).join('')}</div></details>`:''}
-      ${!n&&poor.length?`<h3 class="od-h"><span>Short of money for these</span></h3><div class="od-money">${poor.map(([b,v])=>`<span>${tile(b)}<span><small>${esc(bookName(b))}</small><b>${whole(v)} more</b></span></span>`).join('')}</div><p class="od-foot">Good bets right now that these accounts can't cover. <button type="button" class="od-link" data-act="onecash">Show them anyway</button></p>`:!n&&!S.lCash&&hasFunds()?`<p class="od-foot">Showing bets you may not have the money for. <button type="button" class="od-link" data-act="onecash">Only what I can cover</button></p>`:''}
+      ${!n&&poor.length?`<h3 class="od-h"><span>Short of money for these</span></h3><div class="od-money">${poor.map(([b,v])=>`<span>${tile(b)}<span><small>${esc(bookName(b))}</small><b>${whole(v)} more</b></span></span>`).join('')}</div><p class="od-foot">Good bets right now that these accounts can't cover. <button type="button" class="od-link" data-act="onecash">Show them anyway</button></p>`:!n&&!S.lCash&&hasFunds()?`<p class="od-foot">Stakes go by your bank, not your bookie balances. <button type="button" class="od-link" data-act="onecash">Only what I can cover</button></p>`:''}
       ${q.full&&!n?`<p class="od-foot">${q.full} more fit${q.full===1?'s':''}, but you'd have too much riding at once.</p>`:''}${oneRecord()}
       ${!n&&S.myGone.length?`<p class="od-foot">${S.myGone.length} placed or skipped. <button type="button" class="od-link" data-act="myundo">Bring back the last one</button></p>`:''}
       ${n?'':`<p class="od-foot">${esc(ruleText())} <button type="button" class="od-link" data-act="myedit">Change</button></p>`}</div><div>${n?'':messageCard()}</div></div>`;
