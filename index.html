@@ -2128,8 +2128,8 @@ async function oneSettle(list){
   if(done.length){ss(K.bets,bets);done.forEach(b=>applyBetPnlToBalance(b,1))}
   // bonus bets: the same steps as Win and Loss under Bonuses. A refunded one goes back to unused
   const bonuses=ls(K.bonuses,[]);let nb=0,made=0;
-  // a free hit that lost gives its bonus bet, the same as pressing Bonus on the bet
-  for(const b of done)if(b.result==='Bonus'&&!bonuses.some(x=>x.parentBetId===b.id&&!x.deleted)){bonuses.push({id:uid(),parentBetId:b.id,bookieId:b.bookieId,bonusAmount:b.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:now(),updatedAt:now()});made++}
+  // a free hit that lost gives its bonus bet, the same as pressing Bonus on the bet. Its id comes from the bet's, so two devices saving the same result at once make one bonus, not two
+  for(const b of done)if(b.result==='Bonus'&&!bonuses.some(x=>x.parentBetId===b.id&&!x.deleted)){bonuses.push({id:bonuses.some(x=>x.id===b.id+'b')?uid():b.id+'b',parentBetId:b.id,bookieId:b.bookieId,bonusAmount:b.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:now(),updatedAt:now()});made++}
   for(const r of list){const b=bonuses.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||oneLaid(b)||!['Win','Loss','Void'].includes(r.result)||r.result==='Win'&&!(b.fixedOdds>1))continue;
     if(r.result==='Void'){b.fixedOdds=null;b.bsp=null;b.feed=null}else{b.settledAt=settledNow(b);b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c}}
     b.updatedAt=now();if(r.result!=='Void')applyBonusWin(b);nb++}
