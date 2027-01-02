@@ -537,9 +537,9 @@ async function runWatch(key: string): Promise<Response> {
   }
   let sent = 0, all = 0;
   for (const [id, c] of up) {
-    // the best line of each bet only, and never the same bet to the same coach twice
+    // the best line of each bet only, nothing the coach already has a bet on, and never the same bet to the same coach twice
     const best = new Map<string, Any>();
-    for (const f of found.get(id)!.sort((a, b) => b.rank - a.rank)) if (!best.has(f.same)) best.set(f.same, { ...f, key: `odds:${id}:${f.same}`.slice(0, 300) });
+    for (const f of found.get(id)!.sort((a, b) => b.rank - a.rank)) if (!best.has(f.same) && !(c.have || []).includes(f.same)) best.set(f.same, { ...f, key: `odds:${id}:${f.same}`.slice(0, 300) });
     const top = [...best.values()].slice(0, 60); all += top.length; if (!top.length) continue;
     const { data: seen, error: sErr } = await admin.from("coach_alert_log").select("key").in("key", top.map((f) => f.key));
     if (sErr) { console.error("watch log"); continue; }
@@ -570,7 +570,8 @@ function cleanWatch(v: Any): Any {
   for (const b of ["pinnacle", ...EXCHANGES]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
   const list = (a: Any, ok: (x: string) => boolean) => (Array.isArray(a) ? a : []).filter((x: Any) => typeof x === "string" && ok(x)).slice(0, 40);
   const k = v?.kelly, kelly = k && +k.bank > 0 ? { bank: num(k.bank, 1, 1e7, 0), frac: num(k.frac, 1, 20, 4), cap: num(k.cap, 0.5, 5, 2), open: num(k.open, 0, 1e7, 0), at: Date.now() } : null;
-  return { on: v?.on === true, kelly, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 720, 168), worth: num(v?.worth, 0, 1000, 1), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
+  return { on: v?.on === true, kelly, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 720, 168), worth: num(v?.worth, 0, 1000, 1), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)),
+    have: (Array.isArray(v?.have) ? v.have : []).filter((x: Any) => typeof x === "string" && x.length < 160 && x.split("|").length === 4).slice(-100) };
 }
 
 Deno.serve(async (req) => {
