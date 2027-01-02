@@ -282,6 +282,35 @@ const noteSoon = (res: Any, sport: string) => {
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime?.waitUntil?.(p);
 };
+// The first look at real paid prices. While coach_settings has an 'odds_sample' row, the schedule waits for the feed to say the
+// account PAYS for Starter (never during the free 24 hours), then saves one answer of each kind the page uses and removes the row.
+// Only the function can read them (supabase/odds_samples.sql). It is how the paid screens get tested on real prices.
+async function takeSamples(key: string): Promise<void> {
+  if (!(await getSetting("odds_sample"))) return;
+  const p = await getPlan(key, true);
+  if (!isStarter(p) || p.unlock || !(Number(p.credits_remaining) > 20000)) return;
+  const { data: mine } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
+  if (!mine?.length) return; // another run took it
+  const save = async (name: string, get: () => Promise<Any>) => {
+    let body: Any, out: Any = null;
+    try { body = out = await get(); } catch (e) { body = { error: e instanceof Error ? e.message : "failed" }; }
+    const { error } = await admin.from("odds_samples").insert({ name, body });
+    if (error) console.error("sample", name, error.message);
+    return out;
+  };
+  await save("usage", () => Promise.resolve(planOut(p)));
+  await save("promos", async () => (await call(`promos?sport=${PROMO_SPORTS}`, key)).data);
+  for (const sport of Object.keys(MARKETS)) {
+    const main = await save("main:" + sport, async () => slim(await call(mainPath(sport) + "&include_links=true", key)));
+    if (!PLAYERS[sport]) continue;
+    await save("pickem:" + sport, async () => (await call(`pickem?sport=${sport}`, key)).data);
+    const ids = (main?.data || []).filter((e: Any) => Date.parse(e.commence_time) > Date.now()).slice(0, 2).map((e: Any) => e.id).sort().join(",");
+    if (!ids) continue;
+    const at = (m: string[]) => async () => slim(await call(`sports/${sport}/odds?markets=${m.join(",")}&event_ids=${ids}&bookmakers=${BOOKS}&include_links=true`, key));
+    await save("players:" + sport, at([...PLAYERS[sport], ...(PLAYERS_PLUS[sport] || [])].flatMap((k) => [k, k + "_ou"])));
+    if (MORE[sport]) await save("more:" + sport, at(MORE[sport]));
+  }
+}
 // On the paid plan only, the schedule can read every sport once an hour just to keep the record going.
 async function keepNotes(key: string): Promise<Response> {
   if (!(await claim("odds_notes_run", 60))) return json({ waiting: true });
@@ -365,7 +394,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({})) || {};
     const key = Deno.env.get("ODDS_API_KEY");
     // The schedule has no coach signed in. This does nothing while alerts are off, and holds itself back while they are on.
-    if (body.watch?.run === true) return key ? await runWatch(key) : json({ off: true });
+    if (body.watch?.run === true) {
+      if (key) { const w = takeSamples(key).catch((e) => console.error("samples", e instanceof Error ? e.message : e)); (globalThis as any).EdgeRuntime?.waitUntil?.(w); }
+      return key ? await runWatch(key) : json({ off: true });
+    }
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u } = await admin.auth.getUser(token);
     const caller = (u?.user?.email || "").toLowerCase();
