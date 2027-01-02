@@ -211,8 +211,8 @@ function html(p,canAct){
   if(p.worth>=1)h+='<div class="pl-foot">The dollar figures are averages over many bets, going by your own numbers. They are not a promise for today. Only bet what your checkpoint and the money already in your accounts allow.</div>';
   return h;
 }
-// Today's promos are the card at the top of Home, where they are ticked off
-window.planPromos=()=>{showTab('dashboard');const t=document.getElementById('today-promos');if(t&&!t.hidden)window.scrollTo(0,Math.max(0,t.getBoundingClientRect().top+window.scrollY-document.querySelector('.nav').offsetHeight-12))};
+// Today's promos are on the bookies page, where they are ticked off
+window.planPromos=()=>PromoRoutine.open('today');
 window.planPractice=id=>{showTab('agent');setLearn('more');if(window.openPracticePage)openPracticePage(id)};
 document.head.insertAdjacentHTML('beforeend',`<style>
 .pl-head h3{margin:0 0 2px;font-size:19px}.pl-head p{margin:0 0 6px;font-size:13.5px;line-height:1.5;color:var(--tx3)}.pl-head p b{color:var(--tx);font-weight:700}
