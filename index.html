@@ -380,7 +380,7 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <script src="/promos.js?v=6" defer></script>
 <script src="/audit.js?v=2" defer></script>
 <script src="/plan.js?v=2" defer></script>
-<script src="/dayplan.js?v=1" defer></script>
+<script src="/dayplan.js?v=2" defer></script>
 <script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=7" defer></script>
@@ -2139,6 +2139,8 @@ async function oneSettle(list){
 // Opens the Odds tab right on Bet now, from anywhere in the app
 let _goNow=false;
 function openBetNow(){const up=document.getElementById('tab-odds').firstChild&&window.startOdds&&startOdds.openNow;_goNow=!up;showTab('odds');if(up)startOdds.openNow()}
+// The multi finder for a free hit ('freehit') or a 1 leg fails promo ('oneleg')
+function openOffer(kind){const up=document.getElementById('tab-odds').firstChild&&window.startOdds&&startOdds.openOffer;_goNow=up?false:kind;showTab('odds');if(up)startOdds.openOffer(kind)}
 async function askOddsFeed(body){
   const{data,error}=await supa.functions.invoke('odds-feed',{body});
   if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
