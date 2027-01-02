@@ -209,7 +209,7 @@ export function fairProbs(odds: number[]): number[] | null {
   return p.map((x) => x / t);
 }
 // ── A SECOND OPINION ── The same sums as crowdOf in odds.js: the other bookies' own fair chance, one answer for each platform, the middle
-// one taken. null when fewer than 3 platforms price it. The edge always uses the lower of this and the sharp price.
+// one taken. null when fewer than 3 platforms price it. When it is lower than the sharp chance, the edge uses the point halfway between them.
 const PLATFORM: Record<string, string> = { neds: "ladbrokes", betcha: "ladbrokes", tabtouch: "unibet", palmerbet: "sportsbet", teambet: "betfocus", chasebet: "betfocus" };
 export function crowdOf(sides: { name: string; px: Map<string, number> }[], sharp: Set<string>): number[] | null {
   const g: Record<string, number[][]> = {};
@@ -254,13 +254,13 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
         if (f) { total += w; f.forEach((v, i) => prob[i] += v * w); }
       };
       for (const b in cfg.weights || {}) add(b, +cfg.weights[b], false);
-      if (!total && alt) for (const b of EXCHANGES) add(b, 1, true);
+      if (!total) for (const b of alt ? EXCHANGES : ["kalshi", "novig"]) add(b, 1, true); // same as the page
       if (!total) continue;
       const crowd = crowdOf(sides.map((s) => ({ name: s.o.name, px: s.px })), sharp);
       sides.forEach((s, i) => {
         const soft = [...s.px].filter(([b]) => !sharp.has(b)).sort((a, b) => b[1] - a[1]);
         for (const hit of (cfg.all ? soft : soft.filter(([b]) => !only.size || only.has(b)).slice(0, 1))) {
-          const others = soft.filter(([b]) => b !== hit[0]).map((x) => x[1]), p = Math.min(prob[i] / total, crowd ? crowd[i] : 1), edge = hit[1] * p - 1;
+          const others = soft.filter(([b]) => b !== hit[0]).map((x) => x[1]), sh = prob[i] / total, p = crowd ? Math.min(sh, (sh + crowd[i]) / 2) : sh, edge = hit[1] * p - 1;
           const kind = s.o.player ? "players" : s.stat === "h2h" || s.stat === "result_match_3w" ? "h2h" : s.stat === "spreads" ? "spreads" : "totals";
           if ((kinds.size && !kinds.has(kind)) || hit[1] < (cfg.minOdds || 0)) continue;
           if (hit[1] > cfg.maxOdds || edge * 100 < cfg.minEv || hit[1] * prob[i] / total > 1.15 || (others.length > 1 && hit[1] > 1.15 * Math.max(...others))) continue;
