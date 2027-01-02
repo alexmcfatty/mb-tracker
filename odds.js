@@ -1623,13 +1623,16 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // copied, one more logs it, and the next comes up. Whoever is holding the phone places every bet themselves; nothing here can.
   // S.now is the bet being placed. It is kept on the device, because a phone often closes this page while the bookie's app is open.
   let oneAt=0,oneTop='',oneKey='',oneQ=null,grading=0,results_={};
-  const ONE_OLD=3,BAD_RUN=.1; // minutes since the last look before a tap checks again. Down this much of the bank in a week asks for a breather
+  const ONE_OLD=3,BAD_RUN=.1,BOOK_BIG=.15; // minutes since the last look before a tap checks again. Down this much of the bank in a week asks for a breather. This much of it riding at one bookie gets a warning
   const oneOn=()=>!!host.one&&!!host.one()&&!!host.save;
   const isoDay=()=>new Date(now()).toLocaleDateString('en-CA');
   // every account at a bookie with what is free there: its balance, less stakes still riding
   const acM=new Map();let acT=-1e9,acF=[]; // reading the tracker's balances goes over every bet, so each answer is kept for a second
   const accts=b=>{const t=performance.now();if(t-acT>1000){acT=t;acM.clear();acF=funds()}if(!acM.has(b))acM.set(b,acF.filter(x=>sameBook(x.name,b)).map(x=>({id:x.id||x.name,name:x.label||x.name,free:(+x.bal||0)-(+x.wait||0)})).sort((a,z)=>z.free-a.free));return acM.get(b)};
   // the most this bookie has been taking: set when it last cut a stake, for two weeks. One place, so other evidence can feed it later
+  // everything riding at one bookie, whatever kind of bet. Over BOOK_BIG of the bank the card says so: a warning only, never a cut
+  const ridingAt=b=>(host.riding?host.riding():[]).reduce((t,x)=>t+(x.st>0&&sameBook(x.book,b)?x.st:0),0);
+  const bookBig=(b,add)=>{const on=ridingAt(b),all=on+add;return on>0&&bank()>0&&all>BOOK_BIG*bank()?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>You have ${whole(on)} riding at ${esc(bookName(b))}. This makes it <b>${whole(all)}</b>, which is a lot at one bookie. You can still place it.</span></p>`:''};
   const limitAt=(b,mk)=>{const c=(host.cuts?host.cuts():[]).filter(x=>x.book===b&&(x.mk==='players')===(mk==='players')&&now()-x.at<14*864e5).sort((x,y)=>y.at-x.at)[0];return c?c.took:1e9};
   const downTo=v=>v>=200?Math.floor(v/25)*25:v>=100?Math.floor(v/10)*10:Math.floor(v/5)*5;
   const sideOf=(c,ln,i)=>({...c,ln,side:ln.sides[i]});
@@ -1657,9 +1660,11 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const hitSports=()=>S.offers.filter(hitDay).map(o=>o.sport);
   const hitVal=(k,o,p,f)=>o*p-1+(k==='oneleg'?f:1-p)*fc().worth;
   function oneOffers(gone){
-    const out=[];if(!pro())return out;
+    const out=[];if(!pro())return out;const used_=S.offers.length&&host.riding?host.riding():[];
     for(const o of S.offers){const d=hitDay(o);if(!d)continue;
       const from_=Math.max(now()+5*60000,new Date(d+'T00:00:00').getTime()),q=pulled[o.sport];if(!q)continue;
+      // already used for that day, maybe on another device
+      if(used_.some(x=>x.ref&&x.ref.off===o.kind&&(x.acc===o.acc||!o.acc)&&sameBook(x.book,o.b)&&(x.ref.legs||[]).length===o.n&&dayIso(x.ref.s)===d&&q.d.events.some(g=>g.id===x.ref.e)))continue;
       const day_={...q.d,events:q.d.events.filter(g=>Date.parse(g.start)>=from_&&Date.parse(g.start)<=dayEnd(d))},hk=c=>'o'+o.id+'|'+c.legs.map(l=>l.id).sort().join('~');
       const c=offerFind({...OFFER[o.kind==='oneleg'?'oneleg':'freehit'],promo:o.kind,book:o.b,n:o.n,lo:o.lo,hi:Math.max(OFFER[o.kind==='oneleg'?'oneleg':'freehit'].hi,o.lo*2),same:o.same,hours:60,stake:o.stake,worth:fc().worth,top:8},[{data:day_,props:q.props,halves:{}}]).list.find(c=>c.val>0&&!gone.has(hk(c)));if(!c)continue;
       const go=multiGo(c.legs,o.b,null),x=go.x&&go.x.link?{link:go.x.link,lt:go.x.lt}:null,ts=c.legs.map(l=>Date.parse(l.g.start)),names=c.legs.map(nameOf);
@@ -1699,7 +1704,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <label class="od-fl">Log it as<select data-hit="promo"><option value="">Pick a promo type</option>${pr.map(y=>`<option value="${esc(y.id)}"${y.id===o.promo?' selected':''}>${esc(y.name)}</option>`).join('')}</select></label>
       <div class="od-btns two"><button type="button" class="od-btn main" data-act="hitsave">Save offer</button><button type="button" class="od-btn" data-act="hitnew" data-v="no">Cancel</button></div></div>`:`<div class="od-btns two"><button type="button" class="od-btn" data-act="hitnew" data-v="lossback">Add free hit</button><button type="button" class="od-btn" data-act="hitnew" data-v="oneleg">Add 1 leg fails</button></div>`;
     const hh=o?null:hitHint();
-    return`${hh?`<button type="button" class="od-card od-tap od-tip od-usual" data-act="hitnew" data-v="day" style="margin-bottom:12px"><span><b>${hh.name} free hit ${hh.when}?</b><small>If bet365 has it up, set it up once and the best bet for it comes up here every week.</small></span>${ic('go')}</button>`:''}<details class="od-card od-1more" data-open5${hitOpen||o?' open':''}><summary>Free hits and multi offers${S.offers.length?', '+S.offers.length:''}</summary>${has?`<div class="od-rows">${has}</div>`:o?'':'<p class="od-mut">Save an offer once. On its day, the best multi for it comes up here, ready to place.</p>'}${form}</details>`;
+    return`${hh?`<button type="button" class="od-card od-tap od-tip od-usual" data-act="hitnew" data-v="day" style="margin-bottom:12px"><span><b>${hh.name} free hit ${hh.when}?</b><small>If bet365 has it up, set it up once and the best bet for it comes up here every week.</small></span>${ic('go')}</button>`:''}<details class="od-card od-1more" data-open5${hitOpen||o?' open':''}><summary>Free hits and multi offers${S.offers.length?', '+S.offers.length:''}</summary>${has?`<div class="od-rows">${has}</div>`:o?'':'<p class="od-mut">Save an offer once. On its day, the best multi for it comes up here, ready to place.</p>'}<p class="od-mut">Offers are kept on this device only. Logged bets show on all of them.</p>${form}</details>`;
   }
   // the free hit that is usually on today, or tomorrow when it's already evening, if it isn't saved yet
   const hitHint=()=>{if(host.bookies().length&&!mine('bet365'))return null;for(const i of[0,1]){const on=dayIso(now()+i*864e5),w=new Date(on+'T12:00:00').getDay(),d=DAYHIT[w];if(d&&(!i||new Date(now()).getHours()>=15)&&!S.offers.some(o=>o.b==='bet365'&&o.kind==='lossback'&&(o.day===w||o.on===on)))return{on,sport:d[0],name:d[1],when:i?'tomorrow':'today'}}return null};
@@ -1718,7 +1723,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function hitType(k,t){if(!hitNew)return;hitNew[k]=t.type==='checkbox'?t.checked:t.type==='number'?parseFloat(t.value)||0:k==='same'?!!t.value:t.value;if(k==='b'){hitNew.acc=(accts(t.value)[0]||{}).id||'';draw()}}
   // everything that fits, best first by what it should really make: an arb's profit, or half a value bet's edge
   function oneQueue(){
-    const k=JSON.stringify([ver,S.my,S.myGone,S.lCash,S.arbT,S.kFrac,S.kCap,S.kOn,S.kOwn,S.kBank,placed&&placed.length,funds(),host.open?host.open():0,bonuses(),S.bonNo,S.offers,hitFirst,oneSolo,Math.floor(now()/15000)]);if(k===oneKey)return oneQ;
+    const k=JSON.stringify([ver,S.my,S.myGone,S.lCash,S.arbT,S.kFrac,S.kCap,S.kOn,S.kOwn,S.kBank,placed&&placed.length,funds(),host.open?host.open():0,bonuses(),host.riding?host.riding().length:0,S.bonNo,S.offers,hitFirst,oneSolo,Math.floor(now()/15000)]);if(k===oneKey)return oneQ;
     const m=S.my,cashOnly=S.lCash&&hasFunds(),gone=myGoneKeys(),on=new Set((placed||[]).map(x=>x.id.split('|').filter((_,i)=>i!==4&&i!==5).join('|'))),thing=c=>[c.g.id,c.mk,c.stat||'',c.player||''].join('|'),out=[],poor={};let tied=0;
     acT=-1e9;const lack=(b,v)=>{poor[b]=Math.max(poor[b]||0,Math.ceil(v))},mb=myBets();
     for(const b of mb.l){
@@ -1771,6 +1776,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <div class="od-1n"><b>${esc(l.n)}</b><small>${esc(l.v)}</small></div>
       <p class="od-1f">${second?(win>=0?`Locks in <b class="g">${cash(win)}</b> whoever wins. Don't go under <b>${l.least.toFixed(2)}</b>.`:`The price moved, so this now costs <b>${cash(-win)}</b> whoever wins. Without it you have one side on by itself.`):arb?`Makes <b class="g">${cash(win)}</b> whoever wins. Then ${stk(x.legs[1].s)} at ${esc(bookName(x.legs[1].b))}.`:bon?`Worth about <b class="g">${cash(x.gain)}</b> on average, ${(x.e*100).toFixed(0)}% of the bonus. Good down to <b>${l.least.toFixed(2)}</b>. It wins about 1 time in ${Math.max(2,Math.round(1/x.win))}, so most of these lose and that's normal.${x.old?` <b>This bonus is over 30 days old, so check it hasn't run out.</b>`:''}`:`Good down to <b>${l.least.toFixed(2)}</b>. ${pct(x.e)} edge.`}${why&&!second?' '+why:''}${x.far&&x.back&&!second?` Money tied up until about ${esc(x.back)}.`:''}</p>
       ${top.length?`<p class="od-mut od-1c">Going by your tracker, you'd need to deposit ${top.join(' and ')}${arb&&!second?' before you start':''}.</p>`:''}
+      ${bon?'':(arb&&!second?x.legs:[l]).map(y=>bookBig(y.b,y.s)).join('')}
       ${age>5?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>This price was read ${mins(age)} ago. Make sure the slip says ${l.least.toFixed(2)} or better.</span></p>`:''}
       ${link?`<a ${attrs} ${goTo(link)}>${ic('out')}${esc(word)}</a>`:`<button type="button" ${attrs}>${esc(word)}</button>`}
       <p class="od-mut od-1c">${link||host.demo?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}${bon?'<b>Turn on the bonus bet in the slip</b>, so it isn\'t your own cash. Then check it shows this same bet, line and price.':'Your stake is copied when you tap. Before you place it, check the slip shows this same bet, line and price.'}</p>
@@ -1832,6 +1838,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     return hd+`<div class="od-usplit"><div>${n?'':oneResults()}<div class="od-top" style="margin-bottom:10px"><small class="od-mut">${n?'Finish this one first':busy_?'Checking prices…':old<0?'':old<1?'Checked just now':'Checked '+old+' min ago'}</small>${n?'':`<button type="button" class="od-link" data-act="mygo"${busy_?' disabled':''}>${ic('fresh')}Check now</button>`}</div>
       ${last&&!(n&&n.i)?last:''}${main}
       ${!n&&!bad&&rest.length?`<details class="od-card od-1more" data-open4${oneMore?' open':''}><summary>${rest.length} more after this</summary><div class="od-rows">${rest.slice(0,30).map(row).join('')}</div></details>`:''}
+      ${n||bad?'':arbNeed(q.l)}
       ${!n&&poor.length?`<h3 class="od-h"><span>Short of money for these</span></h3><div class="od-money">${poor.map(([b,v])=>`<span>${tile(b)}<span><small>${esc(bookName(b))}</small><b>${whole(v)} more</b></span></span>`).join('')}</div><p class="od-foot">Good bets right now that these accounts can't cover. <button type="button" class="od-link" data-act="onecash">Show them anyway</button></p>`:!n&&!S.lCash&&hasFunds()?`<p class="od-foot">Stakes go by your bank, not your bookie balances. <button type="button" class="od-link" data-act="onecash">Only what I can cover</button></p>`:''}
       ${!n&&q.none&&q.none.length?`<p class="od-foot">${q.none.slice(0,3).map(b=>`${stk(b.amt)} bonus at ${esc(b.label)}`).join(', ')}${q.none.length>3?' and '+(q.none.length-3)+' more':''}: nothing here keeps ${BON_MIN*100}% of ${q.none.length===1?'it':'them'} right now, so a race at long odds is the better use.</p>`:''}
       ${!n&&bonuses().some(b=>S.bonNo[b.id])?`<p class="od-foot">${bonuses().filter(b=>S.bonNo[b.id]).length} bonus marked racing only. <button type="button" class="od-link" data-act="onerace" data-v="back">Undo</button></p>`:''}
@@ -1839,6 +1846,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       ${!n&&skipped().length?`<p class="od-foot">${skipped().length} skipped. <button type="button" class="od-link" data-act="myundo">Bring back the last one</button></p>`:''}
       ${n?'':`<p class="od-foot">${esc(ruleText())} <button type="button" class="od-link" data-act="myedit">Change</button></p>`}</div><div>${n?'':messageCard()}</div></div>`;
   }
+  // what placing every arb on the page would take, and where
+  function arbNeed(l){const a=l.filter(x=>x.w==='arbs');if(a.length<2)return'';const by={};for(const x of a)for(const y of x.legs)by[y.b]=(by[y.b]||0)+y.s;
+    const b=Object.entries(by).sort((p,q)=>q[1]-p[1]),all=b.reduce((t,x)=>t+x[1],0);
+    return`<p class="od-foot">All ${a.length} arbs here would take <b>${whole(all)}</b>: ${b.slice(0,4).map(([k,v])=>whole(v)+' at '+esc(bookName(k))).join(', ')}${b.length>4?`, and ${whole(b.slice(4).reduce((t,x)=>t+x[1],0))} at ${b.length-4} other${b.length===5?'':'s'}`:''}.${all>bank()?' That\'s more than your bank, so the last ones drop off as you go.':''}</p>`}
   let oneMore=false;
   // while the page is open: prices again every 2 minutes, and the player on top just as often
   async function oneTick(){

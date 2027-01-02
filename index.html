@@ -2050,6 +2050,9 @@ function renderOdds(){
     open:()=>peek(K.bets,[]).reduce((t,b)=>t+(b.betCategory==='non-promo'&&b.result==='Pending'&&!b.deleted&&!/ · arb, other side /.test(b.notes||'')?+b.stake||0:0),0), // both sides of an arb can't lose together
     // everything on bets from the last two weeks not settled yet, both sides of arbs included. Older ones were most likely never given a result
     tied:()=>{const from=Date.now()-14*864e5;return peek(K.bets,[]).reduce((t,b)=>t+(b.result==='Pending'&&!b.deleted&&Date.parse(b.createdAt||b.date)>from?+b.stake||0:0),0)},
+    // the same bets one by one, so nothing already on is offered again and the total at each bookie can be shown. Read only
+    riding:()=>{const from=Date.now()-14*864e5,nm=new Map(ls(K.bookies,[]).map(b=>[b.id,b.name])),f=(b,st)=>({acc:b.bookieId,book:nm.get(b.bookieId)||'',st,ref:b.feed||null,note:b.notes||''}),on=b=>b.result==='Pending'&&!b.deleted&&Date.parse(b.createdAt||b.date)>from;
+      return[...peek(K.bets,[]).filter(on).map(b=>f(b,+b.stake||0)),...(_oneTap?peek(K.bonuses,[]).filter(b=>b.feed&&!b.deleted&&b.result==='Pending').map(b=>f(b,0)):[])]},
     // what is in each account, and how much of it is on bets not settled yet. Read only
     money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
       return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
