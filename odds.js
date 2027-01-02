@@ -46,16 +46,20 @@ function benchmark(line,weights,at){
     const f=fairProbs(pr.map(x=>x.p));if(!f)continue;
     f.forEach((v,i)=>out[i]+=v*w);total+=w;used.push(b);
   }
-  if(!total&&line.alt)for(const b of EXCH){
+  if(!total)for(const b of line.alt?EXCH:BACKUP){ // no price from the chosen source: real money on an exchange is the next best guide
     const pr=line.sides.map(s=>s.prices[b]);if(pr.some(x=>!x||stale(x,at)||thin(b,x,weights)))continue;
     const o=pr.map(x=>x.p);if(o.reduce((a,x)=>a+1/x,0)>1.05)continue; // a wide gap means hardly anyone is betting there
-    fairProbs(o).forEach((v,i)=>out[i]+=v);total++;used.push(b);
+    const f=fairProbs(o);if(!f)continue;f.forEach((v,i)=>out[i]+=v);total++;used.push(b);
   }
   return total?{probs:out.map(v=>v/total),used}:null;
 }
 // ── A SECOND OPINION ── One sharp price can be off, mostly on players, where even Pinnacle takes small bets and a 7% margin. So the other bookies
 // are asked too: each one's own fair chance, margin out, and the middle answer. Brands on one platform copy each other, so they count once.
-// Then every edge uses the more careful of the two. Needs CROWD_MIN different platforms. The server has the same sums (crowdOf).
+// When they see less in a bet than the sharp price does, the answer goes halfway. Taking only the lower one was too strict: on the prices saved on
+// 2 Jan 2027, bets Pinnacle liked and the bookies didn't still beat Kalshi and Novig by 1.6% (28 bets), as much as those both liked (1.7%).
+// Bookies never raise an edge. Needs CROWD_MIN different platforms. The server has the same sums (crowdOf, halfway).
+const BACKUP=['kalshi','novig'];
+const halfway=(s,c)=>c==null?s:Math.min(s,(s+c)/2);
 const PLATFORM={neds:'ladbrokes',betcha:'ladbrokes',tabtouch:'unibet',palmerbet:'sportsbet',teambet:'betfocus',chasebet:'betfocus'},CROWD_MIN=3;
 const ONE_SIDE=1.09; // what a bookie who only offers the Over builds in. Measured on 1,052 real player lines, 2 Jan 2027
 const crowds=new WeakMap();
@@ -68,7 +72,7 @@ function crowdOf(ln,at){
   const all=Object.values(g).map(v=>sides.map((_,i)=>v.reduce((a,x)=>a+x[i],0)/v.length)),mid=i=>{const v=all.map(x=>x[i]).sort((a,b)=>a-b),m=v.length>>1;return v.length%2?v[m]:(v[m-1]+v[m])/2};
   const r=all.length>=CROWD_MIN?{p:sides.map((_,i)=>mid(i)),n:all.length}:null;crowds.set(ln,{at,r});return r;
 }
-const careful=(ln,bm,i,at)=>{const c=crowdOf(ln,at);return c?Math.min(bm.probs[i],c.p[i]):bm.probs[i]};
+const careful=(ln,bm,i,at)=>{const c=crowdOf(ln,at);return halfway(bm.probs[i],c&&c.p[i])};
 // an exchange price with too little money behind it. weights._min is the least that counts, in US dollars (0 counts everything)
 const thin=(b,x,w)=>!!(w&&w._min>0&&EXCH.has(b)&&!(x.max>=w._min));
 const ageMin=(x,at)=>x.at&&at?(Date.parse(at)-Date.parse(x.at))/60000:0;
@@ -171,7 +175,7 @@ const oneFails=ps=>ps.reduce((a,x,i)=>a+(1-x)*ps.reduce((b,y,j)=>j===i?b:b*y,1),
 const multiply=a=>a.reduce((x,y)=>x*y,1);
 // The fair chance of one side: your benchmark if it prices the line, otherwise (if allowed) the feed's own fair price, marked rough.
 function fairOf(ln,i,o,at){
-  const bm=benchmark(ln,o.weights,at);if(bm){const c=o.raw?null:crowdOf(ln,at),p=c?Math.min(bm.probs[i],c.p[i]):bm.probs[i];return{p,used:bm.used,rough:false,sharp:bm.probs[i],crowd:c&&c.p[i],n:c&&c.n}} // o.raw: one source only, for the gap in a middle and for closing prices
+  const bm=benchmark(ln,o.weights,at);if(bm){const c=o.raw?null:crowdOf(ln,at),p=halfway(bm.probs[i],c&&c.p[i]);return{p,used:bm.used,rough:false,sharp:bm.probs[i],crowd:c&&c.p[i],n:c&&c.n}} // o.raw: one source only, for the gap in a middle and for closing prices
   let f=ln.sides[i].fair;if(!o.fill||!(f>0&&f<1))return null;
   // With few prices to go on, the feed's "fair" is just one bookie's own price, margin and all. That says nothing about value.
   const ps=Object.values(ln.sides[i].prices).map(x=>x.p);if(ps.length<2||Math.abs(f*Math.max(...ps)-1)<.003)return null;
@@ -375,7 +379,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 // Three pages (Multis, Best bets, Games) and Settings. A bet, multi, game or player opens on a page of its own.
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PRESETS={
-  pinnacle:['Pinnacle','The sharpest bookie. Skips any line it has no price for.',{pinnacle:100}],
+  pinnacle:['Pinnacle','The sharpest bookie. When it has no price, Kalshi and Novig are used instead.',{pinnacle:100}],
   mix:['Sharp mix','60% Pinnacle, 20% Kalshi, 20% Polymarket. Covers more lines, a little less reliable.',{pinnacle:60,kalshi:20,polymarket:20}],
   custom:['Custom','Choose how much each source counts.',null]};
 const PAGES=[['multis','Multis'],['bets','Best bets'],['games','Games']];
@@ -777,7 +781,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
         <div class="od-val" style="justify-items:end"><small>${esc(bookName(bk)||'No bookie')}</small><span class="od-px">${bk?tile(bk):''}<span class="od-big">${o>1?o.toFixed(2):'-'}</span></span><small>${made?'Legs multiplied':P?'Fair '+(1/P).toFixed(2):''}</small></div></div>
         <label class="od-fl">Promo<select data-c="promo">${Object.entries(PROMOS).map(([k,x])=>`<option value="${k}"${k===promo?' selected':''}>${x.name}</option>`).join('')}</select></label>${pro()&&promo!=='plain'&&promo!=='bonus'?`<p class="od-mut">${promo==='boost'?`Counts a ${f.boost}% boost on your winnings.`:`Counts each $1 of bonus as ${f.worth}c.`} Change it in More options on Multis.</p>`:''}
         ${made?`<p class="od-mut">${esc(bookName(bk))} will offer a different price for legs from one game. Build it there and type the price below.</p>`:''}<label class="od-fl">${same?`${esc(bookName(bk))}'s real price`:'Price you can actually get'}<input type="number" inputmode="decimal" step=".01" min="1" data-c="price" placeholder="${o>1?o.toFixed(2):'Type the odds'}" value="${detail.price>1?detail.price:''}"></label>
-        <dl class="od-dl" id="od-dl">${stake==null?'':`<div><dt>Kelly stake</dt><dd>${stake?stk(stake):'Leave it'}</dd></div>`}${P?`<div><dt>Chance of winning</dt><dd>${(P*100).toFixed(1)}%</dd></div>`:''}${legs.length===1&&legs[0].used?`<div><dt>Fair price from</dt><dd>${esc(from(legs[0].used))}${legs[0].crowd&&legs[0].crowd<legs[0].sharp*.98?`, but it says ${(1/legs[0].sharp).toFixed(2)} and the other bookies say ${(1/legs[0].crowd).toFixed(2)}, so we use theirs`:legs[0].thin?`. Too few other bookies to check it${stake?', so half the stake':''}`:''}</dd></div>`:''}</dl>
+        <dl class="od-dl" id="od-dl">${stake==null?'':`<div><dt>Kelly stake</dt><dd>${stake?stk(stake):'Leave it'}</dd></div>`}${P?`<div><dt>Chance of winning</dt><dd>${(P*100).toFixed(1)}%</dd></div>`:''}${legs.length===1&&legs[0].used?`<div><dt>Fair price from</dt><dd>${esc(from(legs[0].used))}${legs[0].crowd&&legs[0].crowd<legs[0].sharp*.98?`, but it says ${(1/legs[0].sharp).toFixed(2)} and the other bookies say ${(1/legs[0].crowd).toFixed(2)}, so we go halfway`:legs[0].thin?`. Too few other bookies to check it${stake?', so half the stake':''}`:''}</dd></div>`:''}</dl>
         <div class="od-btns two" id="od-go">${bk&&o>1&&!begun?`${goBtn(bk,go_.x,' main')}<button type="button" class="od-btn${go_.x&&go_.x.link?'':' main'}" data-act="log">${promo==='bonus'?'Use in Bonuses':'Log this bet'}</button>`:''}${bk&&o>1&&!begun&&go_.x&&go_.x.link?'':`<button type="button" class="od-btn" data-act="copy">${ic('copy')}Copy</button>`}</div>${go_.hint&&!begun?`<p class="od-mut" style="margin:0">${go_.hint}</p>`:''}
       </div></div><div>
       ${legs.length>1||detail.slip?`<h3 class="od-h"><span>Legs</span>${detail.slip?'<button type="button" class="od-link" data-act="clear">Clear all</button>':'<button type="button" class="od-link" data-act="edit">Change legs</button>'}</h3><div class="od-card"><div class="od-legs in">${raw.map((l,i)=>l?legRow({...l},`<span class="od-acts">${go_.each&&!begun?goSmall(bk,l.side.prices[bk]):''}<strong>${l.side.prices[bk]?l.side.prices[bk].p.toFixed(2):'-'}</strong><button type="button" class="od-ico" data-act="${detail.slip?'unleg':'swap'}" data-v="${i}" aria-label="${detail.slip?'Remove':'Swap'} ${esc(nameOf(l))}">${ic(detail.slip?'x':'swap')}</button></span>`):`<div class="od-leg"><span><b>${esc(slip[i].split('|').slice(3).filter(Boolean).join(' '))}</b><small class="od-mut">Gone from the feed</small></span><button type="button" class="od-ico" data-act="unleg" data-v="${i}" aria-label="Remove leg">${ic('x')}</button></div>`).join('')}</div></div>${detail.slip?'':'<p class="od-foot">Leg not at the bookie, or the price has moved? Press the arrows to swap it for the next best one.</p>'}`:
@@ -921,7 +925,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function second(ln,fr,o,label){
     const f=fr.find(Boolean);if(f.rough)return'';if(!f.n)return' Too few other bookies price this to check it against.';
     const i=o.filter(j=>fr[j]&&fr[j].crowd<fr[j].sharp*.98).sort((a,b)=>fr[a].crowd/fr[a].sharp-fr[b].crowd/fr[b].sharp)[0];
-    return i==null?' The other bookies agree.':` The other bookies disagree: on ${esc(label(ln.sides[i]))} it says ${(1/fr[i].sharp).toFixed(2)}, they say ${(1/fr[i].crowd).toFixed(2)}. We use the more careful one.`;
+    return i==null?' The other bookies agree.':` The other bookies disagree: on ${esc(label(ln.sides[i]))} it says ${(1/fr[i].sharp).toFixed(2)}, they say ${(1/fr[i].crowd).toFixed(2)}. We go halfway.`;
   }
   // Everyone who isn't on the line being looked at, so nobody is missed
   function otherLines(g,lines,mk,id,t,ln){
