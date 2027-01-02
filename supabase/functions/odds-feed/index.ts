@@ -14,7 +14,7 @@
 //   { sport, events, more: true }   halves, quarters, periods and team totals
 //   { promos: true } / { pickem: sport }   bet365 boosts and Dabble specials / Dabble's Pick'em board
 //   { start: true }     the one call that is meant to start the trial. The screen warns and asks twice before sending it.
-//   { watch: { get | save | test } }   phone alert settings. { watch: { run: true } } is the schedule's call (see odds_watch_cron.sql).
+//   { watch: { get | save: rules | notes: true/false | test | link | code } }   a coach's usual bets and whether to message them. { watch: { run: true } } is the schedule's call (see odds_watch_cron.sql).
 //   { patterns: true }   what has been noted so far about which bookies slip up and when (see NOTES below; no credits)
 //   { closing: { sport, event, markets } }   the last prices before a game started (works on every plan)
 // The first two return the feed's own shape: { data, meta, delay_minutes, credits_left }.
@@ -182,17 +182,24 @@ async function quote(q: Any, key: string): Promise<Response> {
 
 // ── PHONE ALERTS ── Off unless a coach turns them on. The schedule calls every 5 minutes; with alerts off it stops at the first line.
 const WATCH_KEY = "odds_watch", RUN_KEY = "odds_watch_run", STALE = 10 * 60000;
-const getSetting = async (key: string) => (await admin.from("coach_settings").select("value").eq("key", key).maybeSingle()).data?.value as Any;
+// "odds_watch" holds { notes, people: { [user id]: { the rules of one coach, on, chat_id, pending } } }
+const getSetting = async (key: string) => {
+  const { data, error } = await admin.from("coach_settings").select("value").eq("key", key).maybeSingle();
+  if (error) throw new Error("Could not read the settings. Try again."); // never save over something that couldn't be read
+  return data?.value as Any;
+};
 const saveWatch = async (value: Any, by: string | null) => {
   const { error } = await admin.from("coach_settings").upsert({ key: WATCH_KEY, value, updated_at: new Date().toISOString(), updated_by: by }, { onConflict: "key" });
   if (error) throw new Error("Could not save the alert settings.");
 };
-async function telegram(text: string): Promise<void> {
-  const token = Deno.env.get("TELEGRAM_BOT_TOKEN"), chat = (await getSetting("alerts"))?.chat_id;
-  if (!token || !chat) throw new Error("Connect Telegram first: coach dashboard, Phone alerts.");
+async function telegram(text: string, chat: number): Promise<void> {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  if (!token || !chat) throw new Error("Connect Telegram first.");
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3900), disable_web_page_preview: true }) });
   if (!r.ok) throw new Error("Telegram did not take the message.");
 }
+const NAMES: Record<string, string> = { tab: "TAB", tabtouch: "TABtouch", pointsbet: "PointsBet", betright: "BetRight", bet365: "bet365", palmerbet: "PalmerBet" };
+const nameOf = (b: string) => NAMES[b] || b.replace(/_/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
 // Same margin removal as the tab (power method)
 export function fairProbs(odds: number[]): number[] | null {
   if (odds.length < 2 || odds.some((o) => !(o > 1))) return null;
@@ -201,11 +208,12 @@ export function fairProbs(odds: number[]): number[] | null {
   const p = q.map((x) => x ** ((lo + hi) / 2)), t = p.reduce((a, x) => a + x, 0);
   return p.map((x) => x / t);
 }
+const base_ = (k: string) => k.split("|")[0];
 const STAT = (k: string) => k.replace(/^player_/, "").replace(/_/g, " ");
 // Bets that beat the coach's own fair price, from one answer of the feed.
 // cfg.minMoney: an exchange price with less than this (US$) behind it doesn't count. cfg.all: every bookie that beats fair, not just the best.
 export function watchBets(res: Any, cfg: Any, now: number): Any[] {
-  const out: Any[] = [], sharp = new Set(["pinnacle", ...EXCHANGES]), only = new Set(cfg.books || []), least = +cfg.minMoney || 0;
+  const out: Any[] = [], sharp = new Set(["pinnacle", ...EXCHANGES]), kinds = new Set(cfg.kinds || []), only = new Set(cfg.books || []), least = +cfg.minMoney || 0;
   for (const e of res.data || []) {
     const start = Date.parse(e.commence_time); if (!(start > now)) continue;
     const lines = new Map<string, Any[]>(), soccer = (e.markets || []).some((m: Any) => m.key === "result_match_3w") && LEAGUES.soccer.split(",").includes(e.sport), alt = ALT.has(e.sport);
@@ -236,10 +244,15 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
         const soft = [...s.px].filter(([b]) => !sharp.has(b)).sort((a, b) => b[1] - a[1]);
         for (const hit of (cfg.all ? soft : soft.filter(([b]) => !only.size || only.has(b)).slice(0, 1))) {
           const others = soft.filter(([b]) => b !== hit[0]).map((x) => x[1]), p = prob[i] / total, edge = hit[1] * p - 1;
+          const kind = s.o.player ? "players" : s.stat === "h2h" || s.stat === "result_match_3w" ? "h2h" : s.stat === "spreads" ? "spreads" : "totals";
+          if ((kinds.size && !kinds.has(kind)) || hit[1] < (cfg.minOdds || 0)) continue;
           if (hit[1] > cfg.maxOdds || edge * 100 < cfg.minEv || (others.length > 1 && hit[1] > 1.15 * Math.max(...others))) continue;
           const win = s.stat === "h2h" || s.stat === "result_match_3w";
           const line = win ? (s.o.name === "Draw" ? "" : " to win") : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
-          out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, book: hit[0], start, kind: s.o.player ? "players" : win ? "h2h" : s.stat === "spreads" ? "spreads" : "totals", stat: s.o.player ? k.split("|")[0] : "", text: `+${(edge * 100).toFixed(1)}%  ${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)} at ${hit[0]} (fair ${(1 / p).toFixed(2)})\n${soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}` });
+          const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, link = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0])?.deep_link;
+          const name = soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home;
+          out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, book: hit[0], start, kind, stat: s.o.player ? k.split("|")[0] : "", same: [e.id, kind, s.o.player ? base_(k) : "", s.o.player || ""].join("|"),
+            text: `Bet ${cfg.stake ? "$" + cfg.stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)} (+${(edge * 100).toFixed(1)}%)\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}${/^https:\/\//.test(link || "") ? "\n" + link : ""}` });
         }
       });
     }
@@ -290,43 +303,59 @@ async function claim(k: string, minutes: number): Promise<boolean> {
   const { data } = await admin.from("coach_alert_log").update({ sent_at: at }).eq("key", k).lt("sent_at", due).select("key");
   return !!data?.length || !(await admin.from("coach_alert_log").insert({ key: k, sent_at: at })).error;
 }
+const awake = (c: Any, now: number) => { const h = +new Date(now).toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour: "2-digit", hourCycle: "h23" }), a = c.from ?? 7, b = c.to ?? 23; return a === b || (a < b ? h >= a && h < b : h >= a || h < b); };
 async function runWatch(key: string): Promise<Response> {
-  const cfg = await getSetting(WATCH_KEY);
+  const cfg = await getSetting(WATCH_KEY), now = Date.now();
   const notes = cfg?.notes === true ? await keepNotes(key) : null;
-  if (!cfg?.on) return notes || json({ off: true });
-  if (!(await claim(RUN_KEY, Math.max(5, +cfg.every || 10)))) return json({ waiting: true });
+  const on = Object.entries(cfg?.people || {}).filter(([, c]: Any) => c?.on && c.chat_id) as [string, Any][], up = on.filter(([, c]) => awake(c, now));
+  if (!on.length) return notes || json({ off: true });
+  if (!up.length) return notes || json({ asleep: true });
+  if (!(await claim(RUN_KEY, Math.max(5, Math.min(...up.map(([, c]) => +c.every || 10)))))) return json({ waiting: true });
   const p = await getPlan(key, true);
   if (!isStarter(p)) {
-    await saveWatch({ ...cfg, on: false }, "odds-feed");
-    await telegram("Odds alerts are off: the odds feed is no longer on the Starter plan.").catch(() => {});
+    for (const [, c] of on) c.on = false;
+    await saveWatch(cfg, "odds-feed");
+    for (const [, c] of on) await telegram("Your bet alerts are off: the odds feed is no longer on the Starter plan.", c.chat_id).catch(() => {});
     return json({ ended: true });
   }
-  const now = Date.now(), found: Any[] = [];
-  for (const sport of (cfg.sports || []).filter((s: string) => Object.hasOwn(MARKETS, s))) {
+  // each sport is read once, as far ahead as the coach who looks furthest, then checked against each coach's own rules
+  const found = new Map<string, Any[]>(up.map(([id]) => [id, []]));
+  const check = (res: Any, sport: string) => { for (const [id, c] of up) if ((c.sports || []).includes(sport)) found.get(id)!.push(...watchBets(res, c, now).filter((f) => f.start <= now + (c.hours || 12) * 3600000)); };
+  for (const sport of Object.keys(MARKETS)) {
+    const who = up.filter(([, c]) => (c.sports || []).includes(sport)); if (!who.length) continue;
+    const ahead = Math.max(...who.map(([, c]) => c.hours || 12)), wantsPlayers = who.some(([, c]) => !c.kinds?.length || c.kinds.includes("players"));
     try {
-      const main = await call(mainPath(sport, 12), key); noteSoon(main, sport);
-      found.push(...watchBets(main, cfg, now));
-      const soon = (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > now && Date.parse(e.commence_time) < now + 3 * 3600000).slice(0, 6).map((e: Any) => e.id);
-      if (soon.length && PLAYERS[sport]) { const pl = await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${soon.join(",")}&bookmakers=${BOOKS}`, key); noteSoon(pl, sport); found.push(...watchBets(pl, cfg, now)); }
+      const main = await call(mainPath(sport, ahead) + "&include_links=true", key); noteSoon(main, sport); check(main, sport);
+      const soon = (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > now && Date.parse(e.commence_time) < now + ahead * 3600000).sort((a: Any, b: Any) => Date.parse(a.commence_time) - Date.parse(b.commence_time)).slice(0, 6).map((e: Any) => e.id);
+      if (wantsPlayers && soon.length && PLAYERS[sport]) { const pl = await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${soon.join(",")}&bookmakers=${BOOKS}&include_links=true`, key); noteSoon(pl, sport); check(pl, sport); }
     } catch (e) { console.error("watch", sport, e instanceof Error ? e.message : e); }
   }
-  if (!found.length) return json({ found: 0 });
-  found.sort((a, b) => b.edge - a.edge);
-  const top = found.slice(0, 60), { data: seen, error: sErr } = await admin.from("coach_alert_log").select("key").in("key", top.map((f) => f.key));
-  if (sErr) return json({ error: "log" }, 500);
-  const old = new Set((seen || []).map((x: Any) => x.key)), fresh = top.filter((f) => !old.has(f.key)).slice(0, 6);
-  if (!fresh.length) return json({ found: found.length, sent: 0 });
-  await telegram(`${fresh.length === 1 ? "A bet" : fresh.length + " bets"} above fair price\n\n${fresh.map((f) => f.text).join("\n\n")}\n\nCheck the price is still there before you bet.`);
-  await admin.from("coach_alert_log").upsert(fresh.map((f) => ({ key: f.key, sent_at: new Date().toISOString() })));
-  return json({ found: found.length, sent: fresh.length });
+  let sent = 0, all = 0;
+  for (const [id, c] of up) {
+    // the best line of each bet only, and never the same bet to the same coach twice
+    const best = new Map<string, Any>();
+    for (const f of found.get(id)!.sort((a, b) => b.edge - a.edge)) if (!best.has(f.same)) best.set(f.same, { ...f, key: `odds:${id}:${f.same}`.slice(0, 300) });
+    const top = [...best.values()].slice(0, 60); all += top.length; if (!top.length) continue;
+    const { data: seen, error: sErr } = await admin.from("coach_alert_log").select("key").in("key", top.map((f) => f.key));
+    if (sErr) { console.error("watch log"); continue; }
+    const old = new Set((seen || []).map((x: Any) => x.key)), fresh = top.filter((f) => !old.has(f.key)).slice(0, 6);
+    if (!fresh.length) continue;
+    try { await telegram(`${fresh.length === 1 ? "This bet fits" : `These ${fresh.length} bets fit`} what you normally take\n\n${fresh.map((f) => f.text).join("\n\n")}\n\nCheck the price first. Skip it if it has dropped below the "good down to" price.`, c.chat_id); }
+    catch (e) { console.error("watch send", e instanceof Error ? e.message : e); continue; } // one coach's trouble doesn't hold up the other
+    await admin.from("coach_alert_log").upsert(fresh.map((f) => ({ key: f.key, sent_at: new Date().toISOString() })));
+    sent += fresh.length;
+  }
+  return json({ found: all, sent });
 }
+// What the page may see: never a chat id or a code
+const shown = (cfg: Any, id: string) => { const { chat_id, pending, ...c } = cfg?.people?.[id] || {}; return { ...c, on: c.on === true, connected: !!chat_id, notes: cfg?.notes === true, set: Array.isArray(c.sports) }; };
 // Only known fields, each within limits, are ever stored
 function cleanWatch(v: Any): Any {
   const num = (x: Any, lo: number, hi: number, d: number) => Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : d;
   const weights: Record<string, number> = {};
   for (const b of ["pinnacle", ...EXCHANGES]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
   const list = (a: Any, ok: (x: string) => boolean) => (Array.isArray(a) ? a : []).filter((x: Any) => typeof x === "string" && ok(x)).slice(0, 40);
-  return { on: v?.on === true, notes: v?.notes === true, minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
+  return { on: v?.on === true, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 72, 12), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
 }
 
 Deno.serve(async (req) => {
@@ -360,14 +389,37 @@ Deno.serve(async (req) => {
       return json({ ...planOut(await getPlan(key, true)), can_start: true });
     }
     if (body.watch) {
-      if (body.watch.test === true) { await telegram("Test from your odds alerts. They work."); return json({ ok: true }); }
-      if (body.watch.save) {
-        const w = cleanWatch(body.watch.save);
-        if ((w.on || w.notes) && !(key && isStarter(await getPlan(key)))) return json({ error: NOT_ON }, 403);
-        if (w.on && !(await getSetting("alerts"))?.chat_id) return json({ error: "Connect Telegram first: coach dashboard, Phone alerts." }, 400);
-        await saveWatch(w, caller); return json({ watch: w });
+      const id = String(u?.user?.id || ""), w = body.watch, cfg = await getSetting(WATCH_KEY) || {}, me = cfg.people?.[id] || {};
+      if (!id) return json({ error: "Not logged in" }, 401);
+      const put = async (next: Any, more: Any = {}) => { const all = { ...cfg, ...more, people: { ...(cfg.people || {}), [id]: next } }; await saveWatch(all, caller); return json({ watch: shown(all, id) }); };
+      const paidUp = async () => !!key && isStarter(await getPlan(key));
+      if (w.test === true) { await telegram("Test from your odds alerts. They work.", me.chat_id); return json({ ok: true }); }
+      // Connecting a coach's own Telegram: the chat that last messaged the bot gets a code, and only whoever can read it can finish
+      if (w.link === true) {
+        const { data: last } = await admin.from("coach_alert_log").select("note,sent_at").eq("key", "tg_last_chat").maybeSingle();
+        const chat = last && Date.now() - Date.parse(last.sent_at) < 15 * 60000 ? Number(last.note) : 0;
+        if (!chat) {
+          const bot = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_BOT_TOKEN")}/getMe`).then((r) => r.json()).then((r) => r.result?.username).catch(() => "");
+          return json({ bot: /^\w+$/.test(bot || "") ? "https://t.me/" + bot : "" });
+        }
+        const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+        await telegram(`Your code is ${code}. Type it into the Odds tab to get your bets here. If you didn't ask for this, ignore it.`, chat);
+        await put({ ...me, pending: { chat, code, at: Date.now(), tries: 0 } }); return json({ ok: true });
       }
-      return json({ watch: await getSetting(WATCH_KEY) || { on: false } });
+      if (w.code !== undefined) {
+        const pd = me.pending, { pending: _, ...rest } = me;
+        if (!pd || Date.now() - pd.at > 15 * 60000 || pd.tries >= 5) return json({ error: "That code has run out. Get a new one." }, 400);
+        if (String(w.code).replace(/\D/g, "") !== pd.code) { await put({ ...me, pending: { ...pd, tries: pd.tries + 1 } }); return json({ error: "That isn't the code. Check the message and try again." }, 400); }
+        return await put({ ...rest, chat_id: pd.chat });
+      }
+      if (typeof w.notes === "boolean") { if (w.notes && !(await paidUp())) return json({ error: NOT_ON }, 403); return await put(me, { notes: w.notes }); }
+      if (w.save) {
+        const c = cleanWatch(w.save);
+        if (c.on && !(await paidUp())) return json({ error: NOT_ON }, 403);
+        if (c.on && !me.chat_id) return json({ error: "Connect your Telegram first." }, 400);
+        return await put({ ...c, ...(me.chat_id ? { chat_id: me.chat_id } : {}), ...(me.pending ? { pending: me.pending } : {}) });
+      }
+      return json({ watch: shown(cfg, id) });
     }
     if (body.patterns === true) {
       const { data, error } = await admin.rpc("odds_patterns");

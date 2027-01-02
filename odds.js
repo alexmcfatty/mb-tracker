@@ -341,7 +341,9 @@ const KINDS={...MARKETS,players:'Players',more:'Halves'};
 const BOOST_OK=.2;       // a boost this big usually beats the margin in a multi
 const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg Pick'em
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,wSport:'',wKind:'',minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+// the bets a coach always wants to take. Kept here and with the odds-feed function, which uses the same rules for messages
+const MY={sports:['nba','nfl'],kinds:['h2h','spreads','totals','players'],who:'mine',minEv:2,minOdds:1.5,maxOdds:4,hours:24,stake:50,from:7,to:23,every:10};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],wSport:'',wKind:'',minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -408,7 +410,7 @@ const CSS=`
 .od-fl{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600;color:var(--tx3)}
 .od-fl input,.od-fl select,.od-in{width:100%;min-height:48px;margin:0;font-size:16px;font-weight:600;color:var(--tx)}
 .od-pick{position:relative;display:block}.od-pick .od-tile{position:absolute;left:11px;top:10px;pointer-events:none}.od-pick select{padding-left:54px!important}
-.od-range{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.od-range input{text-align:center;padding-left:4px;padding-right:4px}
+.od-range{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.od-range select{padding-left:10px;padding-right:22px;background-position:right 6px center;min-width:0}.od-grid.od-wake{grid-template-columns:1fr}.od-range input{text-align:center;padding-left:4px;padding-right:4px}
 #od-root input::placeholder{color:var(--tx3);opacity:1}
 .od-seg{display:flex;padding:4px;border-radius:14px;background:var(--inp);border:1px solid var(--bdr)}
 .od-seg button{flex:1;min-height:44px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--tx3);font-size:13.5px;font-weight:700}
@@ -520,6 +522,7 @@ label.od-set{cursor:pointer}
 .od-sec{margin-top:26px}.od-sec:first-child{margin-top:12px}.od-sech{display:flex;justify-content:space-between;align-items:end;gap:14px;margin:0 2px 11px}.od-sech h2{font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--tx)}.od-sech p{margin-top:2px!important;font-size:13px;line-height:1.45;color:var(--tx3)}
 .od-pair{display:grid;gap:8px;margin-top:13px}.od-pair>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;padding:11px 12px;border-radius:13px;background:var(--soft);border:1px solid var(--line)}.od-pair b{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere}.od-pair small{font-size:12px;color:var(--tx3)}.od-pair strong{display:block;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.od-pair span:last-child{text-align:right}
 .od-wb{display:grid;grid-template-columns:104px 1fr 38px;gap:10px;align-items:center;min-height:34px;font-size:14px;color:var(--tx2)}.od-wb i{height:10px;border-radius:9px;background:linear-gradient(var(--tx3),var(--tx3)) left/var(--w) 100% no-repeat var(--soft2)}.od-wb b{text-align:right;color:var(--tx);font-variant-numeric:tabular-nums}.od-wb.on i{background-image:linear-gradient(var(--up),var(--up))}.od-rep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:14px}.od-rep:first-child{border-top:0;padding-top:0}.od-rep:last-child{padding-bottom:0}.od-rep b,.od-rep small{display:block}.od-rep small{color:var(--tx3);margin-top:3px;font-size:13px}
+.od-usual{width:100%;margin-bottom:12px;border-color:color-mix(in srgb,var(--up) 45%,var(--line))}.od-usual>span{flex:1}.od-usual i{font-style:normal;font-weight:800;min-width:30px;padding:4px 9px;text-align:center;border-radius:99px;background:var(--up);color:var(--od-solid)}.od-btns.three{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}.od-ub .od-btns{margin-top:12px}.od-ub a.od-btn,.od-form a.od-btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.od-ub p b{color:var(--tx)}.od-narrow{max-width:620px}.od-usplit{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.od-usplit{grid-template-columns:minmax(0,1fr) 320px;gap:24px}}
 .od-slide{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;font-weight:600;color:var(--tx2)}.od-slide b{color:var(--tx);font-variant-numeric:tabular-nums}.od-slide input{grid-column:1/-1;width:100%;min-height:36px;margin:0;padding:0;accent-color:var(--ev)}.od-slide small{grid-column:1/-1;font-size:12px;font-weight:500;color:var(--tx3)}
 .od-nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.od-nums>div{padding:12px;border-radius:13px;background:var(--soft);border:1px solid var(--line)}.od-nums small{display:block;font-size:12px;line-height:1.35;color:var(--tx3)}.od-nums b{display:block;margin-bottom:2px;font-size:17px;font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums}
 .od-truth{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;padding:14px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);text-align:left}.od-truth:first-child{border-top:0;padding-top:0}.od-truth:last-child{padding-bottom:0}.od-truth b{font-size:15px}.od-truth p{grid-column:1/-1;font-size:13.5px;line-height:1.5;color:var(--tx2)}.od-tag.b{color:var(--ev);background:color-mix(in srgb,var(--ev) 15%,transparent)}
@@ -548,10 +551,10 @@ const store={
 
 root.startOdds=function(el,host){
   // host: { load(sport)->data, players(sport,ids)->data, quote(id,legs)->{quoted,refused}, bookies()->names, kelly(odds,fair)->stake|null, log(bet), say(text), worth()->what a bonus turns into (%), key }
-  let S={...DEF,f:{...FIND}},data=null,at=0,err='',busy=false,req=0,detail=null,all=false,stat='',left=null,slip=[],shown=[],scan=null;
+  let S={...DEF,my:{...MY},f:{...FIND}},data=null,at=0,err='',busy=false,req=0,detail=null,all=false,stat='',left=null,slip=[],shown=[],scan=null;
   const trail=[],pulled={},pick={},skip=new Set(),quotes={};
   let props={},halves={},part_='';
-  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';S={...DEF,...p,f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
+  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
   const sports=host.sports||SPORTS;
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(!['settings','bets','find','promos','plan'].includes(S.page)&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
@@ -796,7 +799,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       (near.length?`<h2 class="od-h"><span>Smaller edges</span></h2><div class="od-list wide">${near.map(betCard).join('')}</div>`:'');
   }
   const bookSel=()=>`<label class="od-fl">Bookies<select data-s="book"><option value="">All bookies</option><option value="mine"${S.book==='mine'?' selected':''}>Only mine</option>${bookOpts(S.book)}</select></label>`;
-  const betsPage=()=>`<div class="od-card od-form" style="margin-bottom:16px"><div class="od-grid">${bookSel()}<label class="od-fl">Smallest edge<select data-s="minEv">${[...new Set([0,1,2,3,5,S.minEv])].sort((a,b)=>a-b).map(n=>`<option value="${n}"${n===S.minEv?' selected':''}>${n}%</option>`).join('')}</select></label></div><div class="od-wrap" role="group" aria-label="Market">${betKinds().map(([k,t])=>chip('betmk',k,t,(S.betMk||'')===k)).join('')}</div></div><div id="od-res">${betsRes()}</div>`;
+  const betsPage=()=>usualCard()+`<div class="od-card od-form" style="margin-bottom:16px"><div class="od-grid">${bookSel()}<label class="od-fl">Smallest edge<select data-s="minEv">${[...new Set([0,1,2,3,5,S.minEv])].sort((a,b)=>a-b).map(n=>`<option value="${n}"${n===S.minEv?' selected':''}>${n}%</option>`).join('')}</select></label></div><div class="od-wrap" role="group" aria-label="Market">${betKinds().map(([k,t])=>chip('betmk',k,t,(S.betMk||'')===k)).join('')}</div></div><div id="od-res">${betsRes()}</div>`;
 
   // ── Games ──
   const count=l=>softs(l).filter(allowed).length;
@@ -1037,9 +1040,9 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       if(host.demo){if(!boosts)await getBoosts();if(!picks)await getPicks()}
     }finally{wideNow='';if(ver!==v0||bad)soft()}
   }
-  const items=()=>{
+  const items=(qs=scopes())=>{
     const t0=now(),out=[]; // every game still to come: two prices that fit together are good however far off it starts
-    for(const q of scopes())for(const g of q.data.events){if(!(Date.parse(g.start)>t0))continue;
+    for(const q of qs)for(const g of q.data.events){if(!(Date.parse(g.start)>t0))continue;
       for(const mk in MARKETS)if(g.markets[mk])out.push({g,mk,kind:mk,at:q.data.at,lines:g.markets[mk]});
       const p=q.props[g.id],h=q.halves[g.id];
       if(p&&p.d)for(const stat in p.d)for(const player in p.d[stat])out.push({g,mk:'players',kind:'players',stat,player,at:p.at,lines:p.d[stat][player]});
@@ -1083,13 +1086,14 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <div><span>Total stake to show ($)</span><input type="number" inputmode="decimal" data-s="total" value="${S.total}" min="1" step="10" aria-label="Total stake to show"></div></div>`;
   // which sharp prices, each on its own, say this side is worth more than the bookie pays for
   const sharpsFor=(ln,i,p,t)=>Object.keys(SHARP).filter(b=>{const q=ln.sides.map(x=>x.prices[b]);if(q.some(x=>!x||stale(x,t)||thin(b,x,weights())))return false;const f=fairProbs(q.map(x=>x.p));return!!f&&p*f[i]>1});
-  function valueBets(its){
+  // r: whose limits to use. Without it, the filters on the screen.
+  function valueBets(its,r={ok:allowed,minEv:S.minEv,minOdds:0,maxOdds:S.maxOdds,agree:S.agree}){
     const top=new Map(),w=weights();
     for(const it of its)for(const ln of it.lines){const bm=benchmark(ln,w,it.at);if(!bm)continue;
-      ln.sides.forEach((sd,i)=>{for(const b in sd.prices){const x=sd.prices[b];if(SHARP[b]||!allowed(b)||stale(x,it.at)||realAge(x)>WARN_MIN||x.p>S.maxOdds)continue;
-        const e=ev(x.p,bm.probs[i]);if(!(e>0)||e*100<S.minEv)continue;
+      ln.sides.forEach((sd,i)=>{for(const b in sd.prices){const x=sd.prices[b];if(SHARP[b]||!r.ok(b)||stale(x,it.at)||realAge(x)>WARN_MIN||x.p>r.maxOdds||x.p<r.minOdds)continue;
+        const e=ev(x.p,bm.probs[i]);if(!(e>0)||e*100<r.minEv)continue;
         const id=legId(it.g,it.mk,ln,sd,it.stat,it.player),h=top.get(id);if(h){h.more++;if(h.e>=e)continue}
-        const agree=sharpsFor(ln,i,x.p,it.at);if(agree.length<S.agree)continue;
+        const agree=sharpsFor(ln,i,x.p,it.at);if(agree.length<r.agree)continue;
         const o2=Object.keys(sd.prices).filter(y=>y!==b&&!SHARP[y]&&!stale(sd.prices[y],it.at)).map(y=>sd.prices[y].p);
         top.set(id,{id,g:it.g,mk:it.mk,stat:it.stat,player:it.player,ln,side:sd,book:b,p:x.p,e,prob:bm.probs[i],fair:1/bm.probs[i],agree,odd:e>TOO_GOOD||o2.length>1&&x.p>1.15*Math.max(...o2),more:h?h.more:0})}})}
     return[...top.values()];
@@ -1159,7 +1163,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       return`<div class="od-look"><h2>${w[1]}</h2><p>${w[2]}</p></div>${askFor(w[0])}`+(l.length?`${w[0]==='pickem'?pickSlip(l):''}<div class="od-list wide">${l.slice(0,max).map(CARD[w[0]]).join('')}</div>${l.length>24?`<button type="button" class="od-btn" style="margin-top:12px" data-act="all">${all?'Show fewer':'Show all '+l.length}</button>`:''}`:(w[0]==='boosts'&&!boosts||w[0]==='pickem'&&!picks)?'':none)+(FOOT[w[0]]?`<p class="od-foot">${FOOT[w[0]]}</p>`:'')}
     say2(foundN+' found');
     const secs=WAYS.filter(([k])=>g[k].length&&k!=='turn').map(([k,t,d])=>`<section class="od-sec"><div class="od-sech"><div><h2>${t}</h2><p>${d}</p></div><button type="button" class="od-link" data-act="way" data-v="${k}" aria-label="See all ${esc(t)}">All ${g[k].length}${ic('go')}</button></div><div class="od-list wide od-few">${g[k].slice(0,6).map(CARD[k]).join('')}</div></section>`).join('');
-    const todo=listLeft();return`<div class="od-tips"><button type="button" class="od-card od-tap od-tip" data-act="list"><span><b>${S.list.length?'My list':'Pick my bets for me'}</b><small>${S.list.length?todo.n?`${todo.n} to place, ${cash(todo.sum).replace('.00','')} in total`:'All placed':'Say how much, it does the rest.'}</small></span>${ic('go')}</button><button type="button" class="od-card od-tap od-tip" data-act="page" data-v="promos"><span><b>Use a promo</b><small>Do these first, they pay most.</small></span>${ic('go')}</button></div>`+(secs||none)+(wideNow||scan?`<p class="od-foot">Still checking ${esc(wideNow||'players')}. More will show up.</p>`:'');
+    const todo=listLeft();return usualCard()+`<div class="od-tips"><button type="button" class="od-card od-tap od-tip" data-act="list"><span><b>${S.list.length?'My list':'Pick my bets for me'}</b><small>${S.list.length?todo.n?`${todo.n} to place, ${cash(todo.sum).replace('.00','')} in total`:'All placed':'Say how much, it does the rest.'}</small></span>${ic('go')}</button><button type="button" class="od-card od-tap od-tip" data-act="page" data-v="promos"><span><b>Use a promo</b><small>Do these first, they pay most.</small></span>${ic('go')}</button></div>`+(secs||none)+(wideNow||scan?`<p class="od-foot">Still checking ${esc(wideNow||'players')}. More will show up.</p>`:'');
   }
   const onChips=on=>on.map(([k,,t])=>`<button type="button" data-act="unset" data-v="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}${ic('x')}</button>`).join('');
   function findPage(){
@@ -1174,6 +1178,74 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <p class="od-mut od-when">${wideNow?'Checking '+esc(wideNow)+'…':busy||!data?'Getting odds…':ageText()}</p><div id="od-res">${res}</div>${S.hid.length?`<p class="od-foot">${S.hid.length} hidden. <button type="button" class="od-link" data-act="unhide">Bring back</button></p>`:''}</div></div>`+
       (sheet&&!big?`<dialog class="od-sheet${sheet===true?' new':''}" aria-label="Filters"><div class="od-top" style="margin-bottom:14px"><h2>Filters</h2>${clear}</div>${filterForm(`<div><span>Order</span>${opts('sort',SORTS)}</div>`)}<div class="od-foot2"><button type="button" class="od-btn main" data-act="shut">Show ${S.way?g[S.way].length:foundN}</button></div></dialog>`:'')+((sheet=sheet&&'open'),'');
   }
+
+  // ── Your usual bets ── One set of rules, and one screen with every bet that fits them. Logging or skipping a bet takes it off.
+  let myEdit=false,myBusy='',myErr='',myKey='',myAll=[],linking=null;
+  const myBooks=()=>S.my.who==='mine'?books().filter(mine):[],myGoneKeys=()=>new Set(S.myGone.map(x=>x[0]));
+  const perHour=()=>Math.round(S.my.sports.reduce((a,v)=>a+(v==='soccer'?12:v==='ncaab'?15:4)+(S.my.kinds.includes('players')&&HAS_PLAYERS.has(v)?6:0),0)*60/S.my.every);
+  const onceCost=()=>S.my.sports.reduce((a,v)=>{const q=pulled[v];return a+(q&&Date.now()-q.t<(pro()?2:REUSE_MIN)*60000?0:v==='soccer'?12:v==='ncaab'?15:3)+(S.my.kinds.includes('players')&&HAS_PLAYERS.has(v)?(pro()?12:4):0)},0);
+  function myList(){
+    const m=S.my,k=JSON.stringify([ver,m,S.preset,S.custom,S.minMoney,S.myGone,host.bookies(),Math.floor(now()/30000)]);if(k===myKey)return myAll;myKey=k;
+    const gone=myGoneKeys(),end=now()+m.hours*3600000,qs=m.sports.map(v=>pulled[v]).filter(Boolean).map(q=>({data:q.d,props:q.props,halves:{}}));
+    const l=valueBets(items(qs).filter(x=>m.kinds.includes(x.mk)&&Date.parse(x.g.start)<=end),{ok:b=>m.who!=='mine'||mine(b),minEv:m.minEv,minOdds:m.minOdds,maxOdds:m.maxOdds,agree:0}).filter(b=>!b.odd).sort((a,b)=>b.e-a.e),top=new Map();
+    for(const b of l){const g=groupKey('value',b);if(!gone.has(g)&&!top.has(g))top.set(g,b)}
+    return myAll=[...top.values()];
+  }
+  const usualCard=()=>{const n=S.mySet?myList().length:0;return`<button type="button" class="od-card od-tap od-tip od-usual" data-act="usual"><span><b>Your usual bets</b><small>${!S.mySet?'Set what you always take, then just place what shows up.':n?`${n} fit${n===1?'s':''} right now`:'Tap to check for new ones.'}</small></span>${n?`<i>${n}</i>`:''}${ic('go')}</button>`};
+  const mySport=v=>(sports.find(x=>x[0]===v)||[v,v])[1],hr=h=>(h%12||12)+(h<12?' am':' pm');
+  const ruleText=()=>{const m=S.my,k=m.kinds.length===4?'any bet':m.kinds.map(x=>KINDS[x].toLowerCase()).join(', ');return`${m.sports.map(mySport).join(', ')}. ${k[0].toUpperCase()+k.slice(1)}, odds ${(+m.minOdds).toFixed(2)} to ${(+m.maxOdds).toFixed(2)}, ${m.minEv}% edge or more, next ${m.hours} hours, ${m.who==='mine'?'your bookies':'any bookie'}.`};
+  function usualForm(){
+    const m=S.my,num=(k,l,st)=>`<label class="od-fl">${l}<input type="number" inputmode="decimal" data-my="${k}" value="${m[k]}" step="${st}" min="0"></label>`,hrs=k=>`<select data-my="${k}" aria-label="${k==='from'?'Messages from':'Messages until'}">${[...Array(24).keys()].map(h=>`<option value="${h}"${h===+m[k]?' selected':''}>${hr(h)}</option>`).join('')}</select>`;
+    return`<div class="od-card od-form"><div class="od-fl"><span>Sports</span><div class="od-wrap" role="group" aria-label="Sports">${sports.map(([v,t])=>chip('mysport',v,t,m.sports.includes(v))).join('')}</div></div>
+      <div class="od-fl"><span>Kinds of bet</span><div class="od-wrap" role="group" aria-label="Kinds of bet">${['h2h','spreads','totals','players'].map(k=>chip('mykind',k,KINDS[k],m.kinds.includes(k))).join('')}</div></div>
+      <div class="od-grid"><label class="od-fl">Bookies<select data-my="who"><option value="mine"${m.who==='mine'?' selected':''}>Only mine</option><option value="any"${m.who==='any'?' selected':''}>Any bookie</option></select></label>${num('minEv','Smallest edge (%)',.5)}</div>
+      <div class="od-grid"><div class="od-fl"><span>Odds</span><div class="od-range"><input type="number" inputmode="decimal" data-my="minOdds" value="${m.minOdds}" step=".1" min="1" aria-label="Lowest odds"><span>to</span><input type="number" inputmode="decimal" data-my="maxOdds" value="${m.maxOdds}" step=".1" min="1" aria-label="Highest odds"></div></div>${num('stake','Stake on each ($)',5)}</div>
+      <div class="od-grid od-wake"><label class="od-fl">Starts within<select data-my="hours">${[...new Set([3,6,12,24,48,72,+m.hours])].sort((a,b)=>a-b).map(h=>`<option value="${h}"${h===+m.hours?' selected':''}>${h>=48?h/24+' days':h+' hours'}</option>`).join('')}</select></label><div class="od-fl"><span>Message me between</span><div class="od-range">${hrs('from')}<span>and</span>${hrs('to')}</div></div></div>
+      <label class="od-set"><span>Open the Odds tab here<small>Skip straight to your bets each time.</small></span><input type="checkbox" data-chk="myFirst"${S.myFirst?' checked':''}></label>
+      <button type="button" class="od-btn main" data-act="mysave"${doing?' disabled':''}>${doing==='mysave'?'Saving…':'Save my rules'}</button></div>`;
+  }
+  const usualBet=b=>{const link=b.side.prices[b.book].link,least=Math.ceil((1+S.my.minEv/100)*b.fair*100-1e-6)/100,k=esc(groupKey('value',b));
+    return`<article class="od-card od-ub"><div class="od-top"><div class="od-val"><small>Bet at ${esc(bookName(b.book))}</small><span class="od-big">${stk(S.my.stake)}</span></div>${priced(b.book,b.p)}</div><div class="od-legs">${legRow({...b,old:realAge(b.side.prices[b.book])},'')}</div><p class="od-mut">Good down to <b>${least.toFixed(2)}</b>. ${pct(b.e)} edge, about ${cash(b.e*S.my.stake)} ahead on average.</p>
+      <div class="od-btns ${link?'three':'two'}">${link?`<a class="od-btn main" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open</a>`:''}<button type="button" class="od-btn${link?'':' main'}" data-act="mylog" data-v="${k}">Log it</button><button type="button" class="od-btn" data-act="myskip" data-v="${k}">Skip</button></div></article>`};
+  function messageCard(){
+    if(!watch)return'';
+    const say_=(t,b)=>`<h2 class="od-h">Messages to your phone</h2><div class="od-card od-form"><p class="od-mut">${t}</p>${b}</div>`;
+    if(!watch.connected){
+      if(linking==='code')return say_('Your bot just sent you a 6 digit code in Telegram. Type it here.',`<label class="od-fl">Code<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-code aria-label="Code from Telegram"></label><button type="button" class="od-btn main" data-act="mycode"${doing?' disabled':''}>Connect</button><button type="button" class="od-link" data-act="mylink">Send a new code</button>`);
+      return say_('A Telegram message as soon as a bet fits your rules: what to bet, where, how much, and the lowest price worth taking.'+(linking!=null?' First send your bot any message, then press the button again.':''),(linking?`<a class="od-btn" href="${esc(linking)}" target="_blank" rel="noopener noreferrer">Open your bot in Telegram</a>`:'')+`<button type="button" class="od-btn main" data-act="mylink"${doing?' disabled':''}>${linking!=null?'I sent it a message':'Connect my Telegram'}</button>`);
+    }
+    if(!pro())return say_('Your Telegram is connected. Messages need the Starter plan, because checking all day takes far more than the free credits.','');
+    return say_(watch.on?`On. You get a message when a bet fits, between ${hr(+S.my.from)} and ${hr(+S.my.to)}.`:'Off. Turn it on and you only need to open your phone when a bet fits.',`<label class="od-fl">Check every<select data-my="every">${[5,10,20,30].map(n=>`<option value="${n}"${n===+S.my.every?' selected':''}>${n} minutes</option>`).join('')}</select></label><p class="od-mut">Roughly ${perHour()} credits an hour${left==null?'':', with '+left+' left'}.</p><div class="od-btns two"><button type="button" class="od-btn${watch.on?'':' main'}" data-act="myon" data-v="${watch.on?'':'1'}"${doing?' disabled':''}>${watch.on?'Turn off':'Turn on'}</button><button type="button" class="od-btn" data-act="watchtest"${doing?' disabled':''}>Send a test</button></div>`)+(host.demo?`<h2 class="od-h">What the message looks like</h2><div class="od-card" style="white-space:pre-line;font-size:14px;line-height:1.5">${esc(host.demo.alert)}</div>`:'');
+  }
+  function usualPage(){
+    if(!watch)getWatch();
+    const edit=myEdit||!S.mySet,hd=back()+`<h2 class="od-title" tabindex="-1">Your usual bets</h2>`;
+    if(edit)return hd+`<p class="od-sub">Set this once. After that, only bets that fit will show here.</p><div class="od-narrow">${usualForm()}</div>`;
+    const l=myList(),ts=S.my.sports.map(v=>pulled[v]).filter(Boolean).map(q=>Date.parse(q.d.at)),old=ts.length?Math.round((now()-Math.min(...ts))/60000):-1,cost=onceCost(),busy_=myBusy||scan;say2(l.length+' bets fit');
+    const go=`<button type="button" class="od-btn${l.length?'':' main'}" data-act="mygo"${busy_?' disabled':''}>${myBusy?'Checking '+esc(myBusy)+'…':scan?'Checking players…':'Check prices now'}</button>`;
+    return hd+`<p class="od-sub">${esc(ruleText())} <button type="button" class="od-link" data-act="myedit">Change</button></p>${myErr?alert(esc(myErr)):''}
+      <div class="od-usplit"><div><div class="od-top" style="margin-bottom:12px"><div class="od-val"><b>${l.length?`${l.length} to place`:busy_?'Looking…':'Nothing fits right now'}</b><small class="od-mut">${old<0?'Not checked yet':old<2?'Checked just now':'Oldest prices are '+mins(old)+' old'}${pro()||!cost?'':`. Checking uses about ${cost} of your ${left==null?'':left+' '}free credits`}</small></div><div style="flex:none">${go}</div></div>
+      ${l.length?`<div class="od-list wide">${l.slice(0,all?200:30).map(usualBet).join('')}</div>${l.length>30&&!all?`<button type="button" class="od-btn" style="margin-top:12px" data-act="all">Show all ${l.length}</button>`:''}`:busy_?bones():empty('You\'re all caught up',`Good prices come and go all day. ${S.my.who==='mine'&&!host.bookies().length?'Add your bookies in the tracker first, or choose any bookie.':'A smaller edge, more sports or player bets will find more.'}`)}
+      ${S.myGone.length?`<p class="od-foot">${S.myGone.length} logged or skipped. <button type="button" class="od-link" data-act="myundo">Bring back the last one</button></p>`:''}</div><div>${messageCard()}</div></div>`;
+  }
+  function getWatch(){if(getWatch.on||!host.feed)return;getWatch.on=true;host.feed({watch:{get:true}}).then(v=>{watch=v&&v.watch||{};
+    if(watch.set&&!S.mySet){S.my={...MY,...Object.fromEntries(Object.keys(MY).filter(k=>watch[k]!=null).map(k=>[k,watch[k]]))};S.mySet=1;save();if(detail&&detail.kind==='usual')loadMine()}soft()}).catch(()=>{}).finally(()=>{getWatch.on=false})}
+  // reads each of the chosen sports that isn't fresh, one at a time, and stops at the credit limit like everything else
+  async function loadMine(hand){
+    if(myBusy||scan||host.fixed)return;myErr='';
+    try{for(const v of S.my.sports){
+      if(!pulled[v]){const s=await db.get(v);if(s&&s.d&&Date.now()-s.t<KEEP_MIN*60000&&!pulled[v])pulled[v]={d:s.d,t:s.t,props:s.props||{},halves:s.halves||{}}}
+      const had=pulled[v];
+      if(!had||Date.now()-had.t>=(hand?.5:pro()?2:REUSE_MIN)*60000){if(!hand&&!pro())continue; // on the free plan only a press spends credits
+        myBusy=mySport(v);soft();if(!await enough()){myErr=lowMsg();break}
+        try{take(v,await(asking[v]=asking[v]||host.load(v).finally(()=>{delete asking[v]})))}catch(e){myErr=(e&&e.message)||'Could not get odds. Try again.';continue}}
+      if(S.my.kinds.includes('players')&&HAS_PLAYERS.has(v)&&pulled[v]&&(hand||pro())){
+        const end=now()+S.my.hours*3600000,need=pulled[v].d.events.filter(g=>Date.parse(g.start)>now()&&Date.parse(g.start)<=end).slice(0,pro()?6:4).filter(g=>{const p=pulled[v].props[g.id];return!(p&&p.d&&Date.now()-p.t<(hand?1:10)*60000)}).map(g=>g.id);
+        if(need.length){myBusy=mySport(v)+' players';const was=err;await getPlayers(need,v);if(err){myErr=err;err=was}}}
+    }}finally{myBusy='';ver++;soft()}
+  }
+  const sendRules=on=>({watch:{save:{...S.my,on,minMoney:+S.minMoney||0,weights:weights(),books:myBooks()}}});
+  const takeWatch=d=>{watch={...(watch||{}),...(d&&d.watch||{})}};
 
   // ── My list ── Bets picked out to place, grouped by bookie, with the price checked again each time it is drawn.
   const listLeft=()=>{const l=S.list.flatMap(x=>x.legs).filter(x=>!x.ok);return{n:l.length,sum:l.reduce((a,x)=>a+x.s,0),books:new Set(l.map(x=>x.b)).size}};
@@ -1340,7 +1412,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const top='<div class="od-look"><h2>When bookies slip</h2><p>Every time prices are read, each one that beats fair by 2% or more is noted. Over a few weeks it shows who makes the same mistake, and when to bet.</p></div>';
     if(!pats){if(!patErr)host.feed({patterns:true}).then(d=>{pats=d&&d.patterns||{};soft()}).catch(e=>{patErr=(e&&e.message)||'Could not read the record.';soft()});
       if(patErr){const e=patErr;patErr='';return top+empty('Could not read the record',esc(e),'<button type="button" class="od-btn" data-act="when">Try again</button>')}return top+bones()}
-    if(pro()&&!watch){host.feed({watch:{get:true}}).then(v=>{watch=v&&v.watch||{on:false};if(!watch.sports)watch.sports=['nba'];if(!watch.every)watch.every=10;soft()}).catch(()=>{})}
+    if(pro()&&!watch)getWatch();
     const P=pats,trial=!!(plan&&plan.unlock&&plan.unlock.until)&&!host.demo,auto=`<h2 class="od-h">Keep the record going</h2><div class="od-card od-form">`+(pro()&&!trial&&watch?`<p class="od-mut">${watch.notes?'On. Every sport is read once an hour, day and night.':'Off. It only notes prices when one of you opens the tab, so it learns slowly.'} Hourly checks use very roughly 60,000 of the 500,000 credits a month.</p><button type="button" class="od-btn${watch.notes?'':' main'}" data-act="notes"${doing?' disabled':''}>${watch.notes?'Stop checking by itself':'Check every hour by itself'}</button>`:`<p class="od-mut">For now it notes prices whenever you or the other coach loads odds. On the paid Starter plan it can check every hour by itself, which is what makes the times worth trusting.</p>`)+'</div>';
     if(!(P.days>0))return top+empty('Nothing noted yet','Open a few sports and it starts by itself.')+auto;
     const early=!(P.weeks>=3&&P.days>=14),T=(P.times||[]).filter(r=>(!S.wSport||r.sport===S.wSport)&&(!S.wKind||r.kind===S.wKind));
@@ -1360,7 +1432,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   function openDemo(){
     if(!root.oddsDemo){
       if(doing)return;doing='demo';draw();
-      const s=document.createElement('script');s.src='odds-demo.js?v=9';
+      const s=document.createElement('script');s.src='odds-demo.js?v=10';
       s.onload=()=>{doing='';draw();openDemo()};s.onerror=()=>{s.remove();doing='';draw();say('Could not load the preview. Check your connection and try again.')};
       document.body.appendChild(s);return;
     }
@@ -1391,14 +1463,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       `<p class="od-mut">Adds live prices with no delay, every sport in one list, promo hedging, arbs, middles, bet365 boosts, Dabble Pick'em, halves, closing prices and phone alerts. Everything here turns itself on once the account is on Starter.</p>`+(plan.plan!=='free'?'':arm?`<div class="od-alert" style="margin:0">${ic('warn')}<span><b>You only get this once.</b> It runs for 24 hours from now, with 2,000 extra credits, and can't be paused. Best on a day with lots of games.</span></div><div class="od-btns two"><button type="button" class="od-btn main" data-act="trial"${doing?' disabled':''}>${doing==='trial'?'Starting…':'Start it now'}</button><button type="button" class="od-btn" data-act="disarm">Not yet</button></div>`:
       plan.can_start!==true?'':`<button type="button" class="od-btn" data-act="arm">Use the free 24 hours</button><p class="od-mut">This is the real thing, once only. It can't start by itself: reading stops when 40 free credits are left.</p>`))+(pro()||arm?'':`<button type="button" class="od-btn main" data-act="demo"${doing?' disabled':''}>${doing==='demo'?'Opening…':'See a preview first'}</button><p class="od-mut">Every screen with made-up prices. Costs nothing and doesn't start the 24 hours.</p>`)+'</div>'+(pro()?alertsCard():'');
   }
-  function alertsCard(){
-    if(!watch){host.feed({watch:{get:true}}).then(v=>{watch=v&&v.watch||{on:false};if(!watch.sports)watch.sports=['nba'];if(!watch.every)watch.every=10;soft()}).catch(()=>{});return'<h2 class="od-h">Phone alerts</h2><div class="od-sk"></div>'}
-    return`<h2 class="od-h">Phone alerts</h2><div class="od-card od-form"><div class="od-top"><div class="od-val"><b>${watch.on?'On':'Off'}</b><small class="od-mut">A Telegram message when a bet beats fair by ${S.minEv}% or more at odds up to ${S.maxOdds}${S.book==='mine'?', at your bookies':''}.</small></div></div>
-      <div class="od-wrap" role="group" aria-label="Sports to watch">${sports.map(([v,t])=>chip('wsport',v,t,watch.sports.includes(v))).join('')}</div>
-      <label class="od-fl">Check every<select data-w2="every">${[5,10,20,30].map(n=>`<option value="${n}"${n===+watch.every?' selected':''}>${n} minutes</option>`).join('')}</select></label>
-      <p class="od-mut">Games starting in the next 12 hours. Uses roughly ${Math.round(5*watch.sports.length*60/watch.every)} credits an hour.</p>
-      <div class="od-btns two"><button type="button" class="od-btn main" data-act="watch" data-v="${watch.on?'off':'on'}"${doing?' disabled':''}>${watch.on?'Turn off':'Turn on'}</button>${watch.on?`<button type="button" class="od-btn" data-act="watch" data-v="on"${doing?' disabled':''}>Save changes</button>`:`<button type="button" class="od-btn" data-act="watchtest"${doing?' disabled':''}>Send a test</button>`}</div></div>`+(host.demo?`<h2 class="od-h">What the message looks like</h2><div class="od-card" style="white-space:pre-line;font-size:14px;line-height:1.5">${esc(host.demo.alert)}</div>`:'');
-  }
+  const alertsCard=()=>`<h2 class="od-h">Messages to your phone</h2><div class="od-card od-cta row"><div><b>Your usual bets</b><p class="od-mut" style="margin-top:3px">Choose what you always take and get a Telegram message when one turns up.</p></div><button type="button" class="od-btn" data-act="usual">Open</button></div>`;
 
   // ── Settings ──
   function settingsPage(){
@@ -1412,7 +1477,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   }
 
   // ── Drawing ──
-  const PAGE={multis:multisPage,bets:betsPage,games:()=>pro()?comparePage():gamesPage(),settings:settingsPage,find:findPage,promos:promosPage,plan:planPage},OPEN={combo:comboPage,game:gamePage,player:playerPage,list:listPage,when:()=>back()+whenView()};
+  const PAGE={multis:multisPage,bets:betsPage,games:()=>pro()?comparePage():gamesPage(),settings:settingsPage,find:findPage,promos:promosPage,plan:planPage},OPEN={combo:comboPage,game:gamePage,player:playerPage,list:listPage,when:()=>back()+whenView(),usual:usualPage};
   const bar=()=>page()==='find'&&pro()&&!detail&&listLeft().n?`<button type="button" class="od-bar" data-act="list"><span>My list, ${listLeft().n} to place</span><span style="display:flex;align-items:center;gap:8px">${cash(listLeft().sum).replace('.00','')}${ic('go')}</span></button>`:slip.length&&!(detail&&detail.slip)&&!(S.page==='settings'&&!detail)?`<button type="button" class="od-bar" data-act="slip"><span>My multi, ${slip.length} leg${slip.length===1?'':'s'}</span>${ic('go')}</button>`:'';
   let drawing=false; // taking away a box being typed in fires its change event; that must not start another draw
   function draw(enter){
@@ -1426,7 +1491,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     box.classList.toggle('od-full',['games','find'].includes(page())&&pro()&&!detail);
     const side=box.querySelector('.od-find>.od-stick'),sideY=side?side.scrollTop:0;const was=box.querySelector('.od-sheet'),sy=was?was.scrollTop:0;
     const keepX=[...box.querySelectorAll('.od-chips')].map(c=>c.scrollLeft);
-    box.innerHTML=(host.demo?tourBar():'')+`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
+    box.innerHTML=(host.demo?tourBar():'')+`<div${enter?' class="od-in-page"':''}>`+(detail?!data&&!detail.slip&&detail.kind!=='usual'?back()+waiting():OPEN[detail.kind]():head()+PAGE[page()]())+'</div>'+bar()+(host.note&&!detail?`<p class="od-foot">${esc(host.note)}</p>`:'');
     box.querySelectorAll('.od-chips').forEach((c,i)=>{if(!enter)c.scrollLeft=keepX[i]||0;const on=c.querySelector('[aria-pressed=true]');if(on&&(on.offsetLeft-c.offsetLeft<c.scrollLeft||on.offsetLeft-c.offsetLeft+on.offsetWidth>c.scrollLeft+c.clientWidth))c.scrollLeft=on.offsetLeft-c.offsetLeft-20});
     {const a=box.querySelector('.od-find>.od-stick');if(a)a.scrollTop=sideY}
     const d=box.querySelector('.od-sheet');if(d){d.showModal();d.scrollTop=sy;d.onclick=e=>{if(e.target===d){e.stopPropagation();shut()}};d.oncancel=e=>{e.preventDefault();shut()}}
@@ -1495,7 +1560,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='hide'){S.hid=[...S.hid.filter(x=>x[1]>Date.now()),[v,+t.dataset.t]].slice(-300);save();draw();return say('Hidden. You can bring it back at the bottom of the list.')}
     if(a==='list')return show({kind:'list'},t);
     if(a==='when'){pats=null;return show({kind:'when'},t)}
-    if(a==='notes')return act1('notes',{watch:{save:{...watch,notes:!watch.notes}}},async d=>{watch={...watch,...d.watch};say(watch.notes?'It now checks every hour by itself.':'Stopped. It still notes what you look at.')});
+    if(a==='notes')return act1('notes',{watch:{notes:!watch.notes}},async d=>{takeWatch(d);say(watch.notes?'It now checks every hour by itself.':'Stopped. It still notes what you look at.')});
     if(a==='keep'){if(inList(v))setList(S.list.filter(x=>x.key!==v));else{look();const c=found[t.dataset.w].find(x=>hideKey(t.dataset.w,x)===v);if(!c)return;setList([...S.list,entry(t.dataset.w,c,t.dataset.w==='arbs'?S.total:0)])}draw();say2(inList(v)?'Saved to your list.':'Taken off your list.');return again(a,v)}
     if(a==='keepbet'){if(inList(v))setList(S.list.filter(x=>x.key!==v));else{const l=findLeg(v),b=detail.now,p=detail.price>1?detail.price:l&&l.side.prices[b]?l.side.prices[b].p:0;if(!(p>1))return;const st=l.prob?flat(0,p,l.prob):Math.round(S.lBud/10);setList([...S.list,{key:v,w:'value',t:Date.parse(l.g.start),e:l.prob?(p*l.prob-1)*st:0,legs:[legOf(l,l.ln,l.ln.sides.indexOf(l.side),b,p,st)]}])}draw();say2(inList(v)?'Saved to your list.':'Taken off your list.');return again(a,v)}
     if(a==='lfill')return fillList();
@@ -1520,8 +1585,21 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='boosts')return getBoosts();
     if(a==='picks')return getPicks();
     if(a==='closing')return act1('closing',{usage:true},checkClosing);
-    if(a==='wsport'){watch.sports=watch.sports.includes(v)?watch.sports.filter(x=>x!==v):[...watch.sports,v];if(!watch.sports.length)watch.sports=[v];draw();return again(a,v)}
-    if(a==='watch')return act1('watch',{watch:{save:{on:v==='on',sports:watch.sports,every:+watch.every,notes:watch.notes===true,minMoney:+S.minMoney||0,minEv:S.minEv,maxOdds:S.maxOdds,weights:weights(),books:S.book==='mine'?books().filter(mine):S.book?[S.book]:[]}}},async d=>{watch={...watch,...d.watch};say(watch.on?'Alerts are on.':'Alerts are off.')});
+    if(a==='usual'){myEdit=false;show({kind:'usual'},t);if(S.mySet)loadMine();return}
+    if(a==='myedit'){myEdit=true;draw();return focusOn('.od-title')}
+    if(a==='mysport'||a==='mykind'){const k=a==='mysport'?'sports':'kinds',o=S.my[k],n=o.includes(v)?o.filter(x=>x!==v):[...o,v];if(!n.length)return say('Keep at least one.');S.my={...S.my,[k]:n};save();draw();return again(a,v)}
+    if(a==='mysave'){const m=S.my;if(!(m.minOdds>=1&&m.maxOdds>m.minOdds))return say('The highest odds have to be above the lowest.');if(!(m.stake>0))return say('Type a stake.');if(m.who==='mine'&&!host.bookies().length)return say('Add your bookies in the tracker first, or choose any bookie.');
+      const done_=()=>{S.mySet=1;myEdit=false;save();window.scrollTo(0,0);loadMine()};
+      return host.feed?act1('mysave',sendRules(!!(watch&&watch.on)),async d=>{takeWatch(d);done_()}):(done_(),draw())}
+    if(a==='mygo')return loadMine(true);
+    if(a==='mylog'||a==='myskip'){const b=myList().find(x=>groupKey('value',x)===v);if(!b)return draw();
+      S.myGone=[...S.myGone.filter(x=>x[1]>Date.now()),[v,Date.parse(b.g.start)]].slice(-300);save();draw();
+      if(a==='myskip')return say('Skipped.');recordBet(b,b.book,b.p);
+      return host.log({bonus:false,book:b.book,odds:+b.p.toFixed(2),promo:false,stake:+S.my.stake,note:listOf([b])+' · fair '+b.fair.toFixed(2)})}
+    if(a==='myundo'){S.myGone=S.myGone.slice(0,-1);save();return draw()}
+    if(a==='myon')return act1('myon',sendRules(!!v),async d=>{takeWatch(d);say(watch.on?'On. You will get a message when a bet fits.':'Messages are off.')});
+    if(a==='mylink')return act1('mylink',{watch:{link:true}},async d=>{linking=d.ok?'code':d.bot||''});
+    if(a==='mycode'){const c=box.querySelector('[data-code]'),x=c?c.value.trim():'';if(!/^\d{6}$/.test(x))return say('Type the 6 numbers from the message.');return act1('mycode',{watch:{code:x}},async d=>{takeWatch(d);linking=null;say('Connected.')})}
     if(a==='watchtest')return act1('watchtest',{watch:{test:true}},async()=>say('Sent. Check Telegram.'));
     if(a==='logboost'){const x=boosts.list.find(y=>y.id===v);return x&&host.log({book:x.bookmaker,odds:+x.price,promo:true,note:(x.label||'Boost')+': '+(x.title||'')+' ('+(x.event_name||'')+')'})}
     if(a==='unskip'){skip.clear();return redo()}
@@ -1557,6 +1635,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(!box.contains(e.target))return; // the preview sits in here too
     const t=e.target,d=t.dataset,n=parseFloat(t.value);
     if(d.q!=null){S.q=t.value.trim();save();clearTimeout(soon);soon=setTimeout(()=>{redo();const b=box.querySelector('.od-sheet [data-act=shut]');if(b)b.textContent='Show '+(S.way?found[S.way].length:foundN)},200);return}
+    if(d.my&&t.type==='number'){if(n>=0){S.my={...S.my,[d.my]:n};save()}return}
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
     else if(d.s==='pMost'){S.pMost=n>0?n:0;save();later()}
@@ -1568,13 +1647,13 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
     else if(d.s&&t.tagName==='SELECT'){S[d.s]=typeof DEF[d.s]==='string'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.tour!=null)tour(+t.value);
-    else if(d.w2){watch.every=+t.value;draw();back_('[data-w2]')}
+    else if(d.my&&t.tagName==='SELECT'){S.my={...S.my,[d.my]:d.my==='who'?t.value:+t.value};save();if(d.my==='every'&&watch&&watch.on)act1('myon',sendRules(true),async d=>takeWatch(d));else draw();back_(`[data-my=${d.my}]`)}
     else if(d.c==='promo'){detail.promo=t.value;draw();back_('[data-c=promo]')}
     else if(d.sport!=null){if(t.value){S.every=false;if(S.sport!==t.value){S.sport=t.value;S.f.game='';data=null;props={};halves={};save();load()}else{save();draw();fillUp()}}else{S.every=true;save();draw();loadWide()}back_('[data-sport]')}
     else if(t.name==='od-preset'){S.preset=t.value;save();draw();back_('[name=od-preset]:checked')}
     else if(d.chk){S[d.chk]=t.checked;save()}
     else if(d.line){pick[d.line]=t.value;draw();back_('[data-line]')}};
-  (host.demo?getPlan().then(()=>tour(0)):load().then(getPlan));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
+  (host.demo?getPlan().then(()=>tour(0)):load().then(getPlan).then(()=>{if(S.myFirst&&S.mySet&&!detail&&!trail.length){show({kind:'usual'});loadMine()}}));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
   setInterval(()=>{const a=box.querySelector('.od-age span');if(a&&data&&!busy&&!document.hidden&&box.offsetParent)a.textContent=ageText();if(!S.auto||busy||host.fixed||document.hidden||!box.offsetParent||!data)return;if(Date.now()-Math.max(at,tried)>=(pro()?S.auto:Math.max(2,S.auto))*60000){if(wide())loadWide(true);else load(true)}},15000);
   if(window.matchMedia)matchMedia('(min-width:900px)').addEventListener('change',()=>{if(page()==='find'&&!detail&&box.offsetParent){sheet=false;draw()}});
   // back after a while: games may have started and prices aged

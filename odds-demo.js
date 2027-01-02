@@ -93,7 +93,7 @@ const TOUR=[ // the short tour first. The ones marked extra are only in its menu
   {name:'One player up close',text:'The best price each side, every bookie on this line, and anyone on a different line underneath.',set:{page:'games',sport:'nba',market:'players',stat:'player_points',cv:'all',cg:0,book:''},tap:['.od-board td.diff button,.od-board td button']},
   {name:'Find a 2 leg multi at bet365',text:'The finder you have now, with live prices, halves and team totals added.',set:{page:'multis',sport:'nba',f:{n:2,lo:2,hi:4}}},
   {name:'What could this make?',text:'Move the sliders for an average month, a bad month, and the chance of losing. Under it is which ways really hold up.',set:{page:'plan',ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4}},
-  {name:'Phone alerts',text:'A Telegram message when a good bet turns up, so you do not have to sit here refreshing. Try the switch, it does nothing in the preview.',set:{page:'settings',sport:'nba',minEv:2,maxOdds:4}},
+  {name:'Your usual bets',text:'Set what you always take once. Then this screen is only bets that fit, ready to place, and your phone gets a message when a new one turns up.',set:{page:'find',every:true,way:'',book:'',mySet:1,my:{sports:['nba','nfl','nbl','soccer'],kinds:['h2h','spreads','totals','players'],who:'any',minEv:2,minOdds:1.5,maxOdds:4,hours:48,stake:50,from:7,to:23,every:10}},tap:['[data-act=usual]']},
   {extra:1,name:'Easier lines',text:'Most bookies have 26.5 and one has 24.5 at the same price. This finds them and says which side it helps.',set:{page:'find',every:true,way:'lines'}},
   {extra:1,name:'Boosts',text:'How much each price went up, and a rough guess at what is left after the bookie takes its cut.',set:{page:'find',every:true,way:'boosts'}},
   {extra:1,name:"Dabble Pick'em",text:'The best 3 legs to enter together at Dabble, then every other good one.',set:{page:'find',every:true,way:'pickem'}},
@@ -106,7 +106,7 @@ const TOUR=[ // the short tour first. The ones marked extra are only in its menu
   {extra:1,name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}}];
 
 root.oddsDemo=h=>{
-  const mem={_placed:placed()};let watch={on:false,sports:['nba','nfl'],every:10};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
+  const mem={_placed:placed()};let watch={on:false,connected:true,notes:false};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
   const g=GAMES.nba[1],p=g.players[0];
   return{key:'',say:h.say,kelly:h.kelly,worth:h.worth,bookies:h.bookies,money:()=>SOFT.map((name,i)=>({name,bal:[180,95,60,140,110,75,0,45,0,90,55,0,30][i]})),
     store:{get:async k=>mem[k]||null,set:async(k,v)=>{if(k==='_placed')mem[k]=v}},
@@ -122,8 +122,8 @@ root.oddsDemo=h=>{
       if(b.full){spend(4);return wait(wrap(b.sport,x=>playersOf(b.sport,x),b.events))}
       if(b.closing){spend(1);const id=b.closing.event.replace(/x$/,''),r=wrap(b.closing.sport,x=>mainOf(b.closing.sport,x),[id]);r.data.forEach(e=>{e.id=b.closing.event});return wait(r)}
       if(b.patterns)return wait({patterns:PAT});
-      if(b.watch){if(b.watch.save)watch={...watch,...b.watch.save};return wait(b.watch.test?{ok:true}:{watch})}
+      if(b.watch){if(b.watch.save)watch={...watch,...b.watch.save};if(typeof b.watch.notes==='boolean')watch.notes=b.watch.notes;return wait(b.watch.test?{ok:true}:{watch})}
       throw new Error('Not part of the preview.')},
-    demo:{close:h.close,tour:TOUR,alert:`2 bets above fair price\n\n+5.2%  ${p.name} Over 26.5 points\n2.10 at sportsbet (fair 2.00)\n${g.away} at ${g.home}, Sat 2:00 pm\n\n+3.4%  ${g.home} -4.5\n1.97 at tab (fair 1.91)\n${g.away} at ${g.home}, Sat 2:00 pm\n\nCheck the price is still there before you bet.`}};
+    demo:{close:h.close,tour:TOUR,alert:`This bet fits what you normally take\n\nBet $50 at Sportsbet\n${p.name} Over 26.5 points\n2.10, still good down to 2.04 (+5.0%)\n${g.away} at ${g.home}, Sat 2:00 pm\n\nCheck the price first. Skip it if it has dropped below the "good down to" price.`}};
 };
 })(window);
