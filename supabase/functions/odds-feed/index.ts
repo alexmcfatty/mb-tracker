@@ -57,12 +57,13 @@ const PLAYERS: Record<string, string[]> = {
   nfl: ["player_touchdowns", "player_passing_yards", "player_rushing_yards", "player_receiving_yards", "player_receptions"],
   nhl: ["player_goals", "player_assists", "player_points", "player_shots_on_goal"],
 };
-// also read for messages and the record: their fair price comes from their parts (COMBO)
-const PAIRS: Record<string, string[]> = { nba: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists"] };
+// also read for messages and the record: the softer markets that do have a fair price, mostly from their parts (COMBO) or another line
+const PAIRS: Record<string, string[]> = { nba: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists"],
+  nfl: ["player_passing_completions", "player_passing_attempts", "player_rushing_attempts", "player_rushing_yards_receiving_yards", "player_interceptions_thrown"] };
 const PLAYERS_PLUS: Record<string, string[]> = {
   nba: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists", "player_steals", "player_blocks"],
   nbl: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists", "player_steals", "player_blocks"],
-  nfl: ["player_passing_touchdowns"],
+  nfl: ["player_passing_touchdowns", "player_passing_completions", "player_passing_attempts", "player_rushing_attempts", "player_rushing_yards_receiving_yards", "player_interceptions_thrown", "player_field_goals_made"],
   nhl: [],
 };
 const HALVES = ["result_1st_half_2w", "spreads_1h", "1st_half_total_points_ou", "result_1st_quarter_2w", "spreads_q1", "1st_quarter_total_points_ou", "team_totals_away", "team_totals_home"];
@@ -278,7 +279,7 @@ function sharpFair(sides: { px: Map<string, number>; max: Map<string, number> }[
 // 1.4 points of Kalshi's own lines in 91 games it was not fitted on.
 const NFL_WIN = [.07,.4,.42,1.37,.44,.42,.7,.91,.48,.18,.59,.27,.26,.31,.84,.29,.45,.82,.57,.31,.64,.82,.47,.67,1.06,.79,.74,.69];
 const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],player_steals:[1.09,1,.013,1,.15],player_blocks:[1.15,1,.016,1,.15],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
-  nfl:{player_touchdowns:[1,1,.009,1,.15],player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}},
+  nfl:{player_touchdowns:[1,1,.009,1,.15],player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],player_passing_completions:[5.951,.5,.015,.5],player_passing_attempts:[1.531,1.032,.016,.35],player_rushing_attempts:[1.216,1.114,.02,.5],player_interceptions_thrown:[1,1,.016,1,.15],player_rushing_yards_receiving_yards:[21.089,.957,.013,1],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}},
   nhl:{player_points:[1,1,.013,1,.15],player_assists:[1,1,.013,1,.15],player_goals:[1,1,.01,1,.15]}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam = (x: number) => { let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
@@ -296,7 +297,7 @@ function winBy(L: number, mu: number, c: Any): number { let a=0,b=0;for(let m=-6
 export function carry(k0: number, p0: number, k1: number, c: Any): number { if(c.w){const id=k0+'|'+p0+'|w';let m=AVG.get(id);if(m==null){m=0;let lo=-40,hi=40;for(let i=0;i<24;i++){m=(lo+hi)/2;if(winBy(k0,m,c)<p0)lo=m;else hi=m}AVG.set(id,m)}return winBy(k1,m,c)}return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
 // Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
 // (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
-const LINK: Record<string, number> = {nba:.15,nhl:0},COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']},nhl:{player_points:['player_goals','player_assists']}},COMBO_SAFE=.02;
+const LINK: Record<string, number> = {nba:.15,nhl:0,nfl:-.1},COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']},nhl:{player_points:['player_goals','player_assists']},nfl:{player_rushing_yards_receiving_yards:['player_rushing_yards','player_receiving_yards']}},COMBO_SAFE=.02;
 const spread = (mu: number, c: number[]) => Math.max(c[0] * mu ** c[1], mu * 1.0005);
 function comboOver(k: number, mus: number[], cs: number[][], link: number): number {
   const v = mus.map((m, i) => spread(m, cs[i])), mu = mus.reduce((a, x) => a + x, 0); let t = v.reduce((a, x) => a + x, 0);
@@ -345,7 +346,7 @@ function added(lines: Lines, k: string, sport: string, weights: Any, cut: number
   }
   const q = comboOver(line, got.map((x) => x.mu), parts.map((x) => CARRY[sport][x]), LINK[sport]); if (!(q >= .1 && q <= .9)) return null;
   return { p: lines.get(k)!.map((s) => Math.max(.001, (s.o.name === "Over" ? q : 1 - q) - cut * COMBO_SAFE)), money: got.every((x) => x.money! > 0) ? Math.min(...got.map((x) => x.money!)) : null,
-    from: parts.map((x) => x.slice(7)).join(", ").replace(/, (\w+)$/, " and $1") };
+    from: parts.map((x) => x.slice(7).replace(/_/g, " ")).join(", ").replace(/, ([\w ]+)$/, " and $1") };
 }
 // Bets that beat the coach's own fair price, from one answer of the feed.
 // cfg.minMoney: an exchange price with less than this (US$) behind it doesn't count. cfg.all: every bookie that beats fair, not just the best.
