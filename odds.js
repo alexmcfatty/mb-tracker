@@ -59,12 +59,15 @@ function direct(line,weights,at){
 // on one line says what it is on the next, because how far results spread around the average is known for each kind of bet. Measured on Kalshi's
 // prices before games and the results, November 2026 to January 2027, 40,000 pairs of lines: within 1.2 to 2 points in later games it was not
 // fitted on. [a, b, safe, reach]: variance = a x average^b. reach is how far it goes, as a share of the line. safe is how far off it can be, and it is taken off both sides, so an edge has to be bigger
-// than the doubt. {sd}: a game total, which spreads like a bell. Spreads are left out: 3 and 7 point wins are too common in the NFL.
-const CARRY={nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],totals:{sd:17.36,safe:.01}},
+// than the doubt. {sd}: a game total or an NBA line, which spread like a bell. NFL lines are left out: wins by 3 and 7 are too common.
+const CARRY={nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
   nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014}}};
-const KIN=new WeakMap(),kin=(lines,c)=>{if(c&&lines&&lines.length>1)for(const l of lines)KIN.set(l,{lines,c})};
+// Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
+// (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
+const LINK=.15,COMBO={nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
+const KIN=new WeakMap(),kin=(lines,c,up='Over')=>{if(c&&lines&&lines.length>1)for(const l of lines)KIN.set(l,{lines,c,up})};
 // every line of one bet has to know the others. Called for prices fresh from the feed and for ones kept on the device
-const kinOf=(events,sport)=>{const c=CARRY[sport];if(c)for(const g of events){for(const k in g.players||{})if(c[k])for(const p in g.players[k])kin(g.players[k][p],c[k]);kin(g.markets&&g.markets.totals,c.totals)}};
+const kinOf=(events,sport)=>{const c=CARRY[sport];if(c)for(const g of events){for(const k in g.players||{})if(c[k])for(const p in g.players[k])kin(g.players[k][p],c[k]);for(const k in COMBO[sport]||{})for(const p in g.players&&g.players[k]||{}){const ps=COMBO[sport][k].map(x=>(g.players[x]||{})[p]);if(ps.every(Boolean))for(const l of g.players[k][p])PARTS.set(l,{ps,cs:COMBO[sport][k].map(x=>c[x]),name:COMBO[sport][k].map(x=>x.slice(7)).join(', ').replace(/, (\w+)$/,' and $1')})}kin(g.markets&&g.markets.totals,c.totals);kin(g.markets&&g.markets.spreads,c.spreads,g.away)}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam=x=>{let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
 function betaInc(a,b,x){ // the share of a beta curve below x
@@ -77,16 +80,36 @@ const moreThan=(k,mu,c)=>{const v=Math.max(c[0]*mu**c[1],mu*1.0005),p=mu/v;retur
 const AVG=new Map(); // one sharp line is asked about for every other line of that player
 function averageFor(k,p,c){const id=k+'|'+p+'|'+c[0],h=AVG.get(id);if(h)return h;let lo=-3,hi=6.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(moreThan(k,Math.exp(m),c)<p)lo=m;else hi=m}const r=Math.exp((lo+hi)/2);if(AVG.size>4000)AVG.clear();AVG.set(id,r);return r}
 function carry(k0,p0,k1,c){return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
+const spread=(mu,c)=>Math.max(c[0]*mu**c[1],mu*1.0005);
+function comboOver(k,mus,cs){const v=mus.map((m,i)=>spread(m,cs[i])),mu=mus.reduce((a,x)=>a+x,0);let t=v.reduce((a,x)=>a+x,0);for(let i=0;i<v.length;i++)for(let j=0;j<i;j++)t+=2*LINK*Math.sqrt(v[i]*v[j]);return moreThan(k,mu,[t/mu,1])}
 const safeOf=c=>c.sd?c.safe:c[2];
+const PARTS=new WeakMap(),meanM=new WeakMap();
+// a player's average for one stat, from the sharp line closest to even
+function meanOf(lines,c,weights,key,at){
+  const had=meanM.get(lines);if(had&&had.key===key)return had.r;let a=null;
+  for(const l of lines){if(l.sides.length!==2||l.line%1===0)continue;const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name==='Over')];
+    if(p>=.25&&p<=.75&&(!a||(Math.abs(p-.5)-Math.abs(a.p-.5)||l.line-a.l.line)<0))a={l,p,used:b.used}}
+  const r=a?{mu:averageFor(a.l.line,a.p,c),l:a.l,used:a.used}:null;meanM.set(lines,{key,r});return r;
+}
+function added(ln,weights,key,at){
+  const k=PARTS.get(ln);if(!k||ln.line%1===0||!/^(Over|Under)$/.test(ln.sides[0].name))return null;
+  const ms=k.ps.map((l,i)=>meanOf(l,k.cs[i],weights,key,at));if(!ms.every(Boolean))return null;
+  const q=comboOver(ln.line,ms.map(x=>x.mu),k.cs);if(!(q>=.1&&q<=.9))return null;
+  return{probs:ln.sides.map(x=>Math.max(.001,(x.name==='Over'?q:1-q)-COMBO_SAFE)),used:[...new Set(ms.flatMap(x=>x.used))],from:{line:k.name,parts:ms}};
+}
 const carriedM=new WeakMap();
 function carried(ln,weights,at){
-  const k=KIN.get(ln);if(!k||!/^(Over|Under)$/.test(ln.sides[0].name)||!k.c.sd&&ln.line%1===0)return null;
-  const key=at+JSON.stringify(weights),had=carriedM.get(ln);if(had&&had.key===key)return had.r;
+  if(!KIN.has(ln)&&!PARTS.has(ln))return null;const key=at+JSON.stringify(weights),had=carriedM.get(ln);if(had&&had.key===key)return had.r;
+  const r=moved(ln,weights,at)||added(ln,weights,key,at);carriedM.set(ln,{key,r});return r;
+}
+// up: the side that gets less likely as the line goes up. For a handicap the line is the home team's, so that is the away team
+function moved(ln,weights,at){
+  const k=KIN.get(ln);if(!k||k.up==='Over'&&!/^(Over|Under)$/.test(ln.sides[0].name)||!k.c.sd&&ln.line%1===0)return null;
   let a=null;for(const l of k.lines){if(l===ln||l.sides.length!==2||!k.c.sd&&l.line%1===0||a&&(Math.abs(l.line-ln.line)-Math.abs(a.l.line-ln.line)||l.line-a.l.line)>=0)continue;
-    const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name==='Over')];if(p>=.25&&p<=.75)a={l,b,p}}
+    const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name===k.up)];if(p>=.25&&p<=.75)a={l,b,p}}
   let r=null;if(a&&(k.c.sd?Math.abs(a.l.line-ln.line)<=k.c.sd:Math.abs(a.l.line-ln.line)<=Math.max(1,a.l.line*(k.c[3]||1)))){
-    const q=carry(a.l.line,a.p,ln.line,k.c),s=safeOf(k.c);if(q>=.1&&q<=.95)r={probs:ln.sides.map(x=>Math.max(.001,(x.name==='Over'?q:1-q)-s)),used:a.b.used,from:a.l}}
-  carriedM.set(ln,{key,r});return r;
+    const q=carry(a.l.line,a.p,ln.line,k.c),s=safeOf(k.c);if(q>=.1&&q<=.95)r={probs:ln.sides.map(x=>Math.max(.001,(x.name===k.up?q:1-q)-s)),used:a.b.used,from:a.l}}
+  return r;
 }
 // ── A SECOND OPINION ── One sharp price can be off, mostly on players, where even Pinnacle takes small bets and a 7% margin. So the other bookies
 // are asked too: each one's own fair chance, margin out, and the middle answer. Brands on one platform copy each other, so they count once.
@@ -112,7 +135,7 @@ const careful=(ln,bm,i,at)=>{const c=crowdOf(ln,at);return halfway(bm.probs[i],c
 // Less than this, or unknown, and the stake is halved and the bet says so. Pinnacle's usual limit on a player is $250 to $500, and a main bet far
 // from the middle can be that low too. The server has the same sums (sharpFair, MONEY_MIN).
 const MONEY_MIN={main:1000,small:250};
-const moneyOf=(ln,used)=>{let m=null;for(const b of used){const v=ln.sides.map(s=>s.prices[b]&&s.prices[b].max);if(v.every(x=>x>0))m=Math.max(m||0,Math.min(...v))}return m};
+const moneyOf=(ln,used)=>{if(ln.parts){const v=ln.parts.map(x=>moneyOf(x.l,x.used));return v.every(x=>x>0)?Math.min(...v):null}let m=null;for(const b of used){const v=ln.sides.map(s=>s.prices[b]&&s.prices[b].max);if(v.every(x=>x>0))m=Math.max(m||0,Math.min(...v))}return m};
 const lowMoney=(m,mk)=>!(m>=(mk==='players'||mk==='more'?MONEY_MIN.small:MONEY_MIN.main));
 // ── FURTHER AHEAD ── A bet more than FAR_H hours off ties the money up, so those together never take more than half of what may ride at once. When
 // edges are close the sooner bet goes first: each day past the first counts as 0.3% less edge. Only for the order, never for the stake.
@@ -514,7 +537,7 @@ function kellyStakes(k,bets){
   let room=Math.max(0,k.bank*KELLY_ALL-(k.open||0));const per={...(k.per||{})};
   return bets.map(b=>{const s=kellyRound(Math.min(kellyWant(k,b.odds,b.fair,b.thin),b.far?room-k.bank*KELLY_ALL/2:room,Math.max(0,k.bank*k.cap/50-(per[b.game]||0))));room-=s;per[b.game]=(per[b.game]||0)+s;return s});
 }
-const api={benchmark_:direct,carry,CARRY,kinOf,offerMultis,allLand,bothLand,linkOf,moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
+const api={benchmark_:direct,carry,CARRY,kinOf,averageFor,moreThan,offerMultis,allLand,bothLand,linkOf,moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 // ── SCREEN ──
@@ -1478,7 +1501,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const keyOf=c=>esc(c.g.id+'|'+(c.stat||'')+'|'+(c.player||''));
   // what the other bookies make of it, when they see it differently from the sharp price or there are too few to ask
   const cutWord=b=>kellyOn()&&b.thin?', '+['','half','quarter','eighth'][b.thin]+' stake':'';
-  const crowdTag=b=>(b.from!=null?`<span class="od-tag">Fair price from the ${b.from} line${cutWord(b)}</span>`:'')+(both(b)&&!b.few&&!b.odd&&b.crowd>=1/b.sharp*.98?'<span class="od-tag g">Other bookies agree</span>':'')+(b.low?`<span class="od-tag">${b.money?'Only US'+whole(b.money)+' behind the fair price':'Money behind the fair price unknown'}${b.from==null?cutWord(b):''}</span>`:'')+(b.few?`<span class="od-tag">Too few bookies to check${b.from==null&&!b.low?cutWord(b):''}</span>`:b.crowd&&b.crowd<1/b.sharp*.98?`<span class="od-tag">Edge cut, other bookies less keen</span>`:'')+(settles(b.g)?`<span class="od-tag">${far(b.g)?'Money tied up until':'Settles'} about ${settles(b.g)}</span>`:far(b.g)?`<span class="od-tag">Money tied up for ${Math.round((Date.parse(b.g.start)-now())/864e5)} days</span>`:'');
+  const crowdTag=b=>(b.from!=null?`<span class="od-tag">Fair price from ${typeof b.from==='number'?'the '+b.from+' line':'their '+b.from}${cutWord(b)}</span>`:'')+(both(b)&&!b.few&&!b.odd&&b.crowd>=1/b.sharp*.98?'<span class="od-tag g">Other bookies agree</span>':'')+(b.low?`<span class="od-tag">${b.money?'Only US'+whole(b.money)+' behind the fair price':'Money behind the fair price unknown'}${b.from==null?cutWord(b):''}</span>`:'')+(b.few?`<span class="od-tag">Too few bookies to check${b.from==null&&!b.low?cutWord(b):''}</span>`:b.crowd&&b.crowd<1/b.sharp*.98?`<span class="od-tag">Edge cut, other bookies less keen</span>`:'')+(settles(b.g)?`<span class="od-tag">${far(b.g)?'Money tied up until':'Settles'} about ${settles(b.g)}</span>`:far(b.g)?`<span class="od-tag">Money tied up for ${Math.round((Date.parse(b.g.start)-now())/864e5)} days</span>`:'');
   const agreeTag=b=>b.agree.length>1?`<span class="od-tag b">${ic('tick')}${b.agree.length+' sharp prices'} agree</span>`:b.agree.length?`<span class="od-tag">1 sharp price</span>`:'';
   // a boosted multi still has the bookie's usual 10 to 20% cut in it, so what is left is only ever a rough range
   const boostTag=x=>{const lo=Math.round(((1+x.b)/1.2-1)*100),hi=Math.round(((1+x.b)/1.1-1)*100),f=v=>(v>0?'+':'')+v+'%';return`<span class="od-tag ${x.b>=BOOST_OK?'g':''}">${lo+hi<=0?'Probably not worth it':lo<0?'Might be worth it':'Worth a look'}: a guess of ${f(lo)} to ${f(hi)}</span>`};

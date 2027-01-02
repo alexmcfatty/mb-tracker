@@ -254,7 +254,7 @@ export function linesOf(e: Any, ok: (p: Any) => boolean, one = false): Map<strin
       lines.get(k)!.push({ o, stat: player ? STAT(base) : base, px, max });
     }
   }
-  for (const [k, sides] of lines) if (one && sides.length === 1 && CARRY[e.sport]?.[k.split("|")[0]]) continue; else if (sides.length !== (k.startsWith("result_match_3w") ? 3 : 2) || new Set(sides.map((s) => s.o.name)).size !== sides.length) lines.delete(k);
+  for (const [k, sides] of lines) if (one && sides.length === 1 && (CARRY[e.sport]?.[base_(k)] || COMBO[e.sport]?.[base_(k)])) continue; else if (sides.length !== (k.startsWith("result_match_3w") ? 3 : 2) || new Set(sides.map((s) => s.o.name)).size !== sides.length) lines.delete(k);
   return lines;
 }
 // The sharp fair chance of each side, and the money behind it (the best of the sources used)
@@ -272,7 +272,7 @@ function sharpFair(sides: { px: Map<string, number>; max: Map<string, number> }[
 }
 // ── THE SAME BET ON ANOTHER LINE ── The same sums as carried in odds.js, where they are explained: Pinnacle's chance on one line, moved to the next.
 // Each of CARRY: [a, b, safe, reach], or {sd, safe} for a game total. cut 0 leaves the safety margin out (for closing prices).
-const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],totals:{sd:17.36,safe:.01}},
+const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
   nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014}}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam = (x: number) => { let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
@@ -286,24 +286,58 @@ const moreThan = (k: number, mu: number, c: number[]) => {const v=Math.max(c[0]*
 const AVG = new Map<string, number>();
 function averageFor(k: number, p: number, c: number[]) { const id=k+'|'+p+'|'+c[0],h=AVG.get(id);if(h)return h;let lo=-3,hi=6.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(moreThan(k,Math.exp(m),c)<p)lo=m;else hi=m}const r=Math.exp((lo+hi)/2);if(AVG.size>4000)AVG.clear();AVG.set(id,r);return r}
 export function carry(k0: number, p0: number, k1: number, c: Any): number { return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
+// Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
+// (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
+const LINK=.15,COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
+const spread = (mu: number, c: number[]) => Math.max(c[0] * mu ** c[1], mu * 1.0005);
+function comboOver(k: number, mus: number[], cs: number[][]): number {
+  const v = mus.map((m, i) => spread(m, cs[i])), mu = mus.reduce((a, x) => a + x, 0); let t = v.reduce((a, x) => a + x, 0);
+  for (let i = 0; i < v.length; i++) for (let j = 0; j < i; j++) t += 2 * LINK * Math.sqrt(v[i] * v[j]);
+  return moreThan(k, mu, [t / mu, 1]);
+}
 const safeOf = (c: Any) => c.sd ? c.safe : c[2];
 const bell = (z: number): number => {const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
 const Phi = (z: number) => z<-8?0:z>8?1:bell(z);
 const zOf = (p: number) => {let lo=-8,hi=8;for(let i=0;i<46;i++){const m=(lo+hi)/2;if(Phi(m)<p)lo=m;else hi=m}return(lo+hi)/2};
 const KIN = new WeakMap<object, Map<string, string[]>>();
 // deno-lint-ignore no-explicit-any
-export function carried(lines: Map<string, any[]>, k: string, sport: string, weights: Any, cut = 1): { p: number[]; money: number | null; from: number } | null {
-  const [base, who, l_] = k.split("|"), c = CARRY[sport]?.[/^total_/.test(base) ? "totals" : base], sides = lines.get(k)!, line = +l_; if (!c || l_ === "") return null;
+type Lines = Map<string, any[]>;
+type Moved = { p: number[]; money: number | null; from: number | string };
+function kinOf(lines: Lines, g: string): string[] {
+  let kin = KIN.get(lines); if (!kin) { KIN.set(lines, kin = new Map()); for (const q of lines.keys()) { const x = q.slice(0, q.lastIndexOf("|")); kin.has(x) ? kin.get(x)!.push(q) : kin.set(x, [q]); } }
+  return kin.get(g) || [];
+}
+const lineOf = (k: string) => +k.slice(k.lastIndexOf("|") + 1);
+export function carried(lines: Lines, k: string, sport: string, weights: Any, cut = 1, away = ""): Moved | null {
+  return k.endsWith("|") ? null : moved(lines, k, sport, weights, cut, away) || added(lines, k, sport, weights, cut);
+}
+function moved(lines: Lines, k: string, sport: string, weights: Any, cut: number, away: string): Moved | null {
+  const g = k.slice(0, k.lastIndexOf("|")), base = base_(k), c = CARRY[sport]?.[/^total_/.test(base) ? "totals" : base], sides = lines.get(k)!, line = lineOf(k), up = base === "spreads" ? away : "Over"; if (!c) return null;
   const bell = !Array.isArray(c), far = (x: number) => Math.abs(x - line); let a: { line: number; p: number; money: number | null } | null = null;
   if (!bell && line % 1 === 0) return null;
-  let kin = KIN.get(lines); if (!kin) { KIN.set(lines, kin = new Map()); for (const q of lines.keys()) { const g = q.slice(0, q.lastIndexOf("|")); kin.has(g) ? kin.get(g)!.push(q) : kin.set(g, [q]); } }
-  for (const q of kin.get(base + "|" + who) || []) {
-    const s = lines.get(q)!, x = +q.slice(q.lastIndexOf("|") + 1); if (q === k || s.length !== 2 || !bell && x % 1 === 0 || a && (far(x) - far(a.line) || x - a.line) >= 0) continue;
-    const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === "Over")]; if (p && p >= .25 && p <= .75) a = { line: x, p, money: f!.money };
+  for (const q of kinOf(lines, g)) {
+    const s = lines.get(q)!, x = lineOf(q); if (q === k || s.length !== 2 || !bell && x % 1 === 0 || a && (far(x) - far(a.line) || x - a.line) >= 0) continue;
+    const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === up)]; if (p && p >= .25 && p <= .75) a = { line: x, p, money: f!.money };
   }
   if (!a || far(a.line) > (bell ? c.sd : Math.max(1, a.line * (c[3] || 1)))) return null;
   const q = carry(a.line, a.p, line, c); if (!(q >= .1 && q <= .95)) return null;
-  return { p: sides.map((s) => Math.max(.001, (s.o.name === "Over" ? q : 1 - q) - cut * safeOf(c))), money: a.money, from: a.line };
+  return { p: sides.map((s) => Math.max(.001, (s.o.name === up ? q : 1 - q) - cut * safeOf(c))), money: a.money, from: a.line };
+}
+function added(lines: Lines, k: string, sport: string, weights: Any, cut: number): Moved | null {
+  const parts = COMBO[sport]?.[base_(k)], who = k.split("|")[1], line = lineOf(k); if (!parts || line % 1 === 0) return null;
+  const got: { mu: number; money: number | null }[] = [];
+  for (const part of parts) {
+    let a: { line: number; p: number; money: number | null } | null = null;
+    for (const q of kinOf(lines, part + "|" + who)) {
+      const s = lines.get(q)!, x = lineOf(q); if (s.length !== 2 || x % 1 === 0) continue;
+      const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === "Over")];
+      if (p && p >= .25 && p <= .75 && (!a || (Math.abs(p - .5) - Math.abs(a.p - .5) || x - a.line) < 0)) a = { line: x, p, money: f!.money };
+    }
+    if (!a) return null; got.push({ mu: averageFor(a.line, a.p, CARRY[sport][part]), money: a.money });
+  }
+  const q = comboOver(line, got.map((x) => x.mu), parts.map((x) => CARRY[sport][x])); if (!(q >= .1 && q <= .9)) return null;
+  return { p: lines.get(k)!.map((s) => Math.max(.001, (s.o.name === "Over" ? q : 1 - q) - cut * COMBO_SAFE)), money: got.every((x) => x.money! > 0) ? Math.min(...got.map((x) => x.money!)) : null,
+    from: parts.map((x) => x.slice(7)).join(", ").replace(/, (\w+)$/, " and $1") };
 }
 // Bets that beat the coach's own fair price, from one answer of the feed.
 // cfg.minMoney: an exchange price with less than this (US$) behind it doesn't count. cfg.all: every bookie that beats fair, not just the best.
@@ -314,7 +348,7 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
     const soccer = isSoccer(e);
     const lines = linesOf(e, (p) => now - Date.parse(p.read_at) <= STALE && !(least && EXCHANGES.includes(p.bookmaker) && !(p.liquidity?.stake >= least)), true);
     for (const [k, sides] of lines) {
-      const sf: { p: number[]; money: number | null; from?: number } | null = (sides.length > 1 ? sharpFair(sides, cfg.weights, ALT.has(e.sport)) : null) || carried(lines, k, e.sport, cfg.weights); if (!sf) continue;
+      const sf: { p: number[]; money: number | null; from?: number | string } | null = (sides.length > 1 ? sharpFair(sides, cfg.weights, ALT.has(e.sport)) : null) || carried(lines, k, e.sport, cfg.weights, 1, e.away); if (!sf) continue;
       const prob = sf.p, money = sf.money, player = !!sides[0].o.player, low = !(money! >= (player ? MONEY_MIN.small : MONEY_MIN.main));
       let crowd: number[] | null | undefined; // only worked out for a line with a price worth checking: bookies can lower an edge, never raise it
       sides.forEach((s, i) => {
@@ -329,7 +363,7 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
           const line = win ? (s.o.name === "Draw" ? "" : " to win") : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
           const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, at = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0]), link = at?.deep_link;
           const name = soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home;
-          const why = [sf.from != null ? `Worked out from the sharp price on ${sf.from}` : "", low ? (money ? "Only US$" + Math.round(money).toLocaleString("en-AU") + " can go on at the fair price" : "No word on how much money is behind the fair price") : "", crowd ? "" : "Too few other bookies to check this one against"].filter(Boolean);
+          const why = [sf.from != null ? `Worked out from ${typeof sf.from === "number" ? "the sharp price on " + sf.from : "their " + sf.from}` : "", low ? (money ? "Only US$" + Math.round(money).toLocaleString("en-AU") + " can go on at the fair price" : "No word on how much money is behind the fair price") : "", crowd ? "" : "Too few other bookies to check this one against"].filter(Boolean);
           out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, rank: rankOf(edge, start, now), book: hit[0], start, kind, stat: s.o.player ? k.split("|")[0] : "", same: [e.id, kind, s.o.player ? base_(k) : "", s.o.player || ""].join("|"),
             odds: hit[1], fair: 1 / p, thin: (crowd ? 0 : 1) + (low ? 1 : 0) + (sf.from != null ? 1 : 0), money, far: start - now > FAR_H * 3600000, least: least_, game: String(e.id),
             text: (stake: number, lowStake = 0) => `Bet ${stake ? "$" + stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)}${lowStake && lowStake < stake ? `, but only $${lowStake} there` : ""} (+${(edge * 100).toFixed(1)}%)${why.length ? "\n" + why.join(". ") + (stake ? ", so keep it small" : "") : ""}\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", ...(start - now > 6 * 864e5 ? { day: "numeric", month: "short" } as const : {}), hour: "numeric", minute: "2-digit" })}${start - now > FAR_H * 3600000 ? `\nYour stake is tied up for about ${Math.round((start - now) / 864e5)} days` : ""}${/^https:\/\//.test(link || "") ? "\n" + (at.link_type === "bet_slip" ? "In your slip: " : "Find it here: ") + link : ""}` });
@@ -448,14 +482,14 @@ async function closeNotes(key: string): Promise<void> {
     if (!isId(g.event)) continue;
     const close: Record<string, number> = {};
     try {
-      const marks = g.bases.flatMap((b) => b.startsWith("player_") ? [b, b + "_ou"] : /^total_(points|goals)$/.test(b) ? [b + "_ou"] : [b]).filter((b) => /^[a-z0-9_]{2,80}$/.test(b));
+      const marks = [...new Set(g.bases.flatMap((b) => [b, ...Object.values(COMBO).flatMap((c) => c[b] || [])]))].flatMap((b) => b.startsWith("player_") ? [b, b + "_ou"] : /^total_(points|goals)$/.test(b) ? [b + "_ou"] : [b]).filter((b) => /^[a-z0-9_]{2,80}$/.test(b));
       const res = await call(`events/${g.event}/closing?markets=${marks.join(",")}&bookmakers=pinnacle,kalshi,novig,${EXCHANGES.filter((b) => b !== "kalshi" && b !== "novig").join(",")}`, key), e = Array.isArray(res.data) ? res.data[0] : res.data;
       const lines = e && linesOf(e, (p) => !(EXCHANGES.includes(p.bookmaker) && !(p.liquidity?.stake >= NOTE.minMoney)));
       if (lines) for (const [k, sides] of lines) { const f = sharpFair(sides, NOTE.weights, ALT.has(e.sport)); if (f) sides.forEach((s, i) => close[`${k}:${s.o.name}`] = +(1 / f.p[i]).toFixed(4)); }
       // a bet whose fair price came from another line gets its closing price the same way
       const { data: open } = lines ? await admin.from("odds_finds").select("key").like("key", g.event + ":%").is("closed_at", null).limit(600) : { data: [] };
       for (const { key: full } of open || []) { const id = full.split(":").slice(1, -1).join(":"), at = id.lastIndexOf(":"), k = id.slice(0, at); if (id in close || lines!.has(k)) continue;
-        lines!.set(k, [{ o: { name: id.slice(at + 1) } } as Any]); const f = carried(lines!, k, e.sport, NOTE.weights, 0); lines!.delete(k); if (f) close[id] = +(1 / f.p[0]).toFixed(4); }
+        lines!.set(k, [{ o: { name: id.slice(at + 1) } } as Any]); const f = carried(lines!, k, e.sport, NOTE.weights, 0, e.away); lines!.delete(k); if (f) close[id] = +(1 / f.p[0]).toFixed(4); }
     } catch (e) { const m = e instanceof Error ? e.message : ""; console.error("closing", m); if (!/gone from the feed/.test(m)) continue; } // tried again later
     const { error: cErr } = await admin.rpc("odds_closed", { p_event: g.event, p_close: close }); if (cErr) console.error("odds closed", cErr.message);
   }
