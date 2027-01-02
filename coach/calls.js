@@ -65,7 +65,7 @@ const BS_DAYS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6',
 const BS_TIMES=Array.from({length:35},(_,i)=>{const m=360+i*30,h=Math.floor(m/60);return[String(h).padStart(2,'0')+':'+(m%60?'30':'00'),(h%12||12)+(m%60?':30':'')+(h<12?' am':' pm')];});
 const bsTimes=v=>BS_TIMES.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
 async function openBookSet(){
-  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',texts:false,coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:false,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:true,hours:{},off:[]}]};
+  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',texts:true,coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:false,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:true,hours:{},off:[]}]};
   _bs=JSON.parse(JSON.stringify({...d,...(_callSet||{})}));
   _callFeeds=[];drawBookSet();document.getElementById('bookmodal').classList.add('open');formOpened('bookmodal');
   const r=await bookCall({action:'coach_status'});if(!r.error&&_bs){_callFeeds=r.feeds||[];_callTg=r.telegram||[];_callTexts=!!r.texts;_bs.coaches.forEach((c,i)=>{drawFeed(i);drawTg(i);});drawTexts();}
