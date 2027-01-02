@@ -57,6 +57,8 @@ const PLAYERS: Record<string, string[]> = {
   nfl: ["player_touchdowns", "player_passing_yards", "player_rushing_yards", "player_receiving_yards", "player_receptions"],
   nhl: ["player_goals", "player_assists", "player_points", "player_shots_on_goal"],
 };
+// also read for messages and the record: their fair price comes from their parts (COMBO)
+const PAIRS: Record<string, string[]> = { nba: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists"] };
 const PLAYERS_PLUS: Record<string, string[]> = {
   nba: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists", "player_steals", "player_blocks"],
   nbl: ["player_points_assists", "player_points_rebounds", "player_rebounds_assists", "player_steals", "player_blocks"],
@@ -275,8 +277,9 @@ function sharpFair(sides: { px: Map<string, number>; max: Map<string, number> }[
 // How often an NFL game is won by 0, 1, 2, 3... points against a smooth bell: 3, 7, 10 and 14 stand out. 3,000 games since 2015, and then within
 // 1.4 points of Kalshi's own lines in 91 games it was not fitted on.
 const NFL_WIN = [.07,.4,.42,1.37,.44,.42,.7,.91,.48,.18,.59,.27,.26,.31,.84,.29,.45,.82,.57,.31,.64,.82,.47,.67,1.06,.79,.74,.69];
-const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
-  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}}};
+const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],player_steals:[1.09,1,.013,1,.15],player_blocks:[1.15,1,.016,1,.15],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
+  nfl:{player_touchdowns:[1,1,.009,1,.15],player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}},
+  nhl:{player_points:[1,1,.013,1,.15],player_assists:[1,1,.013,1,.15],player_goals:[1,1,.01,1,.15]}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam = (x: number) => { let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
 function betaInc(a: number, b: number, x: number): number { // the share of a beta curve below x
@@ -293,11 +296,11 @@ function winBy(L: number, mu: number, c: Any): number { let a=0,b=0;for(let m=-6
 export function carry(k0: number, p0: number, k1: number, c: Any): number { if(c.w){const id=k0+'|'+p0+'|w';let m=AVG.get(id);if(m==null){m=0;let lo=-40,hi=40;for(let i=0;i<24;i++){m=(lo+hi)/2;if(winBy(k0,m,c)<p0)lo=m;else hi=m}AVG.set(id,m)}return winBy(k1,m,c)}return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
 // Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
 // (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
-const LINK=.15,COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
+const LINK: Record<string, number> = {nba:.15,nhl:0},COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']},nhl:{player_points:['player_goals','player_assists']}},COMBO_SAFE=.02;
 const spread = (mu: number, c: number[]) => Math.max(c[0] * mu ** c[1], mu * 1.0005);
-function comboOver(k: number, mus: number[], cs: number[][]): number {
+function comboOver(k: number, mus: number[], cs: number[][], link: number): number {
   const v = mus.map((m, i) => spread(m, cs[i])), mu = mus.reduce((a, x) => a + x, 0); let t = v.reduce((a, x) => a + x, 0);
-  for (let i = 0; i < v.length; i++) for (let j = 0; j < i; j++) t += 2 * LINK * Math.sqrt(v[i] * v[j]);
+  for (let i = 0; i < v.length; i++) for (let j = 0; j < i; j++) t += 2 * link * Math.sqrt(v[i] * v[j]);
   return moreThan(k, mu, [t / mu, 1]);
 }
 const safeOf = (c: Any) => c.sd ? c.safe : c[2];
@@ -322,7 +325,7 @@ function moved(lines: Lines, k: string, sport: string, weights: Any, cut: number
   if (!bell && line % 1 === 0) return null;
   for (const q of kinOf(lines, g)) {
     const s = lines.get(q)!, x = lineOf(q); if (q === k || s.length !== 2 || !bell && x % 1 === 0 || a && (far(x) - far(a.line) || x - a.line) >= 0) continue;
-    const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === up)]; if (p && p >= .25 && p <= .75) a = { line: x, p, money: f!.money };
+    const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === up)]; if (p && p >= (c[4] || .25) && p <= .75) a = { line: x, p, money: f!.money };
   }
   if (!a || far(a.line) > (bell ? c.reach || c.sd : Math.max(1, a.line * (c[3] || 1)))) return null;
   const q = carry(a.line, a.p, line, c); if (!(q >= .1 && q <= .95)) return null;
@@ -336,11 +339,11 @@ function added(lines: Lines, k: string, sport: string, weights: Any, cut: number
     for (const q of kinOf(lines, part + "|" + who)) {
       const s = lines.get(q)!, x = lineOf(q); if (s.length !== 2 || x % 1 === 0) continue;
       const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === "Over")];
-      if (p && p >= .25 && p <= .75 && (!a || (Math.abs(p - .5) - Math.abs(a.p - .5) || x - a.line) < 0)) a = { line: x, p, money: f!.money };
+      if (p && p >= (CARRY[sport][part][4] || .25) && p <= .75 && (!a || (Math.abs(p - .5) - Math.abs(a.p - .5) || x - a.line) < 0)) a = { line: x, p, money: f!.money };
     }
     if (!a) return null; got.push({ mu: averageFor(a.line, a.p, CARRY[sport][part]), money: a.money });
   }
-  const q = comboOver(line, got.map((x) => x.mu), parts.map((x) => CARRY[sport][x])); if (!(q >= .1 && q <= .9)) return null;
+  const q = comboOver(line, got.map((x) => x.mu), parts.map((x) => CARRY[sport][x]), LINK[sport]); if (!(q >= .1 && q <= .9)) return null;
   return { p: lines.get(k)!.map((s) => Math.max(.001, (s.o.name === "Over" ? q : 1 - q) - cut * COMBO_SAFE)), money: got.every((x) => x.money! > 0) ? Math.min(...got.map((x) => x.money!)) : null,
     from: parts.map((x) => x.slice(7)).join(", ").replace(/, (\w+)$/, " and $1") };
 }
@@ -425,6 +428,12 @@ async function takeSamples(key: string): Promise<void> {
     await admin.from("odds_samples").insert({ name: "free:" + ask.free, body });
     return;
   }
+  // { markets: true } saves the list of every market the feed has for each sport, which costs no credits
+  if (ask.markets === true) {
+    const { data: took } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
+    if (took?.length) for (const sport of Object.keys(MARKETS)) await admin.from("odds_samples").insert({ name: "markets:" + sport, body: await call(`markets?sport=${sport}`, key).catch((e: Any) => ({ error: String(e?.message || e) })) });
+    return;
+  }
   if (!isStarter(p) || p.unlock || !(Number(p.credits_remaining) > 20000)) return;
   const { data: mine } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
   if (!mine?.length) return; // another run took it
@@ -459,7 +468,7 @@ async function readAhead(sport: string, hours: number, most: number, players: bo
   if (!players || !PLAYERS[sport]) return;
   const up = (e: Any) => (e.markets || []).some((m: Any) => (m.outcomes || []).some((o: Any) => (o.prices || []).some((p: Any) => p.bookmaker !== "pinnacle" && !EXCHANGES.includes(p.bookmaker))));
   const ids = (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > now && Date.parse(e.commence_time) < now + hours * 3600000 && up(e)).sort((a: Any, b: Any) => Date.parse(a.commence_time) - Date.parse(b.commence_time)).slice(0, most).map((e: Any) => e.id);
-  for (let i = 0; i < ids.length; i += 6) await use(await call(`sports/${sport}/odds?markets=${PLAYERS[sport].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${ids.slice(i, i + 6).join(",")}&bookmakers=${BOOKS}${links}`, key));
+  for (let i = 0; i < ids.length; i += 6) await use(await call(`sports/${sport}/odds?markets=${[...PLAYERS[sport], ...(PAIRS[sport] || [])].flatMap((k) => [k, k + "_ou"]).join(",")}&event_ids=${ids.slice(i, i + 6).join(",")}&bookmakers=${BOOKS}${links}`, key));
 }
 const NEAR_H = 24, NEAR_GAMES = 12, FAR_GAMES = 30;
 // On the paid plan only, the schedule can read every sport once an hour just to keep the record going: the next day each time, and the whole

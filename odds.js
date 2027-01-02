@@ -58,19 +58,21 @@ function direct(line,weights,at){
 // ── THE SAME BET ON ANOTHER LINE ── Pinnacle prices one line for a player, and bookies price ten (20+, 25+, Over 5.5 and 6.5). The fair chance
 // on one line says what it is on the next, because how far results spread around the average is known for each kind of bet. Measured on Kalshi's
 // prices before games and the results, November 2026 to January 2027, 40,000 pairs of lines: within 1.2 to 2 points in later games it was not
-// fitted on. [a, b, safe, reach]: variance = a x average^b. reach is how far it goes, as a share of the line. safe is how far off it can be, and it is taken off both sides, so an edge has to be bigger
+// fitted on. [a, b, safe, reach, low]: variance = a x average^b. reach is how far it goes, as a share of the line. low is the
+// smallest chance a sharp line may have to be used, .25 unless said: most NHL players score less often than that. safe is how far off it can be, and it is taken off both sides, so an edge has to be bigger
 // than the doubt. {sd}: a game total or a handicap, which spread like a bell.
 // How often an NFL game is won by 0, 1, 2, 3... points against a smooth bell: 3, 7, 10 and 14 stand out. 3,000 games since 2015, and then within
 // 1.4 points of Kalshi's own lines in 91 games it was not fitted on.
 const NFL_WIN=[.07,.4,.42,1.37,.44,.42,.7,.91,.48,.18,.59,.27,.26,.31,.84,.29,.45,.82,.57,.31,.64,.82,.47,.67,1.06,.79,.74,.69];
-const CARRY={nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
-  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}}};
+const CARRY={nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],player_steals:[1.09,1,.013,1,.15],player_blocks:[1.15,1,.016,1,.15],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
+  nfl:{player_touchdowns:[1,1,.009,1,.15],player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}},
+  nhl:{player_points:[1,1,.013,1,.15],player_assists:[1,1,.013,1,.15],player_goals:[1,1,.01,1,.15]}};
 // Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
 // (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
-const LINK=.15,COMBO={nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
+const LINK={nba:.15,nhl:0},COMBO={nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']},nhl:{player_points:['player_goals','player_assists']}},COMBO_SAFE=.02;
 const KIN=new WeakMap(),kin=(lines,c,up='Over')=>{if(c&&lines&&lines.length>1)for(const l of lines)KIN.set(l,{lines,c,up})};
 // every line of one bet has to know the others. Called for prices fresh from the feed and for ones kept on the device
-const kinOf=(events,sport)=>{const c=CARRY[sport];if(c)for(const g of events){for(const k in g.players||{})if(c[k])for(const p in g.players[k])kin(g.players[k][p],c[k]);for(const k in COMBO[sport]||{})for(const p in g.players&&g.players[k]||{}){const ps=COMBO[sport][k].map(x=>(g.players[x]||{})[p]);if(ps.every(Boolean))for(const l of g.players[k][p])PARTS.set(l,{ps,cs:COMBO[sport][k].map(x=>c[x]),name:COMBO[sport][k].map(x=>x.slice(7)).join(', ').replace(/, (\w+)$/,' and $1')})}kin(g.markets&&g.markets.totals,c.totals);kin(g.markets&&g.markets.spreads,c.spreads,g.away)}};
+const kinOf=(events,sport)=>{const c=CARRY[sport];if(c)for(const g of events){for(const k in g.players||{})if(c[k])for(const p in g.players[k])kin(g.players[k][p],c[k]);for(const k in COMBO[sport]||{})for(const p in g.players&&g.players[k]||{}){const ps=COMBO[sport][k].map(x=>(g.players[x]||{})[p]);if(ps.every(Boolean))for(const l of g.players[k][p])PARTS.set(l,{ps,link:LINK[sport],cs:COMBO[sport][k].map(x=>c[x]),name:COMBO[sport][k].map(x=>x.slice(7)).join(', ').replace(/, (\w+)$/,' and $1')})}kin(g.markets&&g.markets.totals,c.totals);kin(g.markets&&g.markets.spreads,c.spreads,g.away)}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam=x=>{let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
 function betaInc(a,b,x){ // the share of a beta curve below x
@@ -86,28 +88,28 @@ function averageFor(k,p,c){const id=k+'|'+p+'|'+c[0],h=AVG.get(id);if(h)return h
 function winBy(L,mu,c){let a=0,b=0;for(let m=-60;m<=60;m++){const q=Math.exp(-((m-mu)**2)/2/c.sd/c.sd)*(c.w[Math.abs(m)]||1);if(m>L)a+=q;else if(m<L)b+=q}return a/(a+b)}
 function carry(k0,p0,k1,c){if(c.w){const id=k0+'|'+p0+'|w';let m=AVG.get(id);if(m==null){let lo=-40,hi=40;for(let i=0;i<24;i++){m=(lo+hi)/2;if(winBy(k0,m,c)<p0)lo=m;else hi=m}AVG.set(id,m)}return winBy(k1,m,c)}return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
 const spread=(mu,c)=>Math.max(c[0]*mu**c[1],mu*1.0005);
-function comboOver(k,mus,cs){const v=mus.map((m,i)=>spread(m,cs[i])),mu=mus.reduce((a,x)=>a+x,0);let t=v.reduce((a,x)=>a+x,0);for(let i=0;i<v.length;i++)for(let j=0;j<i;j++)t+=2*LINK*Math.sqrt(v[i]*v[j]);return moreThan(k,mu,[t/mu,1])}
+function comboOver(k,mus,cs,link){const v=mus.map((m,i)=>spread(m,cs[i])),mu=mus.reduce((a,x)=>a+x,0);let t=v.reduce((a,x)=>a+x,0);for(let i=0;i<v.length;i++)for(let j=0;j<i;j++)t+=2*link*Math.sqrt(v[i]*v[j]);return moreThan(k,mu,[t/mu,1])}
 // the line a fair price came from, as this team would say it: -3.5 for one side is +3.5 for the other
 const fromOf=(l,mk,g,sd)=>mk!=='spreads'?l:(l=>(l>0?'+':'')+l)(sd.name===g.away?0-l:l);
 const safeOf=c=>c.sd?c.safe:c[2];
 const PARTS=new WeakMap(),meanM=new WeakMap();
 // the sharp lines of one bet that a price can be moved from, worked out once for each set of prices
 const sharpM=new WeakMap();
-function sharpLines(lines,up,whole,weights,key,at){
+function sharpLines(lines,up,whole,low,weights,key,at){
   const had=sharpM.get(lines);if(had&&had.key===key)return had.r;const r=[];
-  for(const l of lines){if(l.sides.length!==2||!whole&&l.line%1===0)continue;const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name===up)];if(p>=.25&&p<=.75)r.push({l,b,p})}
+  for(const l of lines){if(l.sides.length!==2||!whole&&l.line%1===0)continue;const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name===up)];if(p>=(low||.25)&&p<=.75)r.push({l,b,p})}
   sharpM.set(lines,{key,r});return r;
 }
 // a player's average for one stat, from the sharp line closest to even
 function meanOf(lines,c,weights,key,at){
   const had=meanM.get(lines);if(had&&had.key===key)return had.r;let a=null;
-  for(const x of sharpLines(lines,'Over',false,weights,key,at))if(!a||(Math.abs(x.p-.5)-Math.abs(a.p-.5)||x.l.line-a.l.line)<0)a=x;
+  for(const x of sharpLines(lines,'Over',false,c[4],weights,key,at))if(!a||(Math.abs(x.p-.5)-Math.abs(a.p-.5)||x.l.line-a.l.line)<0)a=x;
   const r=a?{mu:averageFor(a.l.line,a.p,c),l:a.l,used:a.b.used}:null;meanM.set(lines,{key,r});return r;
 }
 function added(ln,weights,key,at){
   const k=PARTS.get(ln);if(!k||ln.line%1===0||!/^(Over|Under)$/.test(ln.sides[0].name))return null;
   const ms=k.ps.map((l,i)=>meanOf(l,k.cs[i],weights,key,at));if(!ms.every(Boolean))return null;
-  const q=comboOver(ln.line,ms.map(x=>x.mu),k.cs);if(!(q>=.1&&q<=.9))return null;
+  const q=comboOver(ln.line,ms.map(x=>x.mu),k.cs,k.link);if(!(q>=.1&&q<=.9))return null;
   return{probs:ln.sides.map(x=>Math.max(.001,(x.name==='Over'?q:1-q)-COMBO_SAFE)),used:[...new Set(ms.flatMap(x=>x.used))],from:{line:k.name,parts:ms}};
 }
 const carriedM=new WeakMap();
@@ -118,7 +120,7 @@ function carried(ln,weights,at){
 // up: the side that gets less likely as the line goes up. For a handicap the line is the home team's, so that is the away team
 function moved(ln,weights,key,at){
   const k=KIN.get(ln);if(!k||k.up==='Over'&&!/^(Over|Under)$/.test(ln.sides[0].name)||!k.c.sd&&ln.line%1===0)return null;
-  const far=x=>Math.abs(x.l.line-ln.line);let a=null;for(const x of sharpLines(k.lines,k.up,!!k.c.sd,weights,key,at))if(x.l!==ln&&(!a||(far(x)-far(a)||x.l.line-a.l.line)<0))a=x;
+  const far=x=>Math.abs(x.l.line-ln.line);let a=null;for(const x of sharpLines(k.lines,k.up,!!k.c.sd,k.c[4],weights,key,at))if(x.l!==ln&&(!a||(far(x)-far(a)||x.l.line-a.l.line)<0))a=x;
   let r=null;if(a&&(k.c.sd?Math.abs(a.l.line-ln.line)<=(k.c.reach||k.c.sd):Math.abs(a.l.line-ln.line)<=Math.max(1,a.l.line*(k.c[3]||1)))){
     const q=carry(a.l.line,a.p,ln.line,k.c),s=safeOf(k.c);if(q>=.1&&q<=.95)r={probs:ln.sides.map(x=>Math.max(.001,(x.name===k.up?q:1-q)-s)),used:a.b.used,from:a.l}}
   return r;
