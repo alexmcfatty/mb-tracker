@@ -1393,7 +1393,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const ageOf=x=>{const q=pulled[x.sp];if(!q)return 99;const p=x.mk==='players'?q.props[x.gid]:null;return p?(Date.now()-p.t)/60000:x.mk==='players'?99:(Date.now()-q.t)/60000};
   const acctPick=(l,ch)=>{const a=accts(l.b);return a.length>1?`<label class="od-fl">Account<select data-one="acc">${a.map(x=>`<option value="${esc(x.id)}"${x.id===l.acc?' selected':''}>${esc(x.name)}, ${whole(Math.max(0,x.free))} free</option>`).join('')}</select></label>`:''};
   function oneOffer(x,i){
-    const l=x.legs[i],cur=legNow(l)||{},arb=x.w==='arbs',second=arb&&i===1,win=arb?(second?oneGain(x,1,l.p,l.s):x.gain):0,age=cur.at?realAge(cur):0,link=cur.link,word=!link?'I\'m placing it now':cur.lt==='bet_slip'?'Place it at '+bookName(l.b):'Open '+bookName(l.b);
+    const l=x.legs[i],cur=legNow(l)||{},arb=x.w==='arbs',second=arb&&i===1,win=arb?(second?oneGain(x,1,l.p,l.s):x.gain):0,age=cur.at?realAge(cur):0,link=cur.link,word=!link&&!host.demo?'I\'m placing it now':cur.lt==='bet_slip'||host.demo?'Place it at '+bookName(l.b):'Open '+bookName(l.b);
     const why=x.cut==='limit'?'Kept to what this bookie last let you have.':x.cut==='money'?'Kept to the money you have there.':x.thin?'Few bookies to compare it with, so the stake is halved.':'';
     const attrs=`class="od-btn main od-1go" data-act="onego"`;
     return`<article class="od-card od-one"><div class="od-top"><div class="od-val"><small>${arb?second?'Side 2 of 2':'Arb, side 1 of 2':'Bet'} at ${esc(bookName(l.b))}</small><span class="od-big">${stk(l.s)}</span></div>${priced(l.b,l.p)}</div>
@@ -1401,7 +1401,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <p class="od-1f">${second?(win>=0?`Locks in <b class="g">${cash(win)}</b> whoever wins. Don't go under <b>${l.least.toFixed(2)}</b>.`:`The price moved, so this now costs <b>${cash(-win)}</b> whoever wins. Without it you have one side on by itself.`):arb?`Makes <b class="g">${cash(win)}</b> whoever wins. Then ${stk(x.legs[1].s)} at ${esc(bookName(x.legs[1].b))}.`:`Good down to <b>${l.least.toFixed(2)}</b>. ${pct(x.e)} edge.`}${why&&!second?' '+why:''}</p>
       ${age>5?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>This price was read ${mins(age)} ago. Make sure the slip says ${l.least.toFixed(2)} or better.</span></p>`:''}
       ${link?`<a ${attrs} href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ic('out')}${esc(word)}</a>`:`<button type="button" ${attrs}>${esc(word)}</button>`}
-      <p class="od-mut od-1c">${link?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}Your stake is copied when you tap.</p>
+      <p class="od-mut od-1c">${link||host.demo?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}Your stake is copied when you tap.</p>
       ${second?oneSwaps(x):`<button type="button" class="od-btn" data-act="oneskip">Skip</button>`}</article>`;
   }
   // other bookies for the second side, if the first choice has gone
