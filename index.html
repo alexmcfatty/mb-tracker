@@ -2103,8 +2103,10 @@ async function oneBonusBack(ids){
   if(!n){toast('That bonus already has a result, so change it in Bonuses','warn');return false}
   ss(K.bonuses,bonuses);renderBonuses();return true;
 }
+// Laid as well, under Bonuses: its result has to go in there, where the Betfair balance is settled too
+const oneLaid=b=>!!(b.backOdds||b.layOdds||b.layStake);
 const oneWaiting=()=>[...oneBets().filter(b=>b.result==='Pending').map(b=>({id:b.id,book:b.feed.b,name:b.feed.x||b.notes,stake:b.stake,odds:b.fixedOdds,start:b.feed.s,ref:b.feed})),
-  ...peek(K.bonuses,[]).filter(b=>b.feed&&!b.deleted&&b.result==='Pending').map(b=>({id:b.id,bonus:1,book:b.feed.b,name:b.feed.x||'',stake:+b.bonusAmount||0,odds:b.fixedOdds||1,start:b.feed.s,ref:b.feed}))];
+  ...peek(K.bonuses,[]).filter(b=>b.feed&&!b.deleted&&b.result==='Pending'&&!oneLaid(b)).map(b=>({id:b.id,bonus:1,book:b.feed.b,name:b.feed.x||'',stake:+b.bonusAmount||0,odds:b.fixedOdds||1,start:b.feed.s,ref:b.feed}))];
 const oneCuts=()=>oneBets().filter(b=>b.feed.cut).map(b=>({book:b.feed.b,mk:b.feed.k,took:b.stake,at:Date.parse(b.createdAt)}));
 // c is how far each finished value bet beat the fair closing price, in %. week is what value bets made in the last 7 days
 function oneRecord(){const v=oneBets().filter(b=>b.feed.w==='value'&&b.result!=='Pending'),c=v.filter(b=>typeof b.feed.c==='number').slice(-200),from=Date.now()-7*864e5;
@@ -2124,7 +2126,7 @@ async function oneSettle(list){
   if(done.length){ss(K.bets,bets);done.forEach(b=>applyBetPnlToBalance(b,1))}
   // bonus bets: the same steps as Win and Loss under Bonuses. A refunded one goes back to unused
   const bonuses=ls(K.bonuses,[]);let nb=0;
-  for(const r of list){const b=bonuses.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result)||r.result==='Win'&&!(b.fixedOdds>1))continue;
+  for(const r of list){const b=bonuses.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||oneLaid(b)||!['Win','Loss','Void'].includes(r.result)||r.result==='Win'&&!(b.fixedOdds>1))continue;
     if(r.result==='Void'){b.fixedOdds=null;b.bsp=null;b.feed=null}else{b.settledAt=settledNow(b);b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c}}
     b.updatedAt=now();if(r.result!=='Void')applyBonusWin(b);nb++}
   if(nb){ss(K.bonuses,bonuses);renderBonuses()}
