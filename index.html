@@ -2035,7 +2035,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=39';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=40';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2050,7 +2050,7 @@ function renderOdds(){
     // what is in each account, and how much of it is on bets not settled yet. Read only
     money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
       return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
-    bonuses:()=>_oneTap?oneBonuses():[],bonusUse:oneBonusUse,bonusBack:oneBonusBack,goNow:()=>{const x=_goNow;_goNow=false;return x},
+    bonuses:()=>_oneTap?oneBonuses():[],bonusUse:oneBonusUse,bonusBack:oneBonusBack,promos:()=>ls(K.promos,[]).map(p=>({id:p.id,name:p.name})),goNow:()=>{const x=_goNow;_goNow=false;return x},
     one:()=>_oneTap,save:oneSave,unsave:oneUnsave,settle:oneSettle,waiting:oneWaiting,cuts:oneCuts,record:oneRecord,
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
@@ -2072,9 +2072,10 @@ function oneSave(b){
   if(!navigator.onLine){toast('No internet, so it is not logged yet. Try again in a moment.','warn');return null}
   const mine=ls(K.bookies,[]).filter(x=>x.active),bk=mine.find(x=>x.id===b.acc)||(m=>m.length===1?m[0]:null)(mine.filter(x=>startOdds.sameBook(x.name,b.book)));
   if(!bk){toast('Add '+startOdds.bookName(b.book)+' to your bookies first','warn');return null}
-  const bad=badNumbers(b.stake,b.odds,b.fair,true);if(bad){toast(bad,'warn');return null}
+  const promo=b.promo?ls(K.promos,[]).find(p=>p.id===b.promo):null;if(b.promo&&!promo){toast('That promo type is gone from your tracker. Set the offer up again','warn');return null}
+  const bad=badNumbers(b.stake,b.odds,promo?null:b.fair,true);if(bad){toast(bad,'warn');return null}
   const sport=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
-  const bet={id:uid(),date:today(),bookieId:bk.id,promoId:null,nonPromoType:sport?sport.name:'Sports',betCategory:'non-promo',stake:b.stake,fixedOdds:b.odds,bsp:b.fair,result:'Pending',notes:b.note,feed:b.ref,createdAt:now(),updatedAt:now()};
+  const bet={id:uid(),date:today(),bookieId:bk.id,promoId:promo?promo.id:null,nonPromoType:promo?null:sport?sport.name:'Sports',betCategory:promo?'promo':'non-promo',stake:b.stake,fixedOdds:b.odds,bsp:promo?null:b.fair,result:'Pending',notes:b.note,feed:b.ref,createdAt:now(),updatedAt:now()};
   const bets=ls(K.bets,[]);bets.push(bet);ss(K.bets,bets);
   renderTodayBets();renderPendingBets();return bet.id;
 }
@@ -2121,15 +2122,17 @@ async function oneSettle(list){
   if(!navigator.onLine){toast('No internet, so no results were saved','warn');return false}
   if(!await oneFresh()){toast("Couldn't check your other devices, so no results were saved. Try again",'warn');return false}
   const bets=ls(K.bets,[]),done=[];
-  for(const r of list){const b=bets.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result))continue;
+  for(const r of list){const b=bets.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void',...(b.betCategory==='promo'?['Bonus']:[])].includes(r.result))continue;
     b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c};b.updatedAt=now();done.push(b)}
   if(done.length){ss(K.bets,bets);done.forEach(b=>applyBetPnlToBalance(b,1))}
   // bonus bets: the same steps as Win and Loss under Bonuses. A refunded one goes back to unused
-  const bonuses=ls(K.bonuses,[]);let nb=0;
+  const bonuses=ls(K.bonuses,[]);let nb=0,made=0;
+  // a free hit that lost gives its bonus bet, the same as pressing Bonus on the bet
+  for(const b of done)if(b.result==='Bonus'&&!bonuses.some(x=>x.parentBetId===b.id&&!x.deleted)){bonuses.push({id:uid(),parentBetId:b.id,bookieId:b.bookieId,bonusAmount:b.stake,fixedOdds:null,bsp:null,result:'Pending',sourceType:'promo',bonusType:'Horses',createdAt:now(),updatedAt:now()});made++}
   for(const r of list){const b=bonuses.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||oneLaid(b)||!['Win','Loss','Void'].includes(r.result)||r.result==='Win'&&!(b.fixedOdds>1))continue;
     if(r.result==='Void'){b.fixedOdds=null;b.bsp=null;b.feed=null}else{b.settledAt=settledNow(b);b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c}}
     b.updatedAt=now();if(r.result!=='Void')applyBonusWin(b);nb++}
-  if(nb){ss(K.bonuses,bonuses);renderBonuses()}
+  if(nb||made){ss(K.bonuses,bonuses);renderBonuses()}
   renderTodayBets();renderPendingBets();return done.length+nb;
 }
 // Opens the Odds tab right on Bet now, from anywhere in the app
