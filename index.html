@@ -3091,7 +3091,7 @@ function renderPcardActions(b,btOpts){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <input class="inp-sm" type="number" id="lf-bodds-${esc(bid)}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.backOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','bodds')">
         <input class="inp-sm" type="number" id="lf-lodds-${esc(bid)}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.layOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lodds')">
-        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
+        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake||b.layOdds?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
         <span id="lf-out-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3139,28 +3139,28 @@ function calcInlineLay(id){
 // 'yes' keeps the stake the card shows. 'no' (the lay was missed or never matched) saves no lay, so a win counts the full bookie profit.
 let _layAsk=null;
 function askLay(id,result,stake){
-  _layAsk={id,result,from:document.activeElement};
+  _layAsk={id,result,stake,from:document.activeElement};
   document.getElementById('lay-ask-yes').textContent='Yes, I laid '+fmt$(stake);
   document.getElementById('lay-ask-modal').classList.add('open');document.getElementById('lay-ask-back').focus({preventScroll:true});
 }
 function layAnswer(ans){
   const a=_layAsk;_layAsk=null;document.getElementById('lay-ask-modal').classList.remove('open');
   if(a&&a.from&&a.from.isConnected)a.from.focus();
-  if(a&&ans)resolveLayBonus(a.id,a.result,ans);
+  if(a&&ans)resolveLayBonus(a.id,a.result,ans==='yes'?a.stake:0);
 }
-function resolveLayBonus(id,result,ans){
+// laid: the answer to the question above. It wins over the box, which the card fills in again by itself whenever the list redraws
+function resolveLayBonus(id,result,laid){
   const backOdds=parseFloat(document.getElementById('lf-bodds-'+id)?.value)||0;
   const layOdds=parseFloat(document.getElementById('lf-lodds-'+id)?.value)||0;
-  let layStake=parseFloat(document.getElementById('lf-lstake-'+id)?.value)||0;
+  const layStake=laid!==undefined?laid:parseFloat(document.getElementById('lf-lstake-'+id)?.value)||0;
   if(!layOdds){toast('Enter lay odds first','warn');return}
   if(!backOdds){toast('Enter back odds first','warn');return}
-  if(!(layStake>0)){
+  if(laid===undefined&&!(layStake>0)){
     const shown=backOdds>1&&layOdds>1?Math.round((peek(K.bonuses,[]).find(x=>x.id===id)||{}).bonusAmount*(backOdds-1)/(layOdds-0.10)*100)/100:0;
-    if(ans!=='yes'&&ans!=='no'){askLay(id,result,shown);return}
-    layStake=ans==='yes'?shown:0;
+    askLay(id,result,shown);return;
   }
   const convPct=backOdds?(backOdds-1)*0.90/(layOdds-0.10)*100:0;
-  if(layStake>0&&backOdds&&convPct<70){if(!sure('Conversion is below 70%. Log it anyway?','Log it',()=>resolveLayBonus(id,result,ans)))return}
+  if(layStake>0&&backOdds&&convPct<70){if(!sure('Conversion is below 70%. Log it anyway?','Log it',()=>resolveLayBonus(id,result,laid)))return}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(bonusGone(b))return;
   if(b){
     if(backOdds)b.backOdds=backOdds;
