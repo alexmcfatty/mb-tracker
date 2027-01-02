@@ -59,7 +59,20 @@ function logged(x,day){
   return peek(K.bets,[]).filter(b=>!b.deleted&&b.date===day&&want.has(bk.get(b.bookieId))&&(x.m==='hk'?b.betCategory==='non-promo'&&/^hk/i.test(b.nonPromoType||''):b.betCategory==='promo'&&re.test(pr.get(b.promoId)||''))).length;
 }
 const SURE={yes:['Confirmed',''],usual:['Usually runs',''],check:['Might not be on','q'],you:['','']};
-const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>`<span${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}</span>`).join('')}</div>`:''};
+// A bookie's chip opens Log Bet with that bookie, the promo and the usual stake already in. Nothing is saved until a result is pressed there
+const acct=p=>peek(K.bookies,[]).find(b=>b.active&&flat(b.name)===flat(p[1])+flat(p[0]));
+function fill(x,p){
+  const k=acct(p);if(!k)return showTab('logbet');
+  const hk=x.m==='hk',re=new RegExp(x.m||'.','i'),types=peek(hk?K.npt:K.promos,[]),ok=new Map(types.filter(t=>hk?/^hk/i.test(t.name):re.test(t.name)).map(t=>[t.id,t.name])),key=hk?'nonPromoType':'promoId';
+  const used=peek(K.bets,[]).filter(b=>!b.deleted&&b.betCategory===(hk?'non-promo':'promo')&&(ok.has(b[key])||hk&&/^hk/i.test(b[key]||''))),here=used.filter(b=>b.bookieId===k.id),n={};
+  (here.length?here:used).slice(-60).forEach(b=>{const t=ok.get(b[key])||b[key];n[t]=(n[t]||0)+1});
+  const type=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||[...ok.values()][0]||'',last=here[here.length-1],v=i=>(document.getElementById(i)||{}).value,took=document.querySelector('#dp-a.yes');
+  showTab('logbet');setBetCat(hk?'non-promo':'promo');const put=(i,y)=>{document.getElementById(i).value=y};
+  put('f-bookie',k.alias||k.name);put(hk?'f-nonpromo-type':'f-promo',type);put('f-stake',hk?'':took&&v('dp-s')||last&&last.stake||(String(x.stake).match(/\$(\d+)/)||[])[1]||'');put('f-odds',took?v('dp-o'):'');put('f-bsp','');
+  updateKellyDisplay();updateEVPreview();if(typeof drawGoodBet==='function')drawGoodBet();
+  toast('Filled in for '+(k.alias||k.name)+'. Check it, add the odds, then press Pending.','info');
+}
+const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>{const t=x.m&&acct(p)?'button':'span';return`<${t}${t==='button'?` type="button" data-fill="${e(x.id+'|'+p[0]+'|'+p[1])}" title="Log a bet here"`:''}${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}${t==='button'?'<i>Log</i>':''}</${t}>`}).join('')}</div>`:''};
 const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
 const worth=x=>x.worthTxt||(x.likely?'about '+usd(x.likely)+' on average'+(x.n>1&&x.id!=='odds'?', $'+(x.worth%1?x.worth.toFixed(2):x.worth)+' a bet':''):'');
 function row(x,i,m,day){
@@ -86,6 +99,7 @@ const left=()=>{const d=days.find(x=>x.day===today());return d?stepsOf(d).filter
 const set=(id,v)=>{const t=ticks[cur]=ticks[cur]||{m:{}};t.m={...t.m};v?t.m[id]=v:delete t.m[id];t.w=1;keep();send(cur)};
 function tap(ev){
   const b=ev.target.closest('button');if(!b)return;const D=b.dataset;
+  if(D.fill){const f=D.fill.split('|'),d=days.find(x=>x.day===cur);closeNext();fill(d.plan.steps.find(x=>x.id===f[0]),f.slice(1));return}
   if(D.go==='log'){showTab('logbet');return}
   if(D.go==='bonus'){showTab('bonuses');return}
   if(D.go==='odds'){openOdds();return}
@@ -111,6 +125,7 @@ ${then.length>(x?0:1)?`<ol class="dp-then">${then.slice(x?0:1,x?3:4).map(line).j
 function press(ev){
   const b=ev.target.closest('button');if(!b)return;const D=b.dataset,w=work();if(!w)return;
   if(D.all){openNext();return}
+  if(D.fill){const f=D.fill.split('|');fill(w.d.plan.steps.find(x=>x.id===f[0]),f.slice(1));return}
   if(D.kind){document.querySelectorAll('#dp-check [data-kind]').forEach(k=>k.setAttribute('aria-pressed',k===b));answer();return}
   if(D.go){if(D.go==='odds')openOdds();else showTab(D.go==='bonus'?'bonuses':'logbet');return}
   if(D.flip){const was=cur;cur=w.d.day;set(D.flip,marks(cur)[D.flip]===2?0:2);cur=was}
@@ -150,7 +165,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dp-row{display:flex;gap:12px;padding:15px 0;border-top:1px solid var(--line)}.dp-tick{flex:0 0 44px;height:44px;border:2px solid var(--tx4);border-radius:50%;background:none;color:var(--tx);font-size:16px;font-weight:800}
 .dp-s1 .dp-tick{background:#15803d;border-color:#15803d;color:#fff}.dp-s1 .dp-in>b,.dp-s2 .dp-in>b{color:var(--tx3)}.dp-s1 .dp-in>b{text-decoration:line-through}
 .dp-in{flex:1;min-width:0;overflow-wrap:anywhere}.dp-in>small{display:block;font-size:13px;font-weight:600;color:var(--tx3)}.dp-in>b{display:block;font-size:17px;line-height:1.3;color:var(--tx)}.dp-in p{margin:0 0 7px;font-size:14px;line-height:1.5;color:var(--tx2)}.dp-in .dp-k{font-size:15px;font-weight:700;color:var(--tx)}.dp-in .dp-why{color:var(--tx3)}
-.dp-ph{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.dp-ph span{padding:4px 10px;border-radius:9px;background:var(--soft2);color:var(--tx2);font-size:13px}.dp-ph b{color:var(--tx)}
+.dp-ph{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.dp-ph span,.dp-ph button{padding:4px 10px;border-radius:9px;background:var(--soft2);color:var(--tx2);font-size:13px}.dp-ph b{color:var(--tx)}.dp-ph button{min-height:44px;padding:4px 12px;border:0;font-size:14px;display:inline-flex;align-items:center;gap:5px}.dp-ph i{font-style:normal;font-weight:700;color:var(--tx);border-left:1px solid var(--tx4);padding-left:8px;margin-left:3px}
 .dp-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.dp-tags span{padding:3px 10px;border-radius:99px;background:#22b86626;color:#22b866;font-weight:700}body.light .dp-tags span{color:#12783f}.dp-tags .q,body.light .dp-tags .q{background:#e0a10026;color:var(--tx)}.dp-tags em{font-style:normal;color:var(--tx3)}
 .dp-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.dp-act .btn{width:auto;min-height:44px;padding:10px 16px;border-radius:99px}
 .dp details{border-top:1px solid var(--line)}.dp summary{padding:14px 0;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer}.dp details p,.dp li,.dp-foot{font-size:13.5px;line-height:1.5;color:var(--tx3)}.dp ul{margin:0 0 12px;padding-left:20px}.dp table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}.dp td{padding:8px 8px 8px 0;border-top:1px solid var(--line);color:var(--tx2)}.dp-foot{margin:12px 0 0}
