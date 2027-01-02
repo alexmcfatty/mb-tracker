@@ -74,7 +74,11 @@ language sql stable set search_path = '' as $$
     'ahead', coalesce((select jsonb_agg(a) from (
       select sport, kind, bucket, count(*) bets, count(distinct split_part(key, ':', 1)) games, round(sum(price / fair - 1)::numeric, 4) seen,
         round(sum(price / close_fair - 1)::numeric, 4) held, count(*) filter (where price > close_fair) beat
-      from f where close_fair > 1 and price > 1 and fair > 1 group by 1, 2, 3) a), '[]'));
+      from f where close_fair > 1 and price > 1 and fair > 1 group by 1, 2, 3) a), '[]'),
+    -- the same, for each bookie. A bet found again closer to the start counts once, at its first price
+    'books', coalesce((select jsonb_agg(k) from (
+      select book, kind, count(*) bets, round(sum(price / close_fair - 1)::numeric, 4) held, count(*) filter (where price > close_fair) beat
+      from (select distinct on (key) * from f where close_fair > 1 and price > 1 order by key, first_at) o group by 1, 2) k), '[]'));
 $$;
 revoke all on function public.odds_note(text, timestamptz, jsonb, jsonb), public.odds_patterns(), public.odds_due(), public.odds_closed(text, jsonb) from public, anon, authenticated;
 grant execute on function public.odds_note(text, timestamptz, jsonb, jsonb), public.odds_patterns(), public.odds_due(), public.odds_closed(text, jsonb) to service_role;
