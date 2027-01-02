@@ -367,7 +367,7 @@ const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg 
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
 // the bets a coach always wants to take. Kept here and with the odds-feed function, which uses the same rules for messages
 const MY={sports:['nba','nfl'],kinds:['h2h','spreads','totals','players'],who:'mine',minEv:2,minOdds:1.5,maxOdds:4,hours:24,stake:50,from:7,to:23,every:10};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:2,kPick:0,minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -578,7 +578,8 @@ root.startOdds=function(el,host){
   let S={...DEF,my:{...MY},f:{...FIND}},data=null,at=0,err='',busy=false,req=0,detail=null,all=false,stat='',left=null,slip=[],shown=[],scan=null;
   const trail=[],pulled={},pick={},skip=new Set(),quotes={};
   let props={},halves={},part_='';
-  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
+  // kPick: the cap was chosen by hand. Version 27 saved a 5% default on the device that nobody chose, so that one goes back to 2%
+  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';if(p.kCap===5&&!p.kPick)p.kCap=2;S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
   const sports=host.sports||SPORTS;
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(!['settings','bets','find','promos','plan'].includes(S.page)&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
@@ -1717,7 +1718,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
     if(d.q!=null)return; // oninput has done it, and a redraw here would swallow a tap elsewhere
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
-    else if(d.s&&t.tagName==='SELECT'){if(/^k[A-Z]/.test(d.s))tellSoon();S[d.s]=typeof DEF[d.s]==='string'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
+    else if(d.s&&t.tagName==='SELECT'){if(/^k[A-Z]/.test(d.s))tellSoon();if(d.s==='kCap')S.kPick=1;S[d.s]=typeof DEF[d.s]==='string'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.tour!=null)tour(+t.value);
     else if(d.my&&t.tagName==='SELECT'){S.my={...S.my,[d.my]:d.my==='who'?t.value:+t.value};save();if(d.my==='every'&&watch&&watch.on)act1('myon',sendRules(true),async d=>takeWatch(d));else draw();back_(`[data-my=${d.my}]`)}
     else if(d.c==='promo'){detail.promo=t.value;draw();back_('[data-c=promo]')}
