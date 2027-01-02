@@ -741,9 +741,9 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const goWay=()=>!homeApp()?'new':['safari','same','new'].includes(S.go)?S.go:iosVer()>=17?'safari':'new';
   const goTo=(link,way=goWay())=>way==='safari'?`href="${esc('x-safari-'+link)}"`:way==='same'?`href="${esc(link)}"`:`href="${esc(link)}" target="_blank" rel="noopener noreferrer"`;
   function goTry(){
-    if(!homeApp())return'';let b='',x=null;
-    for(const w of['sportsbet','pointsbet','tab','unibet','tabtouch']){for(const k in pulled)for(const g of pulled[k].d.events)if(!x&&Date.parse(g.start)>now())for(const mk in g.markets)for(const l of g.markets[mk])for(const sd of l.sides){const y=sd.prices[w];if(!x&&y&&y.link&&y.lt==='bet_slip'&&(mine(w)||!host.bookies().length)){x=y;b=w}}if(x)break}
-    return`<h2 class="od-h">Bookie links on this phone</h2><div class="od-card od-form"><p class="od-mut">${x?`Try each one with a real bet at ${esc(bookName(b))}. Nothing is placed. Then pick the one that got you closest to a filled slip.`:'Open Find first so there are prices to try, then come back here.'}</p>
+    if(!homeApp())return'';let b='',x=null,nm='';
+    for(const w of['sportsbet','pointsbet','tab','unibet','tabtouch']){for(const k in pulled)for(const g of pulled[k].d.events)if(!x&&Date.parse(g.start)>now())for(const mk in g.markets)for(const l of g.markets[mk])for(const sd of l.sides){const y=sd.prices[w];if(!x&&y&&y.link&&y.lt==='bet_slip'&&(mine(w)||!host.bookies().length)){x=y;b=w;nm=nameOf({g,mk,ln:l,side:sd})+', '+vsOf(g)+', about '+y.p.toFixed(2)}}if(x)break}
+    return`<h2 class="od-h">Bookie links on this phone</h2><div class="od-card od-form"><p class="od-mut">${x?`Each one should open ${esc(bookName(b))} with <b>${esc(nm)}</b> in the slip. Nothing is placed. Then pick the one that got you closest.`:'Open Find first so there are prices to try, then come back here.'}</p>
       ${x?[['safari','1. Open in Safari'],['same','2. Open from here'],['new','3. Open in a pop-up']].map(([w,t])=>`<a class="od-btn" ${goTo(x.link,w)}>${ic('out')}${t}</a>`).join(''):''}
       <div class="od-fl"><span>Use this one for every bet</span><div class="od-seg" role="group" aria-label="How bookie links open">${[['safari','Safari'],['same','From here'],['new','Pop-up']].map(([w,t])=>`<button type="button" data-act="set" data-k="go" data-v="${w}" aria-pressed="${goWay()===w}">${t}</button>`).join('')}</div></div></div>`;
   }
@@ -1418,7 +1418,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <p class="od-1f">${second?(win>=0?`Locks in <b class="g">${cash(win)}</b> whoever wins. Don't go under <b>${l.least.toFixed(2)}</b>.`:`The price moved, so this now costs <b>${cash(-win)}</b> whoever wins. Without it you have one side on by itself.`):arb?`Makes <b class="g">${cash(win)}</b> whoever wins. Then ${stk(x.legs[1].s)} at ${esc(bookName(x.legs[1].b))}.`:`Good down to <b>${l.least.toFixed(2)}</b>. ${pct(x.e)} edge.`}${why&&!second?' '+why:''}</p>
       ${age>5?`<p class="od-warn" style="margin:10px 0 0!important">${ic('warn')}<span>This price was read ${mins(age)} ago. Make sure the slip says ${l.least.toFixed(2)} or better.</span></p>`:''}
       ${link?`<a ${attrs} ${goTo(link)}>${ic('out')}${esc(word)}</a>`:`<button type="button" ${attrs}>${esc(word)}</button>`}
-      <p class="od-mut od-1c">${link||host.demo?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}Your stake is copied when you tap.</p>
+      <p class="od-mut od-1c">${link||host.demo?'':'No link for '+esc(bookName(l.b))+', so open it yourself. '}Your stake is copied when you tap. Before you place it, check the slip shows this same bet, line and price.</p>
       ${second?oneSwaps(x):`<button type="button" class="od-btn" data-act="oneskip">Skip</button>`}</article>`;
   }
   // other bookies for the second side, if the first choice has gone
