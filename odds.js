@@ -183,6 +183,7 @@ const PROMOS={
   bonus:{name:'Using a bonus bet',hint:"The stake doesn't come back, so longer odds keep more.",val:(o,p)=>(o-1)*p},
   lossback:{name:'Bonus back if it loses',hint:'You get your stake back as a bonus bet if the multi loses.',val:(o,p,ps,c)=>o*p-1+(1-p)*c.worth},
   oneleg:{name:'Bonus back if one leg fails',hint:'You get your stake back as a bonus bet if exactly one leg loses.',val:(o,p,ps,c)=>o*p-1+(ps.length===2?Math.max(0,ps[0]+ps[1]-2*p):oneFails(ps))*c.worth},
+  freehit:{name:'Free hit',hint:'You get your stake back as a bonus bet, win or lose.',val:(o,p,ps,c)=>o*p-1+c.worth},
   boost:{name:'Odds boost',hint:'Your winnings are boosted by a set percentage.',val:(o,p,ps,c)=>(1+(o-1)*(1+c.boost))*p-1}};
 const oneFails=ps=>ps.reduce((a,x,i)=>a+(1-x)*ps.reduce((b,y,j)=>j===i?b:b*y,1),0);
 const multiply=a=>a.reduce((x,y)=>x*y,1);
@@ -260,6 +261,83 @@ function findMultis(pool,o){
   }
   return out;
 }
+// ── LEGS IN ONE GAME ── How often two legs land together. Each number is how closely two things moved together in real games, against what was
+// expected of each: 7,900 NBA team games and 3 NFL seasons (2022-23 to 2025, NFL against the closing line), and 2 NHL seasons. 0 = no link.
+// Checked on real NBA games: 20% over your usual points and half your usual rebounds both landed 28.0% of the time. Multiplying says 26.1%, this 28.1%.
+// win, total: a player's Over with his own team doing better than expected, and with a high score. self: two Overs by one player.
+// near: two different players' Overs, [least, most], because the feed doesn't say who plays for which team.
+const LINKS={
+  nba:{win:{points:.12,rebounds:.09,assists:.13,made_threes:.12,_:.14},total:{points:.18,rebounds:-.06,assists:.14,made_threes:.13,_:.14},mt:0,
+    self:{'assists|points':.13,'points|rebounds':.26,'assists|rebounds':.17,'made_threes|points':.68,'made_threes|rebounds':.09,'assists|made_threes':.08,_:.1},near:{_:[-.03,.09]}},
+  nfl:{win:{passing_yards:.12,rushing_yards:.25,receiving_yards:.05,receptions:-.03,passing_touchdown:.32,passing_touchdowns:.32,touchdowns:.19,_:.1},total:{passing_yards:.33,rushing_yards:.07,receiving_yards:.19,receptions:.11,passing_touchdown:.46,passing_touchdowns:.46,touchdowns:.23,_:.1},mt:.05,
+    self:{'passing_touchdowns|passing_yards':.47,'receiving_yards|receptions':.77,'rushing_yards|touchdowns':.39,'receiving_yards|touchdowns':.38,'receptions|touchdowns':.29,'passing_yards|rushing_yards':.05,_:0},
+    near:{'passing_yards|receiving_yards':[.06,.38],'passing_yards|receptions':[.01,.28],'passing_yards|touchdowns':[.05,.13],'passing_touchdowns|receiving_yards':[.08,.18],'passing_touchdowns|touchdowns':[.04,.27],'passing_touchdowns|receptions':[.08,.11],'passing_yards|rushing_yards':[-.08,.02],'rushing_yards|rushing_yards':[-.14,.01],'touchdowns|touchdowns':[-.06,.02],_:[-.05,.05]}},
+  nhl:{win:{goals:.23,assists:.26,points:.34,shots_on_goal:.02,_:.2},total:{goals:.21,assists:.26,points:.33,shots_on_goal:.05,_:.2},mt:0,
+    self:{'goals|points':.65,'assists|points':.79,'goals|shots_on_goal':.33,'points|shots_on_goal':.21,_:0},near:{'assists|goals':[0,.15],'goals|points':[-.01,.12],'assists|points':[0,.16],'points|points':[0,.2],'assists|assists':[0,.09],_:[-.02,.03]}}};
+LINKS.nbl=LINKS.nba;
+const linkMemo=new Map(); // the same two legs come up in hundreds of combinations
+// what one leg leans on: which number, and whether it wants it higher (1) or lower (-1). The home side's margin is the number behind a line or a win
+const leanOf=l=>{const more=l.mk==='more',m=more?MORE[l.stat]:null,kind=more?m[1]:l.mk,nm=l.side.name,part=m?m[0]:'';
+  if(l.mk==='players')return{k:'p',who:l.player,st:l.stat.replace(/^player_/,''),d:nm==='Over'?1:-1};
+  if(kind==='totals')return/team$/.test(part)?{k:part[0]==='H'?'th':'ta',d:nm==='Over'?1:-1}:{k:'t',part,d:nm==='Over'?1:-1};
+  return{k:'m',part,d:nm===l.g.home?1:-1}};
+// the link between two legs landing, as [least, most]. 2 or -2: the same number twice, so they can be worked out exactly
+function linkOf(a,b){
+  const x=leanOf(a),y=leanOf(b),L=LINKS[a.g.sport]||LINKS.nba,d=x.d*y.d,out=(lo,hi=lo)=>d>0?[lo,hi]:[-hi,-lo];
+  if(x.k==='p'&&y.k==='p'){const k=[x.st,y.st].sort().join('|');if(x.who===y.who){if(x.st===y.st)return out(2);if(L.self[k]!=null)return out(L.self[k]);
+      const P=['points','rebounds','assists'].filter(z=>x.st.includes(z)&&y.st.includes(z));return out(P.length?.85:L.self._)}return out(...(L.near[k]||L.near._))}
+  if(y.k==='p')return linkOf(b,a);
+  if(x.k==='p'){const w=L.win[x.st]??L.win._,t=L.total[x.st]??L.total._;if(y.k==='m')return[-Math.abs(w),Math.abs(w)];return out(t*(y.part||y.k!=='t'?.6:1))}
+  if(x.k===y.k)return x.part===y.part?out(2):out(.7); // a half is about half of the game it sits in
+  if(x.k==='m'&&y.k==='t'||x.k==='t'&&y.k==='m')return out(x.part===y.part?L.mt:0);
+  if(x.k[0]==='t'&&y.k[0]==='t')return x.k==='t'||y.k==='t'?out(.7):out(0);
+  const th=x.k==='m'?y.k:x.k;return th==='th'?out(.7):out(-.7); // one team's own score against the margin
+}
+const Phi=z=>z<-8?0:z>8?1:bell(z),phi=z=>Math.exp(-z*z/2)*.3989422804;
+const zOf=p=>{let lo=-8,hi=8;for(let i=0;i<46;i++){const m=(lo+hi)/2;if(Phi(m)<p)lo=m;else hi=m}return(lo+hi)/2};
+// the chance both land, when each lands p and q of the time and they move together by r
+function bothLand(p,q,r){
+  if(r>=.98)return Math.min(p,q);if(r<=-.98)return Math.max(0,p+q-1);if(Math.abs(r)<.005)return p*q;
+  const a=zOf(p),b=zOf(q),s=Math.sqrt(1-r*r),n=48,lo=-7,h=(a-lo)/n;let t=0;
+  for(let i=0;i<=n;i++){const x=lo+i*h;t+=(i===0||i===n?1:i%2?4:2)*phi(x)*Phi((b-r*x)/s)}
+  return Math.min(p,q,Math.max(p+q-1,t*h/3));
+}
+// 2 or 3 legs together. lo is the careful answer, hi what it could be if every unsure link goes the right way. one: the chance exactly one leg loses
+function allLand(legs){
+  const memo=(a,b,k)=>{const r=linkOf(a,b)[k],q=a.prob<b.prob?[a.prob,b.prob]:[b.prob,a.prob],id=q[0].toFixed(5)+q[1].toFixed(5)+r;let v=linkMemo.get(id);if(v===undefined){if(linkMemo.size>40000)linkMemo.clear();linkMemo.set(id,v=bothLand(q[0],q[1],r))}return v};
+  const n=legs.length,ps=legs.map(l=>l.prob),pair=(i,j,k)=>legs[i].g.id!==legs[j].g.id?ps[i]*ps[j]:memo(legs[i],legs[j],k);
+  const sum=k=>{if(n===1)return{all:ps[0],one:1-ps[0]};if(n===2){const b=pair(0,1,k);return{all:b,one:ps[0]+ps[1]-2*b}}
+    const a=pair(0,1,k),b=pair(0,2,k),c=pair(1,2,k),all=Math.max(0,a+b-ps[0],a+c-ps[1],b+c-ps[2],Math.min(a,b,c,a*b*c/(ps[0]*ps[1]*ps[2])));return{all,one:Math.max(0,a+b+c-3*all)}};
+  const lo=sum(0),hi=sum(1);return{p:lo.all,hi:hi.all,one:lo.one};
+}
+// ── MULTIS FOR AN OFFER ── "I need a 2 leg multi for a free hit", or 3 legs where one may fail. One leg the bookie pays too much on, and short ones
+// to fill it up. o: {n, lo, hi: total odds, same: one game, promo, worth, legMax: a short leg is this or under, top, cover: two legs may be on the same
+// number when one of them always lands}. Each: {legs, o: legs multiplied, p, hi, one, fair, guess: about what the bookie should show, min: the lowest price worth taking, val, shape: 'edge'|'even'}
+const SGM_CUT=.92; // bookies keep more on a same game multi than on its legs. A guess: bet365's can't be read, so the real price is always typed in
+const SHORT=1.45,GOOD={freehit:.6,oneleg:.2,lossback:.2};
+function offerMultis(pool,o){
+  const val=PROMOS[o.promo].val,runs=new Map(),found=[],ev_=l=>l.p*l.prob;
+  for(const l of pool){if(l.odd||!(l.prob>0))continue;const k=o.same?l.g.id:'';if(!runs.has(k))runs.set(k,[]);runs.get(k).push(l)}
+  const clash=(a,b)=>{if(a.g.id!==b.g.id)return false;const r=linkOf(a,b)[0];if(Math.abs(r)<1.5)return a.group===b.group&&a.mk==='players'&&Math.abs(r)>.6;return!(o.cover&&r<0&&a.p<=SHORT&&b.p<=SHORT)}; // two short legs on one number, set so that one of them always lands
+  const cheap=(v,n)=>v.sort((a,b)=>ev_(b)-ev_(a)).slice(0,n);
+  for(const ls of runs.values()){
+    // the edge has to be one Pinnacle or the exchanges back up. A guess will do for a short leg
+    const three=o.n>2,edge=cheap(ls.filter(l=>!l.rough&&l.p>1.3),three?14:24),any=[...new Set([...edge,...cheap(ls.filter(l=>l.p<=SHORT),three?24:40),...(o.cover?cheap(ls.filter(l=>l.p<=SHORT&&l.mk!=='players'),14):[])])];
+    const try_=legs=>{const od=multiply(legs.map(l=>l.p));if(od>o.hi*(o.same?1.6:1)||od<o.lo*(o.same?.6:1))return;
+      const a=allLand(legs),ind=multiply(legs.map(l=>l.prob)),guess=Math.max(...legs.map(l=>l.p),od*ind/Math.max(a.p,1e-9)*(o.same?SGM_CUT:1));if(guess<o.lo-1e-9||guess>o.hi+1e-9||!(a.p>0))return;
+      const rest=legs.slice(1),shape=rest.every(l=>l.p<=SHORT)?'edge':'even',c={legs,o:od,p:a.p,hi:a.hi,one:a.one,fair:1/a.p,guess,shape,rough:a.hi/a.p>1.12};
+      c.val=offerVal(o.promo,guess,c,o);c.min=Math.max(o.lo,(1+GOOD[o.promo]-o.worth*(o.promo==='freehit'?1:o.promo==='oneleg'?a.one:1-a.p))/a.p);found.push(c)};
+    for(const a of edge)for(let i=0;i<any.length;i++){const b=any[i];if(b===a||clash(a,b)||edge.includes(b)&&edge.indexOf(b)<edge.indexOf(a))continue;if(o.n===2){try_([a,b]);continue}
+      for(let j=i+1;j<any.length;j++){const c=any[j];if(c!==a&&!clash(a,c)&&!clash(b,c)&&!(edge.includes(c)&&edge.indexOf(c)<edge.indexOf(a))&&(o.same||new Set([a.g.id,b.g.id,c.g.id]).size===3))try_([a,b,c])}}
+  }
+  found.sort((a,b)=>b.val-a.val);
+  // what was asked for first: one edge and short legs. No edge leg more than once, no short leg more than twice
+  const pickFrom=(l,n)=>{const out=[],uses=new Map(),first=new Set();for(const c of l){if(first.has(c.legs[0].id)||c.legs.slice(1).some(x=>(uses.get(x.id)||0)>=2))continue;first.add(c.legs[0].id);c.legs.slice(1).forEach(x=>uses.set(x.id,(uses.get(x.id)||0)+1));out.push(c);if(out.length>=n)break}return out};
+  const list=pickFrom(found.filter(c=>c.shape==='edge'),o.top||4),even=pickFrom(found.filter(c=>c.shape==='even'),1)[0]||null;
+  return{list,even,n:found.length};
+}
+// what an offer is worth for each $1 at price q
+const offerVal=(promo,q,c,o)=>promo==='oneleg'?q*c.p-1+c.one*o.worth:PROMOS[promo].val(q,c.p,c.legs.map(l=>l.prob),o);
 // Legs in one game affect each other. When bookies have priced the multi, how far their prices sit from their own legs multiplied
 // shows by how much. A lower multi price can mean the legs help each other, or just more margin, and there is no telling which.
 // So it can only bring the chance down, never up, and it stays marked rough.
@@ -399,7 +477,7 @@ function kellyStakes(k,bets){
   let room=Math.max(0,k.bank*KELLY_ALL-(k.open||0));const per={...(k.per||{})};
   return bets.map(b=>{const s=kellyRound(Math.min(kellyWant(k,b.odds,b.fair,b.thin),b.far?room-k.bank*KELLY_ALL/2:room,Math.max(0,k.bank*k.cap/50-(per[b.game]||0))));room-=s;per[b.game]=(per[b.game]||0)+s;return s});
 }
-const api={moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
+const api={offerMultis,allLand,bothLand,linkOf,moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 // ── SCREEN ──
@@ -416,7 +494,9 @@ const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg 
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
 // the bets a coach always wants to take. Kept here and with the odds-feed function, which uses the same rules for messages
 const MY={sports:['nba','nfl'],kinds:['h2h','spreads','totals','players'],who:'mine',minEv:2,minOdds:1.5,maxOdds:4,hours:168,stake:50,from:7,to:23,every:10,arbs:1};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],now:null,last:null,okDay:'',bonNo:{},wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,kPick:0,h72:1,wk:1,minMoney:250,minEv:2,maxOdds:4,hours:168,go:'',book:'',auto:0,arbT:0,every:true,off:[],hid:[],list:[],lBud:0,lMix:'both',lCash:0,b0:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+// the two multi offers worth building for, with the limits each bookie usually sets. Shortest leg and totals are Alex's own numbers, 2 Jan 2027: always check the promo's terms
+const OFFER={freehit:{book:'bet365',n:2,lo:3,hi:6,legMin:1.1,stake:50,same:true,mk:['h2h','spreads','totals','players'],stat:'',game:'',hours:48},oneleg:{book:'bet365',n:3,lo:2,hi:10,legMin:1.1,stake:50,same:true,mk:['h2h','spreads','totals','players'],stat:'',game:'',hours:48}};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],now:null,last:null,okDay:'',bonNo:{},wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,kPick:0,h72:1,wk:1,minMoney:250,minEv:2,maxOdds:4,hours:168,go:'',book:'',auto:0,arbT:0,every:true,off:[],hid:[],list:[],lBud:0,lMix:'both',lCash:0,b0:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],of:'',offr:OFFER,f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -447,6 +527,7 @@ const CSS=`
 .od-wrap{display:flex;flex-wrap:wrap;gap:7px}
 .od-warn{display:flex;gap:7px;margin:-4px 2px 12px!important;font-size:12.5px;line-height:1.45;color:var(--warn,#e8b84a)}.od-warn .od-i{width:16px;height:16px}
 .od-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.od-off{transition:border-color .2s}.od-off.good{border-color:var(--up)}.od-off.bad{opacity:.62}.od-off .od-og{display:block;margin-top:6px}.od-need{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:10px;align-items:end;margin:12px 0;padding:12px;border-radius:14px;background:var(--soft2)}.od-need small{display:block;color:var(--tx3);font-size:12px;margin-bottom:4px}.od-need b{font-size:18px;line-height:44px}.od-need input{width:100%;min-height:44px;font-size:17px;font-weight:700}.od-off .od-mut{margin:0 0 10px}
 .od-two-links{display:flex;justify-content:space-between;margin:-8px 0}.od-two-links .on .od-i{fill:currentColor}
 .od-tag.g{color:var(--up);background:color-mix(in srgb,var(--up) 16%,transparent)}
 .od-age{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin:4px 2px 8px;font-size:12.5px;color:var(--tx3)}
@@ -633,6 +714,7 @@ root.startOdds=function(el,host){
   const sports=host.sports||SPORTS;
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(!['settings','bets','find','promos','plan'].includes(S.page)&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
+  S.offr=Object.fromEntries(Object.entries(OFFER).map(([k,v])=>[k,{...v,...((S.offr&&typeof S.offr==='object'&&S.offr[k])||{}),n:v.n,game:''}]));if(!OFFER[S.of])S.of='';
   for(const k of['way','sort','pT','pBook','ptab','betMk','book','wSport','wKind'])if(S[k]!=null&&typeof S[k]!=='string')S[k]=DEF[k]||'';
   const save=()=>{if(host.key)try{localStorage.setItem(host.key,JSON.stringify(S))}catch(e){}};
   let css=document.getElementById('od-css');if(!css){css=document.createElement('style');css.id='od-css';document.head.appendChild(css)}css.textContent=CSS;
@@ -799,7 +881,74 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let allOld=false; // the whole bookie is old and said so once, so the legs needn't repeat it
   const multiCard=(c,i)=>{const[v,s]=worthOf(c.val);
     return`<button type="button" class="od-card od-tap" data-act="multi" data-v="${i}"><span class="od-top"><span class="od-val"><span class="od-big ${good(c.val)?'g':''}">${v}</span><small>${s}</small></span><span class="od-px">${tile(c.book)}<span class="od-big">${c.o.toFixed(2)}</span></span></span><span class="od-legs">${c.legs.map(l=>legRow({...l,old:allOld?0:realAge(l.side.prices[c.book])},`<strong>${l.p.toFixed(2)}</strong>`)).join('')}</span></button>`};
-  const multisPage=()=>`<div class="od-split"><div class="od-stick">${form()}</div><div id="od-res">${results()}</div></div>`;
+  // ── A multi for an offer ── Free hits and 1 leg fails. Same game prices can't be read from bet365, so this says what each one should pay and the
+  // least worth taking. Type what the bookie really shows, and it says which of them to put on.
+  const typed={};let offQ='';
+  const offOpts=()=>({...S.offr[S.of],promo:S.of,worth:S.f.worth/100});
+  // the legs one bookie has for an offer. which: another thread's own settings, for the one-tap page
+  function offerPool(o,qs=[{data,props,halves}]){
+    const end=now()+o.hours*3600000,mk=new Set(o.mk);return qs.filter(q=>q.data).flatMap(q=>legPool({...q.data,events:q.data.events.filter(g=>!o.game||g.id===o.game)},q.props,{book:o.book,markets:mk,legMin:o.legMin,legMax:8,from:now()+5*60000,to:end,...fo(true),maxAge:OLD_OK})).filter(l=>!o.stat||l.mk!=='players'||l.stat===o.stat);
+  }
+  const offerFind=(o,qs)=>offerMultis(offerPool(o,qs),{...o,cover:o.promo==='oneleg',top:o.top||4});
+  const offId=c=>c.legs.map(l=>l.id).sort().join('&');
+  let offKey='',offRes=null;
+  function offList(){const o=offOpts(),k=JSON.stringify([ver,o,S.sport,S.preset,S.custom,S.minMoney,Math.floor(now()/60000)]);if(k!==offKey){offKey=k;offRes=offerFind(o)}return offRes}
+  function offForm(){
+    const o=S.offr[S.of],num=(k,l,st)=>`<label class="od-fl">${l}<input type="number" inputmode="decimal" data-of="${k}" value="${o[k]}" step="${st}" min="0"></label>`,games=upcoming().filter(g=>Date.parse(g.start)<=now()+o.hours*3600000);
+    const stats=[...new Set(Object.values(props).flatMap(p=>p&&p.d?Object.keys(p.d):[]))].filter(k=>PLAYERS[k]);
+    return`<div class="od-card od-form"><div class="od-grid"><label class="od-fl">Bookie<span class="od-pick">${tile(o.book)}<select data-of="book">${bookOpts(o.book)}</select></span></label>${num('stake','Stake ($)',5)}</div>
+      <label class="od-fl">Game<select data-of="game"><option value="">Any game, next ${o.hours} hours</option>${games.map(g=>`<option value="${esc(g.id)}"${g.id===o.game?' selected':''}>${esc(title(g))}, ${short(g.start)}</option>`).join('')}</select></label>
+      ${S.of==='oneleg'||o.more?`<div class="od-fl"><span>Markets the promo is on</span><div class="od-wrap">${['h2h','spreads','totals','players'].filter(k=>k!=='players'||canPlayers()).map(k=>chip('ofmk',k,KINDS[k],o.mk.includes(k))).join('')}</div></div>${o.mk.includes('players')&&stats.length?`<label class="od-fl">Which player bets<select data-of="stat"><option value="">All of them</option>${stats.map(k=>`<option value="${k}"${k===o.stat?' selected':''}>${PLAYERS[k]}</option>`).join('')}</select></label>`:''}`:''}
+      ${o.more?`<div class="od-more"><div class="od-grid"><div class="od-fl"><span>Total odds</span><div class="od-range"><input type="number" inputmode="decimal" data-of="lo" value="${o.lo}" step=".1" min="1" aria-label="Lowest total odds"><span>to</span><input type="number" inputmode="decimal" data-of="hi" value="${o.hi}" step=".5" min="1" aria-label="Highest total odds"></div></div>${num('legMin','Shortest leg allowed',.05)}</div>
+        <div class="od-grid">${S.of==='oneleg'?`<label class="od-fl">Legs from<select data-of="same"><option value="1"${o.same?' selected':''}>One game</option><option value=""${o.same?'':' selected'}>Different games</option></select></label>`:''}${num('hours','Starts within (hours)',12)}<label class="od-fl">A bonus is worth (%)<input type="number" inputmode="decimal" data-f="worth" value="${S.f.worth}" step="1" min="0"></label></div></div>`:''}
+      <button type="button" class="od-link" data-act="ofmore" aria-expanded="${!!o.more}">${o.more?'Fewer options':`Odds ${(+o.lo).toFixed(2)} to ${(+o.hi).toFixed(2)}, each leg ${(+o.legMin).toFixed(2)} or more. Change`}</button></div>`;
+  }
+  const offPrice=(c,q,o)=>({v:offerVal(o.promo,q,c,o),ok:q>=c.min-1e-9&&q>=o.lo-1e-9});
+  function offCard(c,i,o,best){
+    const id=offId(c),q=typed[id]||0,at_=offPrice(c,q>1?q:c.guess,o),nm=esc(bookName(o.book)),k=quoteOf(c.legs),own=(k.res&&k.res.quoted||[]).find(x=>x.bookmaker===o.book),others=(k.res&&k.res.quoted||[]).filter(x=>x.bookmaker!==o.book).sort((a,b)=>b.price-a.price).slice(0,3),go=multiGo(c.legs,o.book,own);
+    const top=others[0]&&+others[0].price,beat=q>1&&top>q+.005;
+    return`<article class="od-card od-off${q>1?at_.ok?' good':' bad':''}" data-off="${i}"><div class="od-top"><div class="od-val"><span class="od-big ${at_.v>0?'g':''}" data-ov>${cash(at_.v*o.stake)}</span><small data-ow>${offWords(c,q,o)}</small></div>${best?'<span class="od-tag g">Best one</span>':''}</div>
+      <small class="od-mut od-og">${o.same?esc(title(c.legs[0].g))+', '+short(c.legs[0].g.start):c.legs.length+' different games'}</small>
+      <div class="od-legs">${c.legs.map((l,j)=>`<div class="od-leg"><span><b>${esc(nameOf(l))}</b>${o.same?'':`<small class="od-mut">${esc(vs(l))}, ${short(l.g.start)}</small>`}<span class="od-tags"><span class="od-tag ${j?'':'g'}">${j?l.p<=SHORT?'Short leg':'Second leg':l.p*l.prob>1?'Edge leg, '+pct(l.p*l.prob-1):'Closest to fair'}</span></span></span><strong>${l.p.toFixed(2)}</strong></div>`).join('')}</div>
+      <div class="od-need"><div><small>Fair price</small><b>${c.fair.toFixed(2)}</b></div><div><small>Take it at</small><b>${c.min.toFixed(2)}+</b></div><label><small>${nm} shows</small><input type="number" inputmode="decimal" data-ot="${i}" value="${q||''}" step=".05" min="1" placeholder="${c.guess.toFixed(2)}?" aria-label="What ${nm} shows for this multi"></label></div>
+      ${others.length?`<p class="od-mut">Same legs: ${others.map(x=>esc(bookName(x.bookmaker))+' '+(+x.price).toFixed(2)).join(', ')}.${beat?` ${nm} should be the highest, so try another one.`:''}</p>`:''}${c.rough?`<p class="od-mut">These legs may help each other more than we can tell, so the fair price could be as low as ${(1/c.hi).toFixed(2)}.</p>`:''}
+      <div class="od-btns two">${go.x&&go.x.link?goBtn(o.book,go.x,'','Open '+nm):`<button type="button" class="od-btn" data-act="ofcopy" data-v="${i}">${ic('copy')}Copy legs</button>`}<button type="button" class="od-btn${q>1&&at_.ok?' main':''}" data-act="oflog" data-v="${i}">Log it</button></div></article>`;
+  }
+  const offWords=(c,q,o)=>{const v=offPrice(c,q,o);return q>1?v.ok?`ahead on average from ${stk(o.stake)}`:q<o.lo?`but the promo needs ${(+o.lo).toFixed(2)}`:`too low, leave this one`:`ahead on average from ${stk(o.stake)}, if it pays about ${c.guess.toFixed(2)}`};
+  // the best of the ones with a real price typed in
+  const offBest=(l,o)=>{let b=-1,bv=0;l.forEach((c,i)=>{const q=typed[offId(c)],x=q>1&&offPrice(c,q,o);if(x&&x.ok&&x.v>bv){bv=x.v;b=i}});return b};
+  function offAll(){const r=offList();return r.even&&S.of==='freehit'&&r.list.length&&r.even.val>r.list[0].val+.01?[...r.list.slice(0,3),r.even]:r.list}
+  function offView(){
+    if(!data)return waiting();const o=offOpts(),w=upcoming().filter(g=>Date.parse(g.start)<=now()+o.hours*3600000&&(!o.game||g.id===o.game)),need=o.mk.includes('players')?playersCta(w.slice(0,o.game?1:6),'Player prices make these much better'):'';
+    if(!w.length)return empty('No games soon',`Nothing in this sport starts in the next ${o.hours} hours. Pick another sport above.`);
+    const r=offList(),l=offAll(),b=offBest(l,o),ages=l.flatMap(c=>c.legs).map(x=>realAge(x.side.prices[o.book])).sort((a,b)=>a-b),old=ages.length?Math.round(ages[ages.length>>1]):0,nm=esc(bookName(o.book));
+    if(!l.length)return need+(scan?'':empty(nm+' has nothing that fits yet','Its prices for these games may not be up, or the limits are tight. Try More options, another sport, or closer to the start.'));
+    say2(l.length+' options');if(pro()&&!scan)offAsk(l);
+    const shape=S.of==='oneleg'&&r.even?r.even.val>r.list[0].val+.02?`Here three more even legs do better: about ${cash(r.even.val*o.stake)} instead of ${cash(r.list[0].val*o.stake)}. `:'One edge leg with two short ones beats three even legs here. ':'';
+    return need+`<p class="od-warn">${ic('warn')}<span>Build each one at ${nm}, type in what it shows, and bet the one marked best. ${old>WARN_MIN?`The leg prices are ${mins(old)} old. `:''}Use cash, not a bonus bet.</span></p><div class="od-list wide">${l.map((c,i)=>offCard(c,i,o,i===b)).join('')}</div>
+      <p class="od-foot">${shape}${o.same?'Fair prices allow for legs in one game helping or hurting each other, measured on real games. ':''}Counts each $1 of bonus as ${S.f.worth}c. Check the promo's own rules on shortest leg and total odds.</p>`;
+  }
+  // the bookies the feed can ask, for the same legs: once for each set of options, and only with plenty of credits
+  async function offAsk(l){
+    const o=S.offr[S.of];if(!o.same||!host.quote||host.fixed||left!=null&&left<5000||!HAS_PLAYERS.has(S.sport))return;const k=l.map(offId).join();if(k===offQ)return;offQ=k;
+    for(const c of l){const key=c.legs.map(x=>x.id).sort().join('&');if(quoteOf(c.legs).res||quotes[key])continue;const q=quotes[key]={busy:true};
+      try{const r=await host.quote(c.legs[0].g.id,c.legs.map(x=>x.side.ref));if(r.credits_left!=null)left=r.credits_left;q.t=Date.now();q.res={quoted:(r.quoted||[]).filter(x=>x.price>1),refused:r.refused||[]}}catch(e){delete quotes[key];break}
+      q.busy=false}
+    if(S.of&&page()==='multis'&&!detail)soft();
+  }
+  function offType(i,v){
+    const o=offOpts(),l=offAll(),c=l[i];if(!c)return;const id=offId(c);if(v>1)typed[id]=v;else delete typed[id];
+    const b=offBest(l,o);l.forEach((x,j)=>{const el_=box.querySelector(`[data-off="${j}"]`);if(!el_)return;const q=typed[offId(x)]||0,p=offPrice(x,q>1?q:x.guess,o);el_.classList.toggle('good',q>1&&p.ok);el_.classList.toggle('bad',q>1&&!p.ok);
+      el_.querySelector('[data-ov]').textContent=cash(p.v*o.stake);el_.querySelector('[data-ow]').textContent=offWords(x,q,o);let t=el_.querySelector('.od-top>.od-tag');if(t)t.remove();if(j===b)el_.querySelector('.od-top').insertAdjacentHTML('beforeend','<span class="od-tag g">Best one</span>');
+      el_.querySelector('[data-act=oflog]').classList.toggle('main',q>1&&p.ok)})}
+  function offPick(k){
+    S.of=S.of===k&&k?k:k;const d=new Date(now()).getDay();
+    // bet365 runs its NFL free hit on Mondays and its NBA one on Tuesdays (Sydney)
+    const v=k==='freehit'&&S.ofDay!==new Date(now()).toDateString()?d===1?'nfl':d===2?'nba':'':'';if(k==='freehit')S.ofDay=new Date(now()).toDateString();
+    if(!HAS_PLAYERS.has(S.sport)||v&&v!==S.sport){S.sport=v||'nba';S.every=false;S.offr[k].game='';save();data=null;props={};halves={};load();return again('offer',k)}
+    save();draw();fillUp();again('offer',k)}
+  const offTabs=()=>`<div style="margin-bottom:14px">${seg('offer',S.of,[['freehit','Free hit'],['oneleg','1 leg fails'],['','Build my own']],'What the multi is for')}</div>`;
+  const multisPage=()=>`${offTabs()}<div class="od-split"><div class="od-stick">${S.of?offForm():form()}</div><div id="od-res">${S.of?offView():results()}</div></div>`;
 
   // ── One multi (or one bet), on its own page ──
   const comboLegs=()=>detail.slip?slip.map(findLeg):detail.ids.map(findLeg);
@@ -1976,6 +2125,12 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='logboost'){const x=boosts.list.find(y=>y.id===v);return x&&host.log({book:x.bookmaker,odds:+x.price,promo:true,note:(x.label||'Boost')+': '+(x.title||'')+' ('+(x.event_name||'')+')'})}
     if(a==='unskip'){skip.clear();return redo()}
     if(a==='scan')return getPlayers(v.split(','));
+    if(a==='offer')return offPick(v);
+    if(a==='ofmk'){const o=S.offr[S.of];o.mk=o.mk.includes(v)?o.mk.length>1?o.mk.filter(k=>k!==v):o.mk:[...o.mk,v];save();draw();return again(a,v)}
+    if(a==='ofmore'){S.offr[S.of].more=!S.offr[S.of].more;save();draw();return again(a)}
+    if(a==='ofcopy'||a==='oflog'){const o=offOpts(),c=offAll()[+v];if(!c)return;const q=typed[offId(c)]||c.guess,txt=c.legs.map(nameOf).join(' + ');
+      if(a==='ofcopy'){try{navigator.clipboard.writeText(txt).then(()=>say('Legs copied.'),()=>say(txt))}catch(e){say(txt)}return}
+      return host.log({bonus:false,book:o.book,odds:+q.toFixed(2),promo:true,stake:o.stake,note:PROMOS[o.promo].name+': '+txt+' ('+(o.same?title(c.legs[0].g):'multi')+') · fair '+c.fair.toFixed(2)})}
     if(a==='multi'){const c=shown[+v];return c&&show({kind:'combo',book:c.book,ids:c.legs.map(l=>l.id),promo:f.promo},t)}
     if(a==='bet')return show({kind:'combo',book:t.dataset.b,ids:[v],promo:'plain'},t);
     if(a==='betmk'){S.betMk=v;save();draw();return again(a,v)}
@@ -2011,6 +2166,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(d.my&&t.type==='number'){if(n>=0){S.my={...S.my,[d.my]:n};save()}return}
     if(d.s==='arbT'){S.arbT=n>0?n:0;save();return later()}
     if(d.s==='kBank'){S.kBank=n>0?n:0;kMemo=null;save();tellSoon();const x=box.querySelector('#od-kt');if(x)x.textContent=kText();return}
+    if(d.ot!=null)return offType(+d.ot,n||0);
+    if(d.of&&t.type==='number'){if(n>=0){S.offr[S.of][d.of]=n;save();later()}return}
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
     else if(d.s==='pMost'){S.pMost=n>0?n:0;save();later()}
@@ -2020,6 +2177,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};
     if(d.one){if(t.type!=='number')oneType(d.one,t);return}
     if(d.q!=null)return; // oninput has done it, and a redraw here would swallow a tap elsewhere
+    if(d.of&&t.tagName==='SELECT'){const o=S.offr[S.of];o[d.of]=d.of==='same'?!!t.value:t.value;if(d.of==='same')o.game='';save();draw();return back_(`[data-of="${d.of}"]`)}
     if(d.f&&t.tagName==='SELECT'){S.f[d.f]=d.f==='scan'?+t.value:d.f==='same'?!!t.value:t.value;if(d.f==='same')S.f.game='';save();draw();back_(`[data-f="${d.f}"]`)}
     else if(d.s&&t.tagName==='SELECT'){if(/^k[A-Z]/.test(d.s))tellSoon();if(d.s==='kCap')S.kPick=1;S[d.s]=typeof DEF[d.s]==='string'?t.value:+t.value;save();draw();back_(`[data-s="${d.s}"]`)}
     else if(d.tour!=null)tour(+t.value);
@@ -2049,7 +2207,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     };
     root.startOdds.openNow=()=>{if(detail&&detail.kind==='usual')return;myEdit=false;show({kind:'usual'});if(S.mySet)loadMine();if(oneOn())askResults()};
   }
-  return{reload:()=>load(true),tour};
+  // the best multis for an offer, with no drawing, for the one-tap and plan pages. o: {book, kind:'freehit'|'oneleg', sport, lo, hi, legMin, stake, same, mk, top}
+  const offersFor=({kind='freehit',sport,...o}={})=>{const base=OFFER[kind];if(!base)return[];const qs=(sport?[sport]:Object.keys(pulled)).filter(v=>pulled[v]&&HAS_PLAYERS.has(v)).map(v=>({data:pulled[v].d,props:pulled[v].props,halves:{}})),x={...base,...o,promo:kind,worth:S.f.worth/100};
+    return offerFind(x,qs).list.map(c=>({legs:c.legs.map(l=>({id:l.id,g:l.g,ln:l.ln,side:l.side,p:l.p,fair:1/l.prob,name:nameOf(l),link:(l.side.prices[x.book]||{}).link||''})),odds:c.guess,fair:c.fair,least:c.min,prob:c.p,value:c.val*x.stake,rough:c.rough,link:(multiGo(c.legs,x.book).x||{}).link||''}))};
+  return{reload:()=>load(true),tour,offerMultis:offersFor};
 };
 Object.assign(root.startOdds,api);
 })(typeof window!=='undefined'?window:globalThis);
