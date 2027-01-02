@@ -240,8 +240,8 @@ const norm=s=>String(s||'').toLowerCase().replace(/\(.*?\)|\.com(\.au)?|[^a-z0-9
 function sameBook(tracker,feed){
   const f=norm(feed.replace(/_/g,' ')).replace(/ (au|aus)$/,'').replace(/ /g,''),words=norm(tracker).split(/\s+/);
   if(!f||!words[0])return false;
-  if(words.join('')===f)return true;
-  return words.length>1&&words[words.length-1].length<=3&&words.slice(0,-1).join('')===f;
+  const is=w=>w===f||w+'s'===f; // "Allbet" is the feed's "allbets"
+  return is(words.join(''))||words.length>1&&words[words.length-1].length<=3&&is(words.slice(0,-1).join(''));
 }
 const NICE={tab:'TAB',tabtouch:'TABtouch',pointsbet:'PointsBet',betr:'Betr',betright:'BetRight',bet365:'bet365',playup:'PlayUp',palmerbet:'PalmerBet'};
 const bookName=b=>SHARP[b]||NICE[b]||b.replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
@@ -345,7 +345,8 @@ function losing(n,p,odds){let l=n*Math.log(1-p),t=0;for(let w=0;w*odds<n-1e-9;w+
 // game, or KELLY_ALL of the bank at once. Rounds down to a normal looking amount. 0 = don't bet. The server has the same sums (stakesFor).
 const KELLY_ALL=.2;
 const kellyRound=x=>{if(x<5)return 0;const st=x>=200?25:x>=100?10:5;return Math.floor(x/st+1e-9)*st};
-const kellyWant=(k,odds,fair)=>k.bank>0&&odds>1&&fair>1&&odds>fair?Math.min((odds/fair-1)/(odds-1)/k.frac,k.cap/100)*k.bank:0;
+// under 1.50 a small slip in the fair price swings the stake a lot, so those never go over 2%
+const kellyWant=(k,odds,fair)=>k.bank>0&&odds>1&&fair>1&&odds>fair?Math.min((odds/fair-1)/(odds-1)/k.frac,(odds<1.5?Math.min(k.cap,2):k.cap)/100)*k.bank:0;
 function kellyStakes(k,bets){
   let room=Math.max(0,k.bank*KELLY_ALL-(k.open||0));const per={...(k.per||{})};
   return bets.map(b=>{const s=kellyRound(Math.min(kellyWant(k,b.odds,b.fair),room,Math.max(0,k.bank*k.cap/50-(per[b.game]||0))));room-=s;per[b.game]=(per[b.game]||0)+s;return s});
@@ -367,7 +368,7 @@ const PICK_LEG=1.867;    // Bet Sniper's published cut-off for a leg in a 3 leg 
 const FIND={book:'bet365',n:2,lo:2,hi:4,same:false,game:'',promo:'plain',worth:75,boost:25,stake:50,legMin:1.2,legMax:10,hours:48,mk:['h2h','spreads','totals','players'],scan:4,more:false};
 // the bets a coach always wants to take. Kept here and with the odds-feed function, which uses the same rules for messages
 const MY={sports:['nba','nfl'],kinds:['h2h','spreads','totals','players'],who:'mine',minEv:2,minOdds:1.5,maxOdds:4,hours:24,stake:50,from:7,to:23,every:10};
-const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:2,kPick:0,minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,total:100,every:true,off:[],hid:[],list:[],lBud:200,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
+const DEF={page:'multis',sport:'nba',market:'h2h',preset:'pinnacle',custom:{pinnacle:60,kalshi:20,polymarket:20},fill:true,my:MY,mySet:0,myFirst:false,myGone:[],wSport:'',wKind:'',kOn:1,kOwn:0,kBank:0,kFrac:0,kCap:5,kPick:0,minMoney:250,minEv:2,maxOdds:4,hours:24,book:'',auto:0,arbT:0,every:true,off:[],hid:[],list:[],lBud:0,lMix:'both',lCash:1,lBook:'mine',q:'',way:'',sort:'best',agree:0,pT:'bonus',pBook:'bet365',pAmt:50,pLo:2,pBoost:25,pMine:0,pMost:0,pHrs:24,cBack:5,cLay:5.2,cCom:6,ptab:'expect',gBets:10,gStake:50,gEdge:3,gHold:50,gOdds:2.4,cv:'all',cg:'',saved:[],f:FIND};
 const REUSE_MIN=10; // prices this fresh are used again, even after closing the app, because every pull costs credits
 const KEEP_MIN=720;  // older than that, saved prices aren't worth showing
 const WARN_MIN=15;   // a price older than this says so
@@ -578,8 +579,8 @@ root.startOdds=function(el,host){
   let S={...DEF,my:{...MY},f:{...FIND}},data=null,at=0,err='',busy=false,req=0,detail=null,all=false,stat='',left=null,slip=[],shown=[],scan=null;
   const trail=[],pulled={},pick={},skip=new Set(),quotes={};
   let props={},halves={},part_='';
-  // kPick: the cap was chosen by hand. Version 27 saved a 5% default on the device that nobody chose, so that one goes back to 2%
-  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';if(p.kCap===5&&!p.kPick)p.kCap=2;S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
+  // kPick: the cap was chosen by hand. Otherwise it follows the usual one, whatever an older version saved. Same for the old $100 and $200 amounts
+  try{const p=JSON.parse(localStorage.getItem(host.key)||'{}');if(p.mine)p.book='mine';if(!p.kPick)delete p.kCap;delete p.total;if(p.lBud===200)p.lBud=0;S={...DEF,...p,my:{...MY,...(p.my||{})},f:{...FIND,...(host.worth?{worth:Math.round(host.worth())||75}:{}),...(p.f||{})}}}catch(e){}
   const sports=host.sports||SPORTS;
   if(!PRESETS[S.preset])S.preset='pinnacle';if(!KINDS[S.market])S.market='h2h';if(!['settings','bets','find','promos','plan'].includes(S.page)&&!PAGES.some(p=>p[0]===S.page))S.page='multis';if(!sports.some(s=>s[0]===S.sport))S.sport=sports[0][0];
   if(!PROMOS[S.f.promo])S.f.promo='plain';for(const[o,d]of[[S,DEF],[S.f,FIND]])for(const k in d)if(typeof d[k]==='number'&&!(o[k]>=0&&typeof o[k]==='number')||Array.isArray(d[k])&&!Array.isArray(o[k]))o[k]=d[k];S.saved=S.saved.filter(x=>x&&x.name&&x.book);if(!(S.f.n>=1&&S.f.n<=5))S.f.n=2;S.f.game='';
@@ -592,7 +593,8 @@ root.startOdds=function(el,host){
   const say2=t=>{if(voice.textContent!==t)voice.textContent=t}; // for screen readers: the headline, not the whole list
 
   // ── small helpers ──
-  const mine=b=>host.bookies().some(n=>sameBook(n,b));
+  // asked about every single price, and a coach can have 50 accounts, so the answer is kept for a second
+  let mineT=-1e9;const mineM=new Map(),mine=b=>{const t=performance.now();if(t-mineT>1000){mineT=t;mineM.clear()}let v=mineM.get(b);if(v===undefined)mineM.set(b,v=host.bookies().some(n=>sameBook(n,b)));return v};
   const allowed=b=>!(S.off.length&&S.off.includes(b)&&pro())&&(!S.book||pro()&&detail&&['game','player'].includes(detail.kind)||(S.book==='mine'?mine(b):b===S.book));
   const weights=()=>({...(S.preset==='custom'?S.custom:PRESETS[S.preset][2]),_min:+S.minMoney||0});
   const now=()=>host.fixed?Date.parse(data.at):Date.now();
@@ -1092,7 +1094,19 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // two prices only work together if both are real right now
   const pairOk=(b,x)=>allowed(b)&&realAge(x)<=STALE_MIN;
   // the stakes to show, and what is left whichever side wins with exactly those stakes
-  function roundPair(c,t=S.total){const ex=c.legs.map(l=>l.share*t),w=ex.map(Math.round),worst=x=>Math.min(x[0]*c.legs[0].p,x[1]*c.legs[1].p)-x[0]-x[1],a=r2(ex[0]),e=[a,r2(t-a)];
+  // How much on each arb, both sides together: what was typed, or a tenth of the bank held to the biggest account at each bookie
+  const arbWant=()=>S.arbT>0?S.arbT:Math.max(100,Math.floor(bank()*.1/50)*50),most=b=>Math.max(0,...funds().filter(x=>sameBook(x.name,b)).map(x=>+x.bal||0));
+  function arbSize(c){
+    const t=arbWant();if(S.arbT>0||!hasFunds())return{t};
+    const l=c.legs.map(l=>({b:l.b,have:fundAt(l.b),need:l.share*t})).sort((a,b)=>a.have/a.need-b.have/b.need)[0],fit=Math.floor(t*l.have/l.need/10)*10;
+    return fit>=t?{t}:fit>=100?{t:fit,held:l}:{t,short:l};
+  }
+  const fundM=new Map();let fundT=-1e9;const fundAt=b=>{const t=performance.now();if(t-fundT>1000){fundT=t;fundM.clear()}if(!fundM.has(b))fundM.set(b,most(b));return fundM.get(b)};
+  const sizeTag=c=>{const z=arbSize(c),x=z.held||z.short;return!x?'':z.held?`<span class="od-tag">Sized to your ${whole(Math.floor(x.have))} at ${esc(bookName(x.b))}</span>`:`<span class="od-tag w">Needs ${whole(Math.ceil(roundPair(c).st[c.legs.findIndex(l=>l.b===x.b)]))} at ${esc(bookName(x.b))}, you have ${whole(Math.floor(x.have))}</span>`};
+  const pairAmt=c=>c.hit==null&&c.profit>0?arbSize(c).t:S.arbT||100;
+  function roundPair(c,t=pairAmt(c)){const ex=c.legs.map(l=>l.share*t),w=ex.map(Math.round),worst=x=>Math.min(x[0]*c.legs[0].p,x[1]*c.legs[1].p)-x[0]-x[1],a=r2(ex[0]),e=[a,r2(t-a)];
+    // on bigger amounts, round to $10, $5 or $1 when it gives up less than a tenth of the profit
+    if(t>=200&&c.profit>0)for(const k of[10,5,1]){const y=ex.map(v=>Math.round(v/k)*k);if(y[0]&&y[1]&&worst(y)>=.9*worst(e))return{st:y,win:worst(y)}}
     return t>=40&&c.profit*t-worst(w)<.35&&(worst(w)>0||!(c.profit>0))?{st:w,win:worst(w)}:{st:e,win:worst(e)}}
   const pairLeg=(c,l)=>{const sd=l.ln.sides[l.i];return`<div class="od-leg"><span><b>${esc(nameOf({...c,ln:l.ln,side:sd}))}</b><small class="od-stk"><b>${stk(roundPair(c).st[c.legs.indexOf(l)])}</b> at ${esc(bookName(l.b))}</small></span><span class="od-acts">${goSmall(l.b,sd.prices[l.b])}<span class="od-px">${tile(l.b)}<strong>${l.p.toFixed(2)}</strong></span></span></div>`};
   const pairCard=(c,big,small,good_,tag,way)=>`<article class="od-card"><div class="od-top"><div class="od-val"><span class="od-big ${good_?'g':''}">${big}</span><small>${small}</small></div><small class="od-mut" style="text-align:right;flex:none;max-width:48%">${esc(vsOf(c.g))}<br>${short(c.g.start)}</small></div><div class="od-legs">${c.legs.map(l=>pairLeg(c,l)).join('')}</div>${tag||c.lines_?`<div class="od-tags" style="margin-top:8px">${tag}${linesTag(c)}</div>`:''}<div class="od-cf"><button type="button" class="od-link" style="margin:0" data-act="cell" data-m="${c.mk}" data-k="${keyOf(c)}" data-v="${c.legs[0].ln.line==null?'':c.legs[0].ln.line}">Every bookie</button>${acts(way,c)}</div></article>`;
@@ -1123,7 +1137,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <div><span>Smallest edge (not for arbs)</span>${opts('minEv',own('minEv',[[0,'Any'],[2,'2%'],[4,'4%'],[6,'6%']],S.minEv+'%'))}</div>
       <div><span>Longest odds</span>${opts('maxOdds',own('maxOdds',[[2.5,'2.50'],[4,'4.00'],[8,'8.00'],[50,'Any']],String(S.maxOdds)))}</div>
       <div><span>Fair price checked by</span>${opts('agree',[[0,'1 sharp price'],[2,'2 that agree']])}</div>
-      <div><span>Total stake to show ($)</span><input type="number" inputmode="decimal" data-s="total" value="${S.total}" min="1" step="10" aria-label="Total stake to show"></div></div>`;
+      <div><span>Total on each arb ($)</span><input type="number" inputmode="decimal" data-s="arbT" value="${S.arbT||''}" min="0" step="50" placeholder="${arbWant()}" aria-label="Total on each arb"><small class="od-mut">${S.arbT?'Clear it to go by your bank.':bank()>0?'A tenth of your bank, or less if a bookie is short.':''}</small></div></div>`;
   // which sharp prices, each on its own, say this side is worth more than the bookie pays for
   const sharpsFor=(ln,i,p,t)=>Object.keys(SHARP).filter(b=>{const q=ln.sides.map(x=>x.prices[b]);if(q.some(x=>!x||stale(x,t)||thin(b,x,weights())))return false;const f=fairProbs(q.map(x=>x.p));return!!f&&p*f[i]>1});
   // r: whose limits to use. Without it, the filters on the screen.
@@ -1150,7 +1164,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const up=boosts&&!S.betMk?boosts.list.filter(x=>x.was_price>1&&Date.parse(x.commence_time)>now()&&Date.parse(x.commence_time)<=end&&allowed(x.bookmaker)&&(wide()||x.sport===S.sport)&&hit(x.event_name,x.title,...(x.legs||[]))).map(x=>({...x,g:{start:x.commence_time},b:x.price/x.was_price-1})).filter(x=>x.b>=.1):[];
     const gone=new Set(S.hid.map(x=>x[0])),show_=(k,l)=>gone.size?l.filter(c=>!gone.has(groupKey(k,c))):l,out={
       value:by(valueBets(its),(a,b)=>a.odd-b.odd||b.e-a.e,x=>x.prob),
-      arbs:by(pairs.filter(c=>c.profit>0&&roundPair(c).win>0),(a,b)=>(a.profit>.08)-(b.profit>.08)||roundPair(b).win-roundPair(a).win),
+      arbs:by(pairs.filter(c=>c.profit>0&&roundPair(c).win>0),(a,b)=>(a.profit>.08)-(b.profit>.08)||!!arbSize(a).short-!!arbSize(b).short||roundPair(b).win-roundPair(a).win),
       lines:by(lines,(a,b)=>!!a.rough-!!b.rough||(a.e>TOO_GOOD)-(b.e>TOO_GOOD)||(b.e==null?-1:b.e)-(a.e==null?-1:a.e),x=>x.prob),
       boosts:by(up,(a,b)=>b.b-a.b),
       pickem:S.book&&S.book!=='dabble'&&!(S.book==='mine'&&mine('dabble'))||S.betMk&&S.betMk!=='players'?[]:by(pickLegs().legs.filter(l=>l.score>0&&hit(l.g.home,l.g.away,l.player)&&Date.parse(l.g.start)<=end),(a,b)=>!!a.rough-!!b.rough||b.score-a.score,x=>x.prob),
@@ -1196,8 +1210,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const priced=(b,p)=>`<span class="od-px od-pxn"><span class="od-big">${(+p).toFixed(2)}</span><small>${tile(b)}${esc(bookName(b))}</small></span>`;
   const CARD={
     value:b=>{const k=kellyOn(),st=b.odd?0:k?kelly(b.p,b.fair,b.g.id):+S.my.stake,at_=' at '+esc(bookName(b.book));return`<article class="od-card"><button type="button" class="od-in2 od-tap" data-act="bet" data-v="${esc(b.id)}" data-b="${esc(b.book)}"><span class="od-top"><span class="od-val"><span class="od-big g">${pct(b.e)}</span><small>better than the fair ${b.fair.toFixed(2)}</small></span>${priced(b.book,b.p)}</span><span class="od-legs">${legRow({...b,old:realAge(b.side.prices[b.book])},'')}</span><span class="od-actl">${st?`<b>Bet ${stk(st)}${at_}</b><span>about ${cash(b.e*st)} ahead on average</span>`:`<b>${b.odd?'Check this price is real first':kSmall(b.p,b.fair)}</b>`}</span></button>${goBtn(b.book,b.side.prices[b.book],' od-go')}<div class="od-cf"><span class="od-tags">${agreeTag(b)}${b.more?`<span class="od-tag">${b.more} more bookie${b.more===1?'':'s'}</span>`:''}${linesTag(b)}${sent(b.id)?'<span class="od-tag g">Sent to log</span>':''}</span>${acts('value',b)}</div></article>`},
-    arbs:c=>pairCard(c,pct(roundPair(c).win/S.total),cash(roundPair(c).win)+' whoever wins, from '+cash(S.total).replace('.00',''),true,oddPair(c),'arbs'),
-    turn:c=>pairCard(c,cash(roundPair(c).win),'to bet '+cash(S.total).replace('.00','')+' in total',false,'','turn'),
+    arbs:c=>{const r=roundPair(c),t=r.st[0]+r.st[1];return pairCard(c,cash(r.win),'whoever wins, '+pct(r.win/t)+' of '+cash(t).replace('.00',''),true,oddPair(c)+sizeTag(c),'arbs')},
+    turn:c=>pairCard(c,cash(roundPair(c).win),'to bet '+cash(S.arbT||100).replace('.00','')+' in total',false,'','turn'),
     lines:o=>diffCard(o),
     middles:c=>pairCard(c,pct(c.e),(r=>`Win ${cash(r.st[0]*(c.legs[0].p-1)+r.st[1]*(c.legs[1].p-1))} about ${(c.hit*100).toFixed(0)}% of the time, otherwise ${r.win<0?'lose '+cash(-r.win):'still win '+cash(r.win)}`)(roundPair(c)),true,c.rough?'<span class="od-tag">Fair price is a guess</span>':c.e>TOO_GOOD?`<span class="od-tag w">${ic('warn')}Too good? Check both prices</span>`:'','middles'),
     boosts:x=>`<article class="od-card"><div class="od-top"><div class="od-val"><span class="od-big">Pays ${(x.b*100).toFixed(0)}% more</span><small>was ${(+x.was_price).toFixed(2)}</small></div>${priced(x.bookmaker,x.price)}</div><div class="od-legs">${(x.legs&&x.legs.length?x.legs:[x.title]).map(l=>`<div class="od-leg"><span><b>${esc(l)}</b></span></div>`).join('')}</div><p class="od-mut" style="margin-top:10px">${esc(x.event_name||'')}, ${short(x.commence_time)}</p><div class="od-tags" style="margin-top:10px">${boostTag(x)}</div><button type="button" class="od-btn" style="margin-top:12px" data-act="logboost" data-v="${esc(x.id)}">Log this bet</button><div class="od-cf" style="margin-bottom:-10px"><span></span>${hideBtn('boosts',x)}</div></article>`,
@@ -1213,7 +1227,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let found=null,foundN=0;
   const waysNav=(g,phone)=>[['','Everything'],...WAYS].map(([k,t])=>{const l=k?g[k]:null,n=k?l.length:foundN;return phone?`<button type="button" class="od-chip" data-act="way" data-v="${k}" aria-pressed="${S.way===k}">${t} <i>${n}</i></button>`:`<button type="button" data-act="way" data-v="${k}" aria-pressed="${S.way===k}"><span>${t}</span><i>${n}</i></button>`}).join('');
   let lookKey='';
-  function look(){const k=JSON.stringify([ver,S.total,S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,Math.floor(now()/30000)]);if(found&&k===lookKey)return;lookKey=k;found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
+  function look(){const k=JSON.stringify([ver,arbWant(),S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,Math.floor(now()/30000)]);if(found&&k===lookKey)return;lookKey=k;found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
   function findRes(){
     if(!scopes().length)return waiting();
     look();const g=found,w=WAYS.find(x=>x[0]===S.way),on=filtersOn();
@@ -1320,20 +1334,21 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // ── My list ── Bets picked out to place, grouped by bookie, with the price checked again each time it is drawn.
   const listLeft=()=>{const l=S.list.flatMap(x=>x.legs).filter(x=>!x.ok);return{n:l.length,sum:l.reduce((a,x)=>a+x.s,0),books:new Set(l.map(x=>x.b)).size}};
   const legOf=(c,ln,i,b,p,stake)=>({id:legId(c.g,c.mk,ln,ln.sides[i],c.stat,c.player),b,p,s:Math.round(stake*100)/100,n:nameOf({...c,ln,side:ln.sides[i]}),v:vs(c)+', '+short(c.g.start),ok:0});
-  const flat=(g,p,prob,rough)=>prob&&!rough&&kellyOn()?Math.max(5,kelly(p,1/prob,g)):Math.round(S.lBud/10);
+  const flat=(g,p,prob,rough)=>prob&&!rough&&kellyOn()?Math.max(5,kelly(p,1/prob,g)):Math.round(bud()/10);
   // one list entry from a card
   function entry(k,c,T){
     const x={key:hideKey(k,c),w:k,t:Date.parse(c.g.start)};
     if(k==='arbs'){const r=roundPair(c,T);return{...x,e:r.win,legs:c.legs.map((l,i)=>legOf(c,l.ln,l.i,l.b,l.p,r.st[i]))}}
-    if(k==='lines'){const{d}=c,st=c.prob?Math.min(flat(c.g.id,d.p,c.prob),T||1e9):Math.round(S.lBud/10);return{...x,e:c.e?c.e*st:0,legs:[legOf({...c.x,g:c.g},d.ln,d.i,d.b,d.p,st)]}}
+    if(k==='lines'){const{d}=c,st=c.prob?Math.min(flat(c.g.id,d.p,c.prob),T||1e9):Math.round(bud()/10);return{...x,e:c.e?c.e*st:0,legs:[legOf({...c.x,g:c.g},d.ln,d.i,d.b,d.p,st)]}}
     const st=Math.min(flat(c.g.id,c.p,c.prob,c.odd),T||1e9);return{...x,e:c.e*st,legs:[legOf(c,c.ln,c.ln.sides.indexOf(c.side),c.book,c.p,st)]};
   }
   // what the tracker's Balances tab says is at each bookie, only ever read. null = no account there
+  const bud=()=>S.lBud||Math.max(200,Math.floor(bank()*.2/50)*50);
   const funds=()=>host.money?host.money():[],moneyAt=b=>{const a=funds().filter(x=>sameBook(x.name,b));return a.length?Math.max(0,a.reduce((t,x)=>t+(+x.bal||0),0)):null},hasFunds=()=>funds().some(x=>x.bal>0);
   const setList=l=>{S.list=l.filter(x=>x.t>Date.now()-12*3600000||host.demo).slice(0,60);save()};
   // fills the money left with the best bets that don't lean on the same thing
   function fillList(){
-    const was=S.book;let pool_;if(host.bookies().length)S.book=S.lBook;try{pool_=gather()}finally{S.book=was}let room=S.lBud-S.list.reduce((a,x)=>a+x.legs.reduce((b,l)=>b+l.s,0),0),n=0,put=0;const add=[],open=S.list.filter(x=>x.legs.some(l=>!l.ok)),per={},used=new Set();
+    const was=S.book;let pool_;if(host.bookies().length)S.book=S.lBook;try{pool_=gather()}finally{S.book=was}let room=bud()-S.list.reduce((a,x)=>a+x.legs.reduce((b,l)=>b+l.s,0),0),n=0,put=0;const add=[],open=S.list.filter(x=>x.legs.some(l=>!l.ok)),per={},used=new Set();
     const thing=(g,mk,pl)=>g.id+'|'+(pl||mk),note=(gid,th)=>{per[gid]=(per[gid]||0)+1;used.add(th)};
     for(const x of S.list){const[g,mk,,pl]=x.legs[0].id.split('|');note(g,g+'|'+(pl||mk))}
     kMemo=null;const kOn_=kellyOn(),base=kNow(),perV={};let mine_=0;
@@ -1341,8 +1356,8 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const cash_={},only=S.lCash&&hasFunds(),has=b=>{if(!only)return 1e9;if(cash_[b]==null)cash_[b]=(moneyAt(b)||0)-S.list.flatMap(x=>x.legs).filter(l=>l.b===b&&!l.ok).reduce((a,l)=>a+l.s,0);return cash_[b]};
     const take_=(k,c,T)=>{if(only){T=k==='arbs'?Math.min(T,...c.legs.map(l=>has(l.b)/l.share*.99)):Math.min(T,Math.floor(has(c.book)));if(T<(k==='arbs'?20:5))return}
       const e=entry(k,c,T),m=e.legs.reduce((a,l)=>a+l.s,0);if(m>room+.005||e.legs.some(l=>l.s>has(l.b)+.01))return;if(only)for(const l of e.legs)cash_[l.b]-=l.s;add.push(e);room-=m;put+=m;n+=e.legs.length;if(k!=='arbs'){mine_+=m;perV[c.g.id]=(perV[c.g.id]||0)+m}note(c.g.id,thing(c.g,c.mk,c.player))};
-    if(S.lMix!=='value'){const keep_=S.lMix==='both'?room/2:0,T=Math.max(20,Math.min(S.total,S.lMix==='both'?room/2:room));for(const c of pool_.arbs)if(c.profit>=.003&&c.profit<=.08&&fits(c)&&room-keep_>=T-.5)take_('arbs',c,T)}
-    if(S.lMix!=='arbs')for(const c of pool_.value.filter(x=>!x.odd&&x.e<=TOO_GOOD&&x.p>=1.3).sort((a,b)=>b.e*(b.agree.length>1?1.4:1)-a.e*(a.agree.length>1?1.4:1)))if(room>=5&&fits(c)&&(!kOn_||(kMemo={...base,open:base.open+mine_,per:{...base.per,[c.g.id]:(base.per[c.g.id]||0)+(perV[c.g.id]||0)}},kelly(c.p,1/c.prob,c.g.id))))take_('value',c,kOn_?1e9:Math.max(5,Math.floor(Math.min(room,Math.max(S.lBud/5,5))))); // on Kelly the stake is never cut to suit the money left: a bet that doesn't fit is skipped
+    if(S.lMix!=='value'){const keep_=S.lMix==='both'?room/2:0,half=S.lMix==='both'?room/2:room;for(const c of pool_.arbs){const T=Math.max(20,Math.min(arbWant(),half));if(c.profit>=.003&&c.profit<=.08&&fits(c)&&room-keep_>=T-.5)take_('arbs',c,T)}}
+    if(S.lMix!=='arbs')for(const c of pool_.value.filter(x=>!x.odd&&x.e<=TOO_GOOD&&x.p>=1.3).sort((a,b)=>b.e*(b.agree.length>1?1.4:1)-a.e*(a.agree.length>1?1.4:1)))if(room>=5&&fits(c)&&(!kOn_||(kMemo={...base,open:base.open+mine_,per:{...base.per,[c.g.id]:(base.per[c.g.id]||0)+(perV[c.g.id]||0)}},kelly(c.p,1/c.prob,c.g.id))))take_('value',c,kOn_?1e9:Math.max(5,Math.floor(Math.min(room,Math.max(bud()/5,5))))); // on Kelly the stake is never cut to suit the money left: a bet that doesn't fit is skipped
     kMemo=null;setList([...S.list,...add]);draw();say(n?`Added ${n} bet${n===1?'':'s'}, ${cash(put).replace('.00','')} in total.`:room<5?'That money is already on your list. Raise the amount for more.':S.lMix==='arbs'&&!pool_.arbs.some(c=>c.profit>=.003)?'No arbs worth doing between '+(S.lBook&&host.bookies().length?'your':'these')+' bookies right now.':only?'Nothing else fits the money in your accounts.':'Nothing else good enough fits. Try more money or looser filters.');again('lfill');
   }
   // what has happened to a saved price since
@@ -1360,7 +1375,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const row=(x,l,i)=>`<div class="od-do${l.ok?' done':''}"><button type="button" class="od-check" data-act="ldone" data-v="${esc(x.key)}" data-i="${i}" aria-pressed="${!!l.ok}" aria-label="Placed: ${esc(l.n)}"><i>${ic('tick')}</i></button><div><b>${esc(l.n)}</b><small>${x.w==='arbs'?esc(bookName(l.b)):esc(l.v)}</small></div><div class="amt"><strong>${stk(l.s)}</strong><small>at ${l.p.toFixed(2)}</small></div>${l.ok?'':`<div class="od-la">${priceNow(x,l)}${x.t>now()?goSmall(l.b,((findLeg(l.id)||{side:{prices:{}}}).side.prices)[l.b]):''}<button type="button" class="od-link" data-act="llog" data-v="${esc(x.key)}" data-i="${i}">Log</button>${x.w==='arbs'?'':`<button type="button" class="od-link" data-act="ldrop" data-v="${esc(x.key)}">Remove</button>`}</div>`}</div>`;
     const nums=L.length?`<div class="od-card od-hero" style="--glow:var(--up)"><div class="od-val"><small>${t.n?'Left to place':'Done'}</small><span class="od-big">${t.n?stk(t.sum):'All placed'}</span><small>${t.n?`${t.n} bet${t.n===1?'':'s'} at ${t.books} bookie${t.books===1?'':'s'}`:'Nice work.'}</small></div><div class="od-nums" style="margin:0">${arbs.length?`<div><b class="g">${cash(sum(arbs,x=>x.e))}</b><small>whoever wins, from arbs</small></div>`:''}${one.length?`<div><b>${cash(sum(one,x=>x.e)/2)}</b><small>likely profit on average${arbs.length?' from the rest':''}, counting half the edge</small></div>`:''}</div></div>`:'';
     const wrap_=x=>L.length?`<details class="od-card od-top2" data-open3${openTop?' open':''}><summary>Add more bets</summary><div class="od-form">${x}</div></details>`:`<div class="od-card od-form"><b style="font-size:16px;margin-bottom:-10px">Fill it for me</b>${x}</div>`;
-    const form=wrap_(`<div><p class="od-mut">Takes the best bets that fit your filters, never more than 2 from a game.</p></div><label class="od-fl">Money to bet today ($)<input type="number" inputmode="decimal" data-s="lBud" value="${S.lBud}" min="10" step="10"></label>${host.bookies().length?`<label class="od-fl">Bookies<select data-s="lBook"><option value="mine"${S.lBook==='mine'?' selected':''}>Only mine</option><option value=""${S.lBook?'':' selected'}>All bookies</option></select></label>`:''}<div class="od-fl"><span>What to put in</span><div class="od-seg" role="group" aria-label="What to put in">${[['both','Both'],['arbs','Arbs only'],['value','Value bets']].map(([v,n])=>`<button type="button" data-act="set" data-k="lMix" data-v="${v}" aria-pressed="${S.lMix===v}">${n}</button>`).join('')}</div></div>${hasFunds()?`<label class="od-set" style="padding:0;border:0"><span>Only use money already there<small>From your Balances tab, so nothing needs a deposit.</small></span><input type="checkbox" data-chk="lCash"${S.lCash?' checked':''}></label>`:''}<button type="button" class="od-btn ${L.length?'':'main'}" data-act="lfill">${L.length?'Add them':'Fill my list'}</button>`);
+    const form=wrap_(`<div><p class="od-mut">Takes the best bets that fit your filters, never more than 2 from a game.</p></div><label class="od-fl">Money to bet today ($)<input type="number" inputmode="decimal" data-s="lBud" value="${bud()}" min="10" step="10"></label>${host.bookies().length?`<label class="od-fl">Bookies<select data-s="lBook"><option value="mine"${S.lBook==='mine'?' selected':''}>Only mine</option><option value=""${S.lBook?'':' selected'}>All bookies</option></select></label>`:''}<div class="od-fl"><span>What to put in</span><div class="od-seg" role="group" aria-label="What to put in">${[['both','Both'],['arbs','Arbs only'],['value','Value bets']].map(([v,n])=>`<button type="button" data-act="set" data-k="lMix" data-v="${v}" aria-pressed="${S.lMix===v}">${n}</button>`).join('')}</div></div>${hasFunds()?`<label class="od-set" style="padding:0;border:0"><span>Only use money already there<small>From your Balances tab, so nothing needs a deposit.</small></span><input type="checkbox" data-chk="lCash"${S.lCash?' checked':''}></label>`:''}<button type="button" class="od-btn ${L.length?'':'main'}" data-act="lfill">${L.length?'Add them':'Fill my list'}</button>`);
     const money=Object.entries(need).sort((a,b)=>b[1]-a[1]);
     return back()+`<h2 class="od-title" tabindex="-1">My list</h2><p class="od-sub">${L.length?'Tick each bet as you place it. Prices are checked again here.':'Pick bets with Save, or let it choose.'}</p><div class="od-split"><div class="od-stick" style="display:grid;gap:14px">${nums}${form}</div><div>
       ${money.length?`<h3 class="od-h"><span>Money you need</span></h3><div class="od-money">${money.map(([b,v])=>`<span>${tile(b)}<span><small>${esc(bookName(b))}</small><b>${stk(v)}</b>${(h=>h==null||!hasFunds()?'':h+.01<v?`<small class="od-short">only $${Math.floor(h)}</small>`:'<small>covered</small>')(moneyAt(b))}</span></span>`).join('')}</div>`:''}
@@ -1633,7 +1648,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='list')return show({kind:'list'},t);
     if(a==='when'){pats=null;return show({kind:'when'},t)}
     if(a==='notes')return act1('notes',{watch:{notes:!watch.notes}},async d=>{takeWatch(d);say(watch.notes?'It now checks every hour by itself.':'Stopped. It still notes what you look at.')});
-    if(a==='keep'){if(inList(v))setList(S.list.filter(x=>x.key!==v));else{look();const c=found[t.dataset.w].find(x=>hideKey(t.dataset.w,x)===v);if(!c)return;setList([...S.list,entry(t.dataset.w,c,t.dataset.w==='arbs'?S.total:0)])}draw();say2(inList(v)?'Saved to your list.':'Taken off your list.');return again(a,v)}
+    if(a==='keep'){if(inList(v))setList(S.list.filter(x=>x.key!==v));else{look();const c=found[t.dataset.w].find(x=>hideKey(t.dataset.w,x)===v);if(!c)return;setList([...S.list,entry(t.dataset.w,c,t.dataset.w==='arbs'?arbSize(c).t:0)])}draw();say2(inList(v)?'Saved to your list.':'Taken off your list.');return again(a,v)}
     if(a==='keepbet'){if(inList(v))setList(S.list.filter(x=>x.key!==v));else{const l=findLeg(v),b=detail.now,p=detail.price>1?detail.price:l&&l.side.prices[b]?l.side.prices[b].p:0;if(!(p>1))return;const st=flat(l.g.id,p,l.prob,l.rough);setList([...S.list,{key:v,w:'value',t:Date.parse(l.g.start),e:l.prob?(p*l.prob-1)*st:0,legs:[legOf(l,l.ln,l.ln.sides.indexOf(l.side),b,p,st)]}])}draw();say2(inList(v)?'Saved to your list.':'Taken off your list.');return again(a,v)}
     if(a==='lfill')return fillList();
     if(a==='ldrop'){setList(S.list.filter(x=>x.key!==v));return draw()}
@@ -1708,11 +1723,12 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const t=e.target,d=t.dataset,n=parseFloat(t.value);
     if(d.q!=null){S.q=t.value.trim();save();clearTimeout(soon);soon=setTimeout(()=>{redo();const b=box.querySelector('.od-sheet [data-act=shut]');if(b)b.textContent='Show '+(S.way?found[S.way].length:foundN)},200);return}
     if(d.my&&t.type==='number'){if(n>=0){S.my={...S.my,[d.my]:n};save()}return}
+    if(d.s==='arbT'){S.arbT=n>0?n:0;save();return later()}
     if(d.s==='kBank'){S.kBank=n>0?n:0;kMemo=null;save();tellSoon();const x=box.querySelector('#od-kt');if(x)x.textContent=kText();return}
     if(d.c==='price'){detail.price=n||0;return renumber()}
     if(d.f&&t.type==='number'){if(n>=0){S.f[d.f]=n;save();later()}}
     else if(d.s==='pMost'){S.pMost=n>0?n:0;save();later()}
-    else if(d.s&&(t.type==='number'||t.type==='range')){if(n>=0&&(n>0||!['total','pAmt','lBud'].includes(d.s))){S[d.s]=n;save();if(t.type==='range'){const o=box.querySelector(`[data-o="${d.s}"]`);if(o)o.textContent=sliderText(d.s)}if(/^c[A-Z]/.test(d.s)){const c=box.querySelector('#od-calc');if(c)c.innerHTML=layText()}else if(/^(total$|[pg][A-Z])/.test(d.s))later()}}
+    else if(d.s&&(t.type==='number'||t.type==='range')){if(n>=0&&(n>0||!['pAmt','lBud'].includes(d.s))){S[d.s]=n;save();if(t.type==='range'){const o=box.querySelector(`[data-o="${d.s}"]`);if(o)o.textContent=sliderText(d.s)}if(/^c[A-Z]/.test(d.s)){const c=box.querySelector('#od-calc');if(c)c.innerHTML=layText()}else if(/^(total$|[pg][A-Z])/.test(d.s))later()}}
     else if(d.wt){S.custom={...S.custom,[d.wt]:+t.value};box.querySelector(`[data-w="${d.wt}"]`).textContent=t.value;save()}
   };
   el.onchange=e=>{if(drawing||!box.contains(e.target))return;const t=e.target,d=t.dataset,back_=s=>{const x=box.querySelector(s);if(x)x.focus({preventScroll:true})};

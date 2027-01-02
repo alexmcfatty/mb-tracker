@@ -262,7 +262,7 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
 }
 // ── KELLY ── The same sums as kellyStakes in odds.js: down the bets in order, each one counted as placed before the next. 0 = don't bet.
 const roundStake = (x: number) => { if (x < 5) return 0; const st = x >= 200 ? 25 : x >= 100 ? 10 : 5; return Math.floor(x / st + 1e-9) * st; };
-const wantStake = (k: Any, odds: number, fair: number) => odds > fair ? Math.min((odds / fair - 1) / (odds - 1) / k.frac, k.cap / 100) * k.bank : 0;
+const wantStake = (k: Any, odds: number, fair: number) => odds > fair ? Math.min((odds / fair - 1) / (odds - 1) / k.frac, (odds < 1.5 ? Math.min(k.cap, 2) : k.cap) / 100) * k.bank : 0;
 function stakesFor(k: Any, bets: Any[], riding: Any[]): number[] {
   let room = Math.max(0, k.bank * 0.2 - (k.open || 0) - riding.filter((r) => r.at > (k.at || 0)).reduce((a, r) => a + r.stake, 0));
   const per: Record<string, number> = {}; for (const r of riding) per[r.game] = (per[r.game] || 0) + r.stake;
