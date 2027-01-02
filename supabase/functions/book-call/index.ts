@@ -170,7 +170,7 @@ const view = (b: Booking, s: Settings) => {
   return { start: b.starts_at, end: b.ends_at, status: b.status === "booked" && Date.parse(b.ends_at) < Date.now() ? "past" : b.status, name: firstName(b.name), phone: b.phone, tz: b.tz, method: s.method, link: s.method === "video" ? c?.link || "" : "", confirmed: !!b.confirmed, token: b.token };
 };
 async function byToken(t: unknown) {
-  const b = /^[0-9a-f]{48}$/.test(String(t)) ? ok(await admin.from("call_bookings").select("*").eq("token", String(t)).maybeSingle()) as Booking | null : null;
+  const b = /^[a-z2-7]{16}$/.test(String(t)) ? ok(await admin.from("call_bookings").select("*").eq("token", String(t)).maybeSingle()) as Booking | null : null;
   if (!b) throw new Oops("We can't find that call. The link may be cut short, so try the button in your email again.", 404);
   return b;
 }
@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
       if ((open.count || 0) >= MAX_OPEN_PER_EMAIL) throw new Oops("That email already has calls booked. Use the link in your booking email to change them.", 409);
       const c = await choose(s, start, clean(q.coach, 20));
       const { data, error } = await admin.from("call_bookings").insert({
-        token: [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join(""),
+        token: [...crypto.getRandomValues(new Uint8Array(16))].map((x) => "abcdefghijklmnopqrstuvwxyz234567"[x & 31]).join(""),
         coach: c.id, starts_at: new Date(start).toISOString(), ends_at: new Date(start + s.length * MIN).toISOString(), name, email: mail, phone: phone || null, tz: goodZone(q.tz),
         created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         stage: STAGES[q.stage] ? q.stage : null, note: clean(q.note, 500) || null, source: clean(q.source, 40).toLowerCase().replace(/[^a-z0-9 _-]/g, "") || null,
@@ -330,7 +330,7 @@ async function coachAction(req: Request, action: string, q: Record<string, unkno
   if (action === "coach_samples") { // every message, to the coach who pressed the button and nobody else
     const c = s.coaches.find((x) => x.on) || { id: "alex", name: "Alex", email: me, on: true, hours: {}, off: [] };
     const start = at(new Date(Date.now() + DAY).toLocaleDateString("en-CA", { timeZone: HOME }), "17:30");
-    const b: Booking = { id: crypto.randomUUID(), token: "0".repeat(48), coach: c.id, starts_at: new Date(start).toISOString(), ends_at: new Date(start + s.length * MIN).toISOString(), status: "booked", name: "Sam", email: me, phone: "0400 000 000", tz: HOME, stage: "finished", note: null, source: null, confirmed: null, seq: 0, created_at: "", updated_at: "" };
+    const b: Booking = { id: crypto.randomUUID(), token: "a".repeat(16), coach: c.id, starts_at: new Date(start).toISOString(), ends_at: new Date(start + s.length * MIN).toISOString(), status: "booked", name: "Sam", email: me, phone: "0400 000 000", tz: HOME, stage: "finished", note: null, source: null, confirmed: null, seq: 0, created_at: "", updated_at: "" };
     for (const k of ["booked", "day", "hour", "moved", "cancelled", "coach_cancelled", "no_show"] as Kind[]) {
       const m = mailFor(k, b, c, s, Date.now());
       await email(me, { ...m, subject: "[Sample] " + m.subject });
