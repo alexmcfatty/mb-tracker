@@ -435,6 +435,19 @@ async function takeSamples(key: string): Promise<void> {
     return;
   }
   if (!isStarter(p) || p.unlock || !(Number(p.credits_remaining) > 20000)) return;
+  // { try: { nfl: ["player_x", ...] } } saves those markets for the next 4 games, to see who prices them before the tab reads them
+  if (ask.try && typeof ask.try === "object") {
+    const { data: took } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
+    if (took?.length) for (const sport of Object.keys(ask.try).filter((s) => Object.hasOwn(MARKETS, s)).slice(0, 4)) {
+      const keys = (Array.isArray(ask.try[sport]) ? ask.try[sport] : []).filter((k: Any) => /^[a-z0-9_]{2,60}$/.test(k)).slice(0, 40);
+      const body = await (async () => {
+        const main = await call(mainPath(sport, 72), key), ids = (main.data || []).filter((e: Any) => Date.parse(e.commence_time) > Date.now() + 3600000).slice(0, 4).map((e: Any) => e.id).join(",");
+        return slim(await call(`sports/${sport}/odds?markets=${keys.join(",")}&event_ids=${ids}&bookmakers=${BOOKS}`, key));
+      })().catch((e: Any) => ({ error: String(e?.message || e) }));
+      await admin.from("odds_samples").insert({ name: "try:" + sport, body });
+    }
+    return;
+  }
   const { data: mine } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
   if (!mine?.length) return; // another run took it
   const save = async (name: string, get: () => Promise<Any>) => {
