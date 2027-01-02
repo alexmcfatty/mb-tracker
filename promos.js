@@ -1,5 +1,5 @@
 // The bookie list and the promos each bookie normally runs, used by both apps. Supabase: bookies.sql and promo_routine.sql.
-// Students: today's promos at the top of the Dashboard, and the Bookies button. Coaches: dashboard > Stats > Bookie list.
+// Students: Balances > All bookies, with Today's promos inside. Coaches: dashboard > Stats > Bookie list.
 // Nothing here reads or changes a student's bets, balances or settings.
 (function(){
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -35,16 +35,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pr-seg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--soft);margin:12px 0}.pr-seg button,.pr-days button{flex:1;min-width:0;border:0;background:none;color:var(--tx3);font-family:inherit;font-weight:700;font-size:13px;min-height:40px;padding:0;border-radius:12px;cursor:pointer}
 .pr-days{display:flex;gap:4px;margin-bottom:4px}.pr-days button{background:var(--soft)}.pr-seg button[aria-pressed=true],.pr-days button[aria-pressed=true]{background:var(--main);color:var(--on-main)}.pr-days .now:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--tx4)}
 #promos-modal .modal-box{display:flex;flex-direction:column;max-height:86vh}#pr-body{overflow-y:auto;flex:1;min-height:180px}#promos-modal h3{margin:0;font-size:19px}@media(min-width:681px){#promos-modal .modal-box{width:500px}}
-#promos-btn{margin-left:auto;flex-shrink:0}#promos-btn[hidden],.nav-tabs:has(.locked)~#promos-btn{display:none}#promos-btn:not([hidden])~#next-btn{margin-left:8px}#promos-btn:not([hidden])~#auth-nav{margin-left:8px!important}
-@media(max-width:430px){.nav:has(#promos-btn:not([hidden])) :is(#promos-btn,#next-btn,#auth-nav .btn){padding-left:10px;padding-right:10px}#promos-btn:not([hidden])~#next-btn{margin-left:6px}#promos-btn:not([hidden])~#auth-nav{margin-left:2px!important}}
-@media(max-width:389px){.nav:has(#promos-btn:not([hidden])) .nav-brand{font-size:0!important}.nav:has(#promos-btn:not([hidden])) .nav-brand b{display:none}}
 .pr-off{display:inline-block;margin-top:9px;font-size:12px;color:var(--tx4)}.pr-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .pr-card{margin-top:12px;padding:4px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}.pr-card>.pr-h{margin-top:12px}
 .pd-row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}.pd-row.all .pr-main{opacity:.55}
 .pd-acts{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:14px;font-weight:700;color:var(--tx)}.pd-acts button:not(.btn){min-width:44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:14px;background:var(--soft);color:var(--tx);font-family:inherit;font-size:19px;cursor:pointer}.pd-acts button:disabled{opacity:.35;cursor:default}
 .pd-acts button[aria-pressed=true]{background:var(--main)!important;color:var(--on-main)!important;border-color:transparent!important}.pd-acts button[aria-pressed=false]{color:transparent!important}.pd-n{min-width:44px;text-align:center}
-#today-promos{margin-bottom:14px}#today-promos[hidden]{display:none}.pd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.pd-top h3{margin:0;font-size:17px}.pd-top span{font-size:13px;color:var(--tx3)}
-.pd-quiet{display:flex;align-items:center;gap:12px}.pd-quiet>div{flex:1;min-width:0}.pd-quiet p{margin:3px 0 0;font-size:14px;line-height:1.45;color:var(--tx2)}.pd-quiet h3{margin:0;font-size:15px}
+#tab-balances.bk-on>.content,#bk-seg[hidden],#bk-page[hidden],#today-promos[hidden],#pr-find[hidden]{display:none!important}#bk-today{width:100%;min-height:50px;font-size:15px}@media(min-width:700px){#bk-today{width:auto;padding-left:24px;padding-right:24px}}#today-promos{margin-top:12px}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-top:12px}.bk-tile{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;min-height:72px;padding:12px 13px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--tx);font-family:inherit;text-align:left;cursor:pointer}.bk-tile b{font-size:15px;line-height:1.25;overflow-wrap:anywhere}.bk-tile>span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:12px;color:var(--tx4)}.bk-tile .bk-stars{font-size:14px}.bk-tile em{font-style:normal;font-weight:700;color:var(--tx3)}.bk-tile.wide{width:100%;min-height:0;margin-top:12px}.bk-tile:hover{border-color:var(--tx4)}
+.bk-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:4px}.bk-head .bk-stars{font-size:19px}.pd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.pd-top h3{margin:0;font-size:17px}.pd-top span{font-size:13px;color:var(--tx3)}
 button.pr-bk{border:0;background:none;padding:0;font-family:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .bk-stars{color:#e0a100;letter-spacing:1px;white-space:nowrap}.bk-stars i{font-style:normal;color:var(--tx4);opacity:.45}.id-grid{border-collapse:collapse;width:100%;font-size:13px}.id-grid th,.id-grid td{padding:7px 4px;text-align:center;border-top:1px solid var(--line)}.id-grid thead th{border:0}.id-grid tbody th{text-align:left;font-weight:600;white-space:nowrap}.id-grid td span{color:var(--tx4)}
 .bk-row{border-bottom:1px solid var(--line)}.bk-row>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 0;cursor:pointer;list-style:none;font-size:15px}.bk-row>summary::-webkit-details-marker{display:none}.bk-row>summary>div{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -156,111 +154,110 @@ window.PromoRoutine={parse,dayText,inSeason,sortWords,named};
 
 // ── Student app ──────────────────────────────────────────────────────────────
 const starText=n=>n?`<span class="bk-stars" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`:'';
+const byStars=(a,b)=>(b.stars||0)-(a.stars||0)||a.name.localeCompare(b.name);
+const tile=(b,key,tag)=>`<button type="button" class="bk-tile" data-bk="${e(key)}"><b>${e(b.name)}</b><span>${starText(b.stars)||'Not rated yet'}${tag?`<em>${tag}</em>`:''}</span></button>`;
 function student(){
-  let list=[],books=[],view='list',day=todayNo(),user='';
-  const nav=$('next-btn');
-  nav.insertAdjacentHTML('beforebegin','<button type="button" class="btn btn-s btn-xs" id="promos-btn" hidden>Bookies</button>');
-  document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="promos-modal"><div class="modal-box" role="dialog" aria-labelledby="pr-title"><h3 id="pr-title">Bookies and their promos</h3><div class="pr-note" id="pr-top"></div>
-    <div class="pr-seg"><button type="button" data-v="list">Bookie list</button><button type="button" data-v="day">Promos by day</button></div><input type="search" id="pr-find" placeholder="Find a bookie" aria-label="Find a bookie" autocomplete="off"><div class="pr-days" id="pr-days"></div><div id="pr-body"></div><button type="button" class="btn btn-s" id="pr-close" style="margin-top:12px">Close</button></div></div>`);
-  const btn=$('promos-btn'),modal=$('promos-modal'),find=$('pr-find');
+  let list=[],books=[],day=todayNo(),user='',showing=false;
+  const pane=$('tab-balances');
+  // The bookies page is the other half of Balances: one tap to see every bookie at once, with the day's promos behind one button
+  pane.insertAdjacentHTML('afterbegin',`<div class="pr-seg" id="bk-seg" style="max-width:420px;margin-top:0" hidden><button type="button" data-side="mine" aria-pressed="true">My balances</button><button type="button" data-side="all" aria-pressed="false">All bookies</button></div>
+    <div id="bk-page" hidden><button type="button" class="btn btn-p" id="bk-today" aria-expanded="false" aria-controls="today-promos"></button><div class="card" id="today-promos" hidden></div>
+    <div class="pr-note" id="pr-top" style="margin:12px 0"></div><input type="search" id="pr-find" placeholder="Find a bookie" aria-label="Find a bookie" autocomplete="off"><div id="bk-all"></div></div>`);
+  document.body.insertAdjacentHTML('beforeend','<div class="modal" id="promos-modal"><div class="modal-box" role="dialog" aria-labelledby="pr-title"><div class="bk-head"><h3 id="pr-title"></h3><span id="pr-stars"></span></div><div id="pr-body"></div><button type="button" class="btn btn-s" id="pr-close" style="margin-top:12px">Close</button></div></div>');
+  const seg=$('bk-seg'),page=$('bk-page'),modal=$('promos-modal'),find=$('pr-find'),tp=$('today-promos'),tb=$('bk-today');
   // The student's own bookies, only ever read
   const mine=()=>new Set(ls(K.bookies,[]).filter(b=>b.active&&!b.deleted).map(b=>canon(b.name||b.alias)));
-  const topLine=()=>(books.find(b=>b.general)||{}).top_line||TOP;
+  const topLine=()=>(books.find(b=>b.general)||{}).top_line||TOP,month=()=>new Date().getMonth()+1;
   const para=(t,x)=>x?`<h4>${t}</h4><p>${e(x)}</p>`:'';
-  function bookieRow(b,have,m){
-    const ps=list.filter(p=>canon(p.bookie)===canon(b.name)&&inSeason(p,m)).sort(byEv);
-    const tags=[have.has(canon(b.name))&&'In your bookies',b.app_only&&'App only'].filter(Boolean);
-    const facts=[b.expiry&&'Bonus bets last: '+b.expiry,b.min_runners&&'Minimum runners: '+b.min_runners,b.owner&&'Same company as: '+b.owner].filter(Boolean).join('\n');
-    return`<details class="bk-row" data-bk="${e(canon(b.name))}"><summary><div><b>${b.general?'Start here: every bookie':e(b.name)}</b>${tags.length?`<br>${tags.map(t=>`<span class="bk-tag">${t}</span>`).join('')}`:''}</div>${b.general?'':starText(b.stars)}</summary><div class="bk-in">${b.general?`<p>${e(b.why)}</p>`:para('Why join',b.why)}${para('What it has',b.has)}${ps.length?'<h4>Its usual promos</h4>'+ps.map(p=>row(p,{days:1})).join(''):''}${para('How to sign up',b.signup)}${para('How to look after the account',b.care)}${para('Good to know',facts)}${/^https:\/\//.test(b.website||'')?`<h4>Website</h4><p><a href="${e(b.website)}" target="_blank" rel="noopener">${e(b.website.replace(/^https:\/\/(www\.)?|\/$/g,''))}</a></p>`:''}</div></details>`;
+  function all(){
+    // A bookie with promos but no entry of its own yet still shows. One marked closed drops off by itself
+    const known=new Set(books.map(b=>canon(b.name))),extra=groups(list.filter(p=>inSeason(p,month()))).filter(([k])=>!known.has(canon(k))).map(([k])=>({name:k}));
+    return[...books.filter(b=>!b.general&&b.status!=='closed'),...extra].sort(byStars);
+  }
+  function details(b){
+    const ps=list.filter(p=>!b.general&&canon(p.bookie)===canon(b.name)&&inSeason(p,month())).sort(byEv);
+    const facts=[mine().has(canon(b.name))&&'In your bookies',b.app_only&&'Only in the app',b.expiry&&'Bonus bets last: '+b.expiry,b.min_runners&&'Minimum runners: '+b.min_runners,b.owner&&'Same company as: '+b.owner].filter(Boolean).join('\n');
+    return(b.general?(b.why?`<p>${e(b.why)}</p>`:''):para('Why join',b.why))+para('What it has',b.has)+(ps.length?'<h4>Its usual promos</h4>'+ps.map(p=>row(p,{days:1})).join(''):'')+para('How to sign up',b.signup)+para('How to look after the account',b.care)+para('Good to know',facts)+(/^https:\/\//.test(b.website||'')?`<h4>Website</h4><p><a href="${e(b.website)}" target="_blank" rel="noopener">${e(b.website.replace(/^https:\/\/(www\.)?|\/$/g,''))}</a></p>`:'');
   }
   function draw(){
-    modal.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
-    const now=todayNo(),m=new Date().getMonth()+1,box=$('pr-days');
-    box.style.display=view==='day'?'':'none';find.style.display=view==='list'?'':'none';
-    $('pr-top').textContent=topLine();
-    box.innerHTML=DAYS.map((d,i)=>`<button type="button" data-d="${i+1}" class="${i+1===now?'now':''}" aria-label="${FULL[i]}${i+1===now?', today':''}" aria-pressed="${i+1===day}">${d}</button>`).join('');
-    let h='';
-    if(view==='day'){
-      // A day still to come this week can fall in next month
-      const on=new Date();on.setDate(on.getDate()+(day-now+7)%7);const mm=on.getMonth()+1;
-      const here=list.filter(p=>p.days.includes(day)&&inSeason(p,mm)).sort(byEv),any=list.filter(p=>!p.days.length&&inSeason(p,mm)).sort(byEv);
-      h=`<div class="pr-h">${day===now?'Today, '+FULL[day-1]:FULL[day-1]}</div>`+(here.map(p=>row(p,{bookie:1})).join('')||'<div class="pr-empty">Nothing regular on this day.</div>');
-      if(any.length)h+='<div class="pr-h">Most weeks, but the day changes</div>'+any.map(p=>row(p,{bookie:1})).join('');
-    }else{
-      // A bookie with promos but no entry of its own yet still gets a line
-      const have=mine(),known=new Set(books.map(b=>canon(b.name))),extra=groups(list.filter(p=>inSeason(p,m))).filter(([k])=>!known.has(canon(k))).map(([k])=>({name:k,status:'open'}));
-      // Only bookies taking bets now: one marked closed drops off by itself
-      const all=[...books.filter(b=>b.status!=='closed'),...extra].sort((a,b)=>(b.general||0)-(a.general||0)||(b.stars||0)-(a.stars||0)||a.name.localeCompare(b.name));
-      const q=canon(find.value),hit=q?all.filter(b=>!b.general&&(canon(b.name).includes(q)||b.name.toLowerCase().includes(find.value.trim().toLowerCase()))):all;
-      h=hit.map(b=>bookieRow(b,have,m)).join('')||`<div class="pr-empty">${q?'No bookie by that name in the list.':'Nothing here yet.'}</div>`;
-    }
-    $('pr-body').innerHTML=h;
+    const every=all(),g=books.find(b=>b.general),q=canon(find.value),typed=find.value.trim().toLowerCase(),hit=typed?every.filter(b=>q&&canon(b.name).includes(q)||b.name.toLowerCase().includes(typed)):every,have=mine();
+    $('pr-top').textContent=topLine();find.hidden=every.length<13;
+    $('bk-all').innerHTML=(g&&!typed&&(g.why||g.signup||g.care)?'<button type="button" class="bk-tile wide" data-bk="general"><b>Read this first</b><span>Signing up and looking after any account</span></button>':'')+
+      (hit.length?`<div class="bk-grid">${hit.map(b=>tile(b,canon(b.name),have.has(canon(b.name))?'Yours':'')).join('')}</div>`:`<div class="pr-empty">${typed?'No bookie by that name in the list.':'Nothing here yet.'}</div>`);
   }
   async function load(){
     const u=user,[p,b]=await Promise.all([supa.from('promo_routine').select(COLS).eq('live',true).order('bookie'),supa.from('bookies').select(BCOLS).eq('live',true).order('name')]);
     if(u!==user)return;
     if(!p.error)list=p.data||[];if(!b.error)books=b.data||[];
     const shut=new Set(books.filter(x=>x.status==='closed').map(x=>canon(x.name)));list=list.filter(x=>!shut.has(canon(x.bookie)));   // no signal: keep what is showing
-    btn.hidden=!list.length&&!books.length;drawToday();if(typeof queueNext==='function')queueNext();
-    // Left alone while someone is reading, so an open bookie doesn't snap shut
-    if(modal.classList.contains('open')&&!modal.querySelector('details[open]'))draw();
+    seg.hidden=!list.length&&!all().length;if(seg.hidden)side(false);
+    draw();drawToday();if(typeof queueNext==='function')queueNext();
   }
-  // ── Today, at the top of the Dashboard ──
-  // Wednesday and Saturday, when the course teaches promos: every promo for the day, to tick off. Other days: a line or two with
-  // the main ones, or nothing. What they tick stays on this device for the day, apart from their saved bets and settings.
-  const TEACH=[3,6];
-  $('tab-dashboard').insertAdjacentHTML('afterbegin','<div class="card" id="today-promos" hidden></div>');
-  const tp=$('today-promos'),dateKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+  // ── Today's promos ── What they tick stays on this device for the day, apart from their saved bets and settings.
+  const TEACH=[3,6],dateKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
   const times=p=>{const m=p.promo.match(/^(\d+) ?x /i);return m?Math.max(1,Math.min(99,+m[1])):1};
   const ticks=()=>{try{const t=JSON.parse(localStorage.getItem('mb_today_'+user));if(t&&t.d===dateKey())return t.n}catch(er){}return{}};
+  // What runs on a day: the month is the one that day falls in, since a day still to come this week can be next month
+  const runs=d=>{const on=new Date();on.setDate(on.getDate()+(d-todayNo()+7)%7);const m=on.getMonth()+1;return list.filter(p=>p.days.includes(d)&&inSeason(p,m)).sort(byEv)};
   function drawToday(){
-    const now=todayNo(),m=new Date().getMonth()+1,full=TEACH.includes(now);
-    // An everyday promo isn't news on a quiet day, so only ones that run on particular days count as a main one
-    const here=user?list.filter(p=>p.days.includes(now)&&inSeason(p,m)&&(full||p.days.length<6)).sort(byEv):[];
-    tp.hidden=!here.length;if(!here.length){tp.innerHTML='';return}
-    if(!full){
-      tp.innerHTML=`<div class="pd-quiet"><div><h3>${FULL[now-1]}'s main promo${here.length>1?'s':''}</h3>${here.slice(0,2).map(p=>`<p><b>${e(p.bookie)}</b> ${e(p.promo)}${p.sport?', '+e(p.sport):''}${p.app_only?' (app only)':''}</p>`).join('')}</div><button type="button" class="btn btn-s btn-sm" data-all="1">See all</button></div>`;return}
-    const n=ticks(),have=mine(),got=p=>Math.min(times(p),n[p.id]||0),known=new Set(books.map(b=>canon(b.name)));
-    const line=p=>{const t=times(p),g=got(p),name=e(p.bookie+' '+p.promo),tags=[p.sport,p.app_only&&'App only',p.max_stake&&'Max $'+p.max_stake].filter(Boolean);
-      return`<div class="pd-row${g>=t?' all':''}"><div class="pr-main">${known.has(canon(p.bookie))?`<button type="button" class="pr-bk" data-bk="${e(canon(p.bookie))}">${e(p.bookie)}</button>`:`<span class="pr-bk">${e(p.bookie)}</span>`}<b>${e(t>1?p.promo.replace(/^\d+ ?x /i,'').replace(/^./,c=>c.toUpperCase()):p.promo)}</b>${tags.length?`<div class="pr-tags">${tags.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${p.note?`<div class="pr-note">${e(p.note)}</div>`:''}</div><div class="pd-acts">${t>1
+    const now=todayNo(),here=user?runs(day):[],n=ticks(),have=mine(),got=p=>Math.min(times(p),n[p.id]||0),today=day===now,names=new Set(all().map(b=>canon(b.name)));
+    tb.textContent=tp.hidden?"Today's promos"+(user&&runs(now).length?' ('+runs(now).length+')':''):"Hide today's promos";tb.setAttribute('aria-expanded',!tp.hidden);
+    const line=p=>{const t=today?times(p):1,g=got(p),name=e(p.bookie+' '+p.promo),tags=[p.sport,p.app_only&&'App only',p.max_stake&&'Max $'+p.max_stake].filter(Boolean);
+      return`<div class="pd-row${today&&g>=t?' all':''}"><div class="pr-main">${names.has(canon(p.bookie))?`<button type="button" class="pr-bk" data-bk="${e(canon(p.bookie))}">${e(p.bookie)}</button>`:`<span class="pr-bk">${e(p.bookie)}</span>`}<b>${e(t>1?p.promo.replace(/^\d+ ?x /i,'').replace(/^./,c=>c.toUpperCase()):p.promo)}</b>${tags.length?`<div class="pr-tags">${tags.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${p.note?`<div class="pr-note">${e(p.note)}</div>`:''}</div>${today?`<div class="pd-acts">${t>1
         ?`<button type="button" data-t="${e(p.id)}" data-by="-1" aria-label="One less: ${name}"${g?'':' disabled'}>−</button><span class="pd-n" aria-live="polite">${g} of ${t}</span><button type="button" data-t="${e(p.id)}" data-by="1" aria-label="Used one: ${name}"${g<t?'':' disabled'}>+</button>`
-        :`<button type="button" data-t="${e(p.id)}" data-by="${g?-1:1}" aria-pressed="${!!g}" aria-label="Done: ${name}">✓</button>`}</div></div>`};
+        :`<button type="button" data-t="${e(p.id)}" data-by="${g?-1:1}" aria-pressed="${!!g}" aria-label="Done: ${name}">✓</button>`}</div>`:''}</div>`};
     const yours=here.filter(p=>have.has(canon(p.bookie))),rest=here.filter(p=>!have.has(canon(p.bookie)));
     // The count is out of what they can use today: their own bookies, or the lot if they haven't added any of these
     const main=yours.length?yours:rest,other=yours.length?rest:[],done=main.filter(p=>got(p)>=times(p)).length,wasOpen=!!tp.querySelector('details[open]');
-    tp.innerHTML=`<div class="pd-top"><h3>${FULL[now-1]}'s promos</h3><span>${done===main.length?'All done':done+' of '+main.length+' done'}</span></div>`+main.map(line).join('')+(other.length?`<details class="bk-row"${wasOpen?' open':''} style="border-top:1px solid var(--line)"><summary><div>${other.length} more at bookies you haven't added</div></summary>${other.map(line).join('')}</details>`:'')
-      +'<div class="pr-note" style="margin:4px 0 12px">'+e(topLine())+'</div><button type="button" class="btn btn-s btn-sm" data-all="1">All bookies and days</button>';
+    const any=user?list.filter(p=>!p.days.length&&inSeason(p,month())).sort(byEv):[];
+    tp.innerHTML=`<div class="pr-days">${DAYS.map((d,i)=>`<button type="button" data-d="${i+1}" class="${i+1===now?'now':''}" aria-label="${FULL[i]}${i+1===now?', today':''}" aria-pressed="${i+1===day}">${d}</button>`).join('')}</div>`+
+      `<div class="pd-top" style="margin-top:14px"><h3>${today?'Today, ':''}${FULL[day-1]}</h3>${today&&main.length?`<span>${done===main.length?'All done':done+' of '+main.length+' done'}</span>`:''}</div>`+(main.map(line).join('')||`<div class="pr-empty" style="padding:0 0 8px">Nothing listed for ${FULL[day-1]}.</div>`)+
+      (other.length?`<details class="bk-row"${wasOpen?' open':''} style="border-top:1px solid var(--line)"><summary><div>${other.length} more at bookies you haven't added</div></summary>${other.map(line).join('')}</details>`:'')+
+      (any.length?'<div class="pr-h">Most weeks, but the day changes</div>'+any.map(p=>row(p,{bookie:1})).join(''):'');
   }
+  function side(on){
+    showing=!!on;pane.classList.toggle('bk-on',showing);page.hidden=!showing;
+    seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.side==='all')===showing));
+  }
+  const today=on=>{tp.hidden=!on;day=todayNo();drawToday()};
+  function info(k){
+    const b=k==='general'?books.find(x=>x.general):all().find(x=>canon(x.name)===k);if(!b)return;
+    $('pr-title').textContent=b.general?'Every bookie':b.name;$('pr-stars').innerHTML=b.general?'':starText(b.stars);
+    $('pr-body').innerHTML='<div class="bk-in">'+(details(b)||'<p>More on this one soon.</p>')+'</div>';
+    back=document.activeElement;modal.classList.add('open');$('pr-body').scrollTop=0;$('pr-close').focus({preventScroll:true});
+  }
+  let back=null;
+  const close=()=>{modal.classList.remove('open');if(back&&back.isConnected)back.focus({preventScroll:true})};
+  seg.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;side(b.dataset.side==='all');if(showing){find.value='';draw();today(false);load()}};
+  // The Balances tab always opens on their own balances, which is what the rest of the app sends people there for
+  document.querySelector('.nav-tab[data-tab="balances"]').addEventListener('click',()=>side(false));
+  tb.onclick=()=>today(tp.hidden);
+  $('bk-all').onclick=ev=>{const b=ev.target.closest('[data-bk]');if(b)info(b.dataset.bk)};
   tp.onclick=ev=>{
     const b=ev.target.closest('button');if(!b)return;
-    if(b.dataset.all)return open(TEACH.includes(todayNo())?'list':'day');
-    if(b.dataset.bk){open('list');const d=modal.querySelector(`details[data-bk="${b.dataset.bk}"]`);if(d){d.open=true;d.scrollIntoView({block:'start'})}return}
+    if(b.dataset.bk)return info(b.dataset.bk);
+    if(b.dataset.d){day=+b.dataset.d;drawToday();return tp.querySelector(`[data-d="${day}"]`).focus({preventScroll:true})}
     const p=list.find(x=>x.id===b.dataset.t);if(!p)return;
     const n=ticks(),by=+b.dataset.by;n[p.id]=Math.max(0,Math.min(times(p),(n[p.id]||0)+by));
     try{localStorage.setItem('mb_today_'+user,JSON.stringify({d:dateKey(),n}))}catch(er){return toast('No room on this device to keep your ticks','warn')}
     drawToday();if(typeof queueNext==='function')queueNext();
     const same=[...tp.querySelectorAll(`[data-t="${p.id}"]`)];(same.find(x=>!x.disabled&&(same.length<2||+x.dataset.by===by))||same.find(x=>!x.disabled)).focus({preventScroll:true});
   };
-  // Read by plan.js for To do: the same list as the card above for today, or for a day still to come this week
-  PromoRoutine.day=off=>{const on=new Date();on.setDate(on.getDate()+(off||0));const now=on.getDay()||7,m=on.getMonth()+1,full=TEACH.includes(now),have=mine(),n=off?{}:ticks();
-    const here=user?list.filter(p=>p.days.includes(now)&&inSeason(p,m)&&(full||p.days.length<6)).sort(byEv):[];
+  // Read by plan.js for To do. An everyday promo isn't news on a quiet day, so then only ones for particular days count
+  PromoRoutine.day=off=>{const now=(todayNo()-1+(off||0))%7+1,full=TEACH.includes(now),have=mine(),n=off?{}:ticks();
+    const here=user?runs(now).filter(p=>full||p.days.length<6):[];
     return{full,yours:here.filter(p=>have.has(canon(p.bookie))).map(p=>({bookie:p.bookie,promo:p.promo,ev:p.ev,left:Math.max(0,times(p)-(n[p.id]||0))})),rest:here.filter(p=>!have.has(canon(p.bookie))).length}};
   PromoRoutine.expiry=name=>{const b=books.find(x=>!x.general&&canon(x.name)===canon(name));return b&&b.expiry||''};
-  PromoRoutine.canon=canon;PromoRoutine.open=v=>open(v);
-  window.drawTodayPromos=drawToday;   // the Dashboard calls this when it redraws, so a bookie just added counts
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawToday()});   // left open overnight
-  const open=v=>{view=v;day=todayNo();find.value='';draw();modal.classList.add('open');$('pr-body').scrollTop=0;$('pr-close').focus({preventScroll:true});load()};
-  const close=()=>{modal.classList.remove('open');btn.focus({preventScroll:true})};
-  btn.onclick=()=>open('list');
-  find.oninput=()=>{draw();$('pr-body').scrollTop=0};
-  modal.onclick=ev=>{const b=ev.target.closest('button');
-    if(ev.target===modal||b&&b.id==='pr-close')return close();
-    if(b&&b.dataset.v)view=b.dataset.v;else if(b&&b.dataset.d)day=+b.dataset.d;else return;
-    const d=b.dataset.d;draw();$('pr-body').scrollTop=0;if(d)modal.querySelector(`[data-d="${d}"]`).focus()};
+  PromoRoutine.canon=canon;
+  // Opens the page from anywhere in the app, on today's promos if asked
+  PromoRoutine.open=v=>{showTab('balances');if(seg.hidden)return;side(true);find.value='';draw();today(v==='today');window.scrollTo(0,0)};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){day=todayNo();drawToday()}});   // left open overnight
+  find.oninput=draw;
+  modal.onclick=ev=>{const b=ev.target.closest('button');if(ev.target===modal||b&&b.id==='pr-close')close()};
   modal.onkeydown=ev=>{if(ev.key==='Escape')close()};
   supa.auth.onAuthStateChange((_,session)=>setTimeout(()=>{
     const u=session&&session.user,ok=u&&!READONLY&&!COACHVIEW&&!(u.app_metadata&&u.app_metadata.plan==='free');
-    if(!ok){user='';list=[];books=[];btn.hidden=true;drawToday();modal.classList.remove('open');return}
+    if(!ok){user='';list=[];books=[];seg.hidden=true;side(false);today(false);draw();modal.classList.remove('open');return}
     if(u.id!==user){user=u.id;load()}
   },0));
 }

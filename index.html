@@ -377,9 +377,9 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 </div>
 <!-- These load after the front page, so a first-time visitor on a slow phone sees it straight away. The tracker further down needs them, so keep them above its scripts. -->
 <script src="/site.js?v=3"></script>
-<script src="/promos.js?v=5" defer></script>
+<script src="/promos.js?v=6" defer></script>
 <script src="/audit.js?v=2" defer></script>
-<script src="/plan.js?v=1" defer></script>
+<script src="/plan.js?v=2" defer></script>
 <script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=6" defer></script>
@@ -2196,7 +2196,6 @@ function oncePer(f){const m=new Map();return x=>{if(!m.has(x))m.set(x,f(x));retu
 // After a change made on another tab. Home draws itself when it is opened, so there is no need to make someone wait for it now
 function redrawHome(){if(document.getElementById('tab-dashboard').classList.contains('active'))renderDashboard()}
 function renderDashboard(ifChanged){
-  if(window.drawTodayPromos)drawTodayPromos();
   const from=_dashFrom();
   const was=_dashKey||(_graphs&&_graphs.from);   // the numbers are up, and its graphs are drawn or about to be
   if(ifChanged===true&&was&&from.every((x,i)=>x===was[i]))return;
