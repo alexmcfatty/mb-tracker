@@ -260,7 +260,7 @@ function sharpFair(sides: { px: Map<string, number>; max: Map<string, number> }[
   let total = 0, money: number | null = null; const prob = sides.map(() => 0);
   const add = (b: string, w: number, tight: boolean) => {
     if (!(w > 0) || !sides.every((s) => s.px.has(b))) return;
-    const odds = sides.map((s) => s.px.get(b)!), f = tight && odds.reduce((a, x) => a + 1 / x, 0) > 1.05 ? null : fairProbs(odds); if (!f) return;
+    const odds = sides.map((s) => s.px.get(b)!), f = tight && odds.reduce((a, x) => a + 1 / x, 0) > 1.03 ? null : fairProbs(odds); if (!f) return;
     total += w; f.forEach((v, i) => prob[i] += v * w);
     if (sides.every((s) => s.max.has(b))) money = Math.max(money || 0, Math.min(...sides.map((s) => s.max.get(b)!)));
   };

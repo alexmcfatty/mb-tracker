@@ -49,7 +49,7 @@ function benchmark(line,weights,at){
   }
   if(!total)for(const b of line.alt?EXCH:BACKUP){ // no price from the chosen source: real money on an exchange is the next best guide
     const pr=line.sides.map(s=>s.prices[b]);if(pr.some(x=>!x||stale(x,at)||thin(b,x,weights)))continue;
-    const o=pr.map(x=>x.p);if(o.reduce((a,x)=>a+1/x,0)>1.05)continue; // a wide gap means hardly anyone is betting there
+    const o=pr.map(x=>x.p);if(o.reduce((a,x)=>a+1/x,0)>1.03)continue; // a gap over 3c misleads: on 125,000 player lines its middle was 2 to 7 points out, and a tight one was right
     const f=fairProbs(o);if(!f)continue;f.forEach((v,i)=>out[i]+=v);total++;used.push(b);
   }
   return total?{probs:out.map(v=>v/total),used}:null;
@@ -2207,8 +2207,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     else if(d.line){pick[d.line]=t.value;draw();back_('[data-line]')}};
   // a page that was reloaded with a bet open still holds that step, and Back would land on it and do nothing
   if(!host.demo)try{if(history.state&&history.state.od)history.replaceState({od:0},'')}catch(e){}
-  const first=!host.fixed&&(host.goNow&&host.goNow()||S.myFirst&&S.mySet); // their own bets come first: open that page before reading every other sport
-  (host.demo?getPlan().then(()=>tour(0)):first?load(false,false,true).then(()=>getPlan(true)).then(async()=>{if(!detail&&!trail.length){show({kind:'usual'});if(oneOn())askResults();await loadMine()}fillUp()}):load().then(()=>getPlan()));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
+  // the plan screen can open the multis for an offer: openOffer('freehit' or 'oneleg')
+  const openOffer=k=>{if(!OFFER[k])return;trail.length=0;try{history.replaceState({od:0},'')}catch(e){}detail=null;all=false;sheet=false;S.page='multis';offPick(k);window.scrollTo(0,0)};
+  const goTo_=!host.fixed&&host.goNow?host.goNow():false,first=!host.fixed&&(goTo_||S.myFirst&&S.mySet); // their own bets come first: open that page before reading every other sport
+  (host.demo?getPlan().then(()=>tour(0)):first?load(false,false,true).then(()=>getPlan(true)).then(async()=>{if(OFFER[goTo_])return openOffer(goTo_);if(!detail&&!trail.length){show({kind:'usual'});if(oneOn())askResults();await loadMine()}fillUp()}):load().then(()=>getPlan()));setInterval(()=>{if(!document.hidden&&box.offsetParent)getPlan()},30*60000);
   setInterval(()=>{if(oneOn()&&!host.demo&&detail&&detail.kind==='usual'&&!document.hidden&&box.offsetParent&&!typing())oneTick()},15000);
   setInterval(()=>{const a=box.querySelector('.od-age span');if(a&&data&&!busy&&!document.hidden&&box.offsetParent)a.textContent=ageText();if(!S.auto||busy||host.fixed||document.hidden||!box.offsetParent||!data)return;if(Date.now()-Math.max(at,tried)>=(pro()?S.auto:Math.max(2,S.auto))*60000){if(wide())loadWide(true);else load(true)}},15000);
   if(window.matchMedia)matchMedia('(min-width:900px)').addEventListener('change',()=>{if(page()==='find'&&!detail&&box.offsetParent){sheet=false;draw()}});
@@ -2222,6 +2224,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       const need=!x||x.w==='bonus'?[]:x.legs.slice(n?n.i:0).map(y=>({book:bookName(y.b),amount:Math.max(0,Math.ceil(y.s-Math.max(0,(accts(y.b)[0]||{}).free||0)))})).filter(y=>y.amount>0&&hasFunds());
       return{kind,count:q.l.length,results:res.length,mins:Math.round(legs*1.5+(res.length?1:0)),worth:{top:x?r2(x.gain||0):0,all:r2(q.l.reduce((a,y)=>a+(y.gain||0),0))},...(l?{title:l.n,game:l.v,book:bookName(l.b),account:x.w==='bonus'?x.acct:((accts(l.b)[0]||{}).name||bookName(l.b)),stake:l.s,odds:l.p,makes:r2(x.gain||0),starts:x.t}:{}),deposit:need,bonuses:{waiting:bonuses().length,forRaces:(q.none||[]).length+bonuses().filter(b=>S.bonNo[b.id]).length},checkedAt:x&&!n?Date.now()-ageOf(x)*60000:null};
     };
+    root.startOdds.openOffer=openOffer;
     root.startOdds.openNow=()=>{if(detail&&detail.kind==='usual')return;myEdit=false;show({kind:'usual'});if(S.mySet)loadMine();if(oneOn())askResults()};
   }
   // the best multis for an offer, with no drawing, for the one-tap and plan pages. o: {book, kind:'freehit'|'oneleg', back:'lose'|'always', sport, lo, hi, legMin, stake, same, mk, top}
