@@ -2035,7 +2035,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=37';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=38';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2050,6 +2050,7 @@ function renderOdds(){
     // what is in each account, and how much of it is on bets not settled yet. Read only
     money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
       return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
+    bonuses:()=>_oneTap?oneBonuses():[],bonusUse:oneBonusUse,bonusBack:oneBonusBack,goNow:()=>{const x=_goNow;_goNow=false;return x},
     one:()=>_oneTap,save:oneSave,unsave:oneUnsave,settle:oneSettle,waiting:oneWaiting,cuts:oneCuts,record:oneRecord,
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
@@ -2084,23 +2085,54 @@ function oneUnsave(ids){
   ss(K.bets,bets);renderTodayBets();renderPendingBets();return true;
 }
 const oneBets=()=>peek(K.bets,[]).filter(b=>b.feed&&!b.deleted);
-const oneWaiting=()=>oneBets().filter(b=>b.result==='Pending').map(b=>({id:b.id,book:b.feed.b,name:b.feed.x||b.notes,stake:b.stake,odds:b.fixedOdds,start:b.feed.s,ref:b.feed}));
+// Bonus bets still to be used or waiting on a result. used: it is already on, and b.feed says what it is on
+const oneBonuses=()=>{const bk=new Map(ls(K.bookies,[]).map(b=>[b.id,b]));return activeBonuses().filter(b=>b.result==='Pending'&&bk.has(b.bookieId)).map(b=>({id:b.id,acc:b.bookieId,book:bk.get(b.bookieId).name,label:bkName(b.bookieId),amt:+b.bonusAmount||0,at:b.createdAt||'',used:!!(b.feed||b.fixedOdds||b.backOdds||b.layStake)}))};
+// Puts a bonus on a bet: the odds, the fair price and the feed's name for it go on the bonus, which stays Pending until its result is saved
+async function oneBonusUse(x){
+  if(!navigator.onLine){toast('No internet, so it is not logged yet. Try again in a moment.','warn');return null}
+  const bad=badNumbers(1,x.odds,x.fair,true);if(bad){toast(bad,'warn');return null}
+  if(!await oneFresh()){toast("Couldn't check your other devices, so it is not logged yet. Try again",'warn');return null}
+  const bonuses=ls(K.bonuses,[]),b=bonuses.find(y=>y.id===x.id);if(bonusGone(b))return null;
+  if(b.feed&&['e','m','l','n'].every(k=>b.feed[k]===x.ref[k]))return b.id; // the page closed just after this was saved
+  if(b.feed||b.fixedOdds||b.backOdds||b.layStake){toast('That bonus already has a bet on it. Check it under Bonuses','warn');return null}
+  b.fixedOdds=x.odds;b.bsp=x.fair;b.feed=x.ref;b.updatedAt=now();ss(K.bonuses,bonuses);renderBonuses();return b.id;
+}
+async function oneBonusBack(ids){
+  if(!navigator.onLine||!await oneFresh()){toast("Couldn't reach your other devices. Try again in a moment.",'warn');return false}
+  const bonuses=ls(K.bonuses,[]);let n=0;bonuses.forEach(b=>{if(ids.includes(b.id)&&!b.deleted&&b.result==='Pending'&&b.feed){b.fixedOdds=null;b.bsp=null;b.feed=null;b.updatedAt=now();n++}});
+  if(!n){toast('That bonus already has a result, so change it in Bonuses','warn');return false}
+  ss(K.bonuses,bonuses);renderBonuses();return true;
+}
+const oneWaiting=()=>[...oneBets().filter(b=>b.result==='Pending').map(b=>({id:b.id,book:b.feed.b,name:b.feed.x||b.notes,stake:b.stake,odds:b.fixedOdds,start:b.feed.s,ref:b.feed})),
+  ...peek(K.bonuses,[]).filter(b=>b.feed&&!b.deleted&&b.result==='Pending').map(b=>({id:b.id,bonus:1,book:b.feed.b,name:b.feed.x||'',stake:+b.bonusAmount||0,odds:b.fixedOdds||1,start:b.feed.s,ref:b.feed}))];
 const oneCuts=()=>oneBets().filter(b=>b.feed.cut).map(b=>({book:b.feed.b,mk:b.feed.k,took:b.stake,at:Date.parse(b.createdAt)}));
 // c is how far each finished value bet beat the fair closing price, in %. week is what value bets made in the last 7 days
 function oneRecord(){const v=oneBets().filter(b=>b.feed.w==='value'&&b.result!=='Pending'),c=v.filter(b=>typeof b.feed.c==='number').slice(-200),from=Date.now()-7*864e5;
   return{n:c.length,c:c.reduce((a,b)=>a+b.feed.c,0)/(c.length||1),week:v.filter(b=>Date.parse(b.updatedAt)>from).reduce((a,b)=>a+betPnl(b),0)}}
-async function oneSettle(list){
-  if(!navigator.onLine){toast('No internet, so no results were saved','warn');return false}
-  // another device may have settled these already, so its changes come in first. No answer means this copy may be old, so nothing is written
+// Another device may have changed these already, so its changes come in first. false = no answer, so this copy may be old and nothing is written
+async function oneFresh(){
   const me=_syncUser&&_syncUser.id;let ok=!me||!RowSync.on(me);
   if(!ok)try{ok=await Promise.race([RowSync.sync().then(()=>!_syncFails),new Promise(r=>setTimeout(r,8000,false))])}catch(e){}
-  if(!ok||(_syncUser&&_syncUser.id)!==me){toast("Couldn't check your other devices, so no results were saved. Try again",'warn');return false}
+  return ok&&(_syncUser&&_syncUser.id)===me;
+}
+async function oneSettle(list){
+  if(!navigator.onLine){toast('No internet, so no results were saved','warn');return false}
+  if(!await oneFresh()){toast("Couldn't check your other devices, so no results were saved. Try again",'warn');return false}
   const bets=ls(K.bets,[]),done=[];
   for(const r of list){const b=bets.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result))continue;
     b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c};b.updatedAt=now();done.push(b)}
   if(done.length){ss(K.bets,bets);done.forEach(b=>applyBetPnlToBalance(b,1))}
-  renderTodayBets();renderPendingBets();return done.length;
+  // bonus bets: the same steps as Win and Loss under Bonuses. A refunded one goes back to unused
+  const bonuses=ls(K.bonuses,[]);let nb=0;
+  for(const r of list){const b=bonuses.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result)||r.result==='Win'&&!(b.fixedOdds>1))continue;
+    if(r.result==='Void'){b.fixedOdds=null;b.bsp=null;b.feed=null}else{b.settledAt=settledNow(b);b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c}}
+    b.updatedAt=now();if(r.result!=='Void')applyBonusWin(b);nb++}
+  if(nb){ss(K.bonuses,bonuses);renderBonuses()}
+  renderTodayBets();renderPendingBets();return done.length+nb;
 }
+// Opens the Odds tab right on Bet now, from anywhere in the app
+let _goNow=false;
+function openBetNow(){const up=document.getElementById('tab-odds').firstChild&&window.startOdds&&startOdds.openNow;_goNow=!up;showTab('odds');if(up)startOdds.openNow()}
 async function askOddsFeed(body){
   const{data,error}=await supa.functions.invoke('odds-feed',{body});
   if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||'Could not get odds. Try again.')}
