@@ -2030,7 +2030,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=25';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=26';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2038,7 +2038,10 @@ function renderOdds(){
   startOdds(el,{
     key:'mb_odds_prefs', // on this device only, not part of the synced data
     bookies:()=>ls(K.bookies,[]).filter(b=>b.active).map(b=>b.name),
-    kelly:(odds,fair)=>calcKellyStake(odds,fair),
+    // all three only read: the adjusted bankroll from Settings > Kelly Stake, its fraction, and what is on bets not settled yet
+    bank:kellyAdjBank,
+    frac:()=>ls(K.settings,DEF_SETTINGS).kellyFraction||4,
+    open:()=>peek(K.bets,[]).reduce((t,b)=>t+(b.betCategory==='non-promo'&&b.result==='Pending'&&!b.deleted?+b.stake||0:0),0),
     money:()=>{const bal=ls(K.balances,{});return ls(K.bookies,[]).filter(b=>b.active).map(b=>({name:b.name,bal:bal[b.id]||0}))}, // read only
     log:oddsToLogBet,
     say:m=>toast(m,'info'),

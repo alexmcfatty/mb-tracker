@@ -108,7 +108,7 @@ const TOUR=[ // the short tour first. The ones marked extra are only in its menu
 root.oddsDemo=h=>{
   const mem={_placed:placed()};let watch={on:false,connected:true,notes:false};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
   const g=GAMES.nba[1],p=g.players[0];
-  return{key:'',say:h.say,kelly:h.kelly,worth:h.worth,bookies:h.bookies,money:()=>SOFT.map((name,i)=>({name,bal:[180,95,60,140,110,75,0,45,0,90,55,0,30][i]})),
+  return{key:'',say:h.say,bank:()=>(h.bank&&h.bank())||5000,frac:h.frac,open:h.open,worth:h.worth,bookies:h.bookies,money:()=>SOFT.map((name,i)=>({name,bal:[180,95,60,140,110,75,0,45,0,90,55,0,30][i]})),
     store:{get:async k=>mem[k]||null,set:async(k,v)=>{if(k==='_placed')mem[k]=v}},
     log:b=>h.say('In the real tab this fills in your bet form: '+root.startOdds.bookName(b.book)+' at '+b.odds+'.'),
     load:sp=>{spend(3);return wait(A(wrap(sp,x=>mainOf(sp,x))))},

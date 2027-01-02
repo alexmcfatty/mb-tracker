@@ -252,12 +252,21 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
           const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, at = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0]), link = at?.deep_link;
           const name = soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home;
           out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, book: hit[0], start, kind, stat: s.o.player ? k.split("|")[0] : "", same: [e.id, kind, s.o.player ? base_(k) : "", s.o.player || ""].join("|"),
-            text: `Bet ${cfg.stake ? "$" + cfg.stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)} (+${(edge * 100).toFixed(1)}%)\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}${/^https:\/\//.test(link || "") ? "\n" + (at.link_type === "bet_slip" ? "In your slip: " : "Find it here: ") + link : ""}` });
+            odds: hit[1], fair: 1 / p, least: least_, game: String(e.id),
+            text: (stake: number, low = 0) => `Bet ${stake ? "$" + stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)}${low && low < stake ? `, but only $${low} there` : ""} (+${(edge * 100).toFixed(1)}%)\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}${/^https:\/\//.test(link || "") ? "\n" + (at.link_type === "bet_slip" ? "In your slip: " : "Find it here: ") + link : ""}` });
         }
       });
     }
   }
   return out.sort((a, b) => b.edge - a.edge);
+}
+// ── KELLY ── The same sums as kellyStakes in odds.js: down the bets in order, each one counted as placed before the next. 0 = don't bet.
+const roundStake = (x: number) => { if (x < 5) return 0; const st = x >= 200 ? 25 : x >= 100 ? 10 : 5; return Math.floor(x / st + 1e-9) * st; };
+const wantStake = (k: Any, odds: number, fair: number) => odds > fair ? Math.min((odds / fair - 1) / (odds - 1) / k.frac, k.cap / 100) * k.bank : 0;
+function stakesFor(k: Any, bets: Any[], riding: Any[]): number[] {
+  let room = Math.max(0, k.bank * 0.2 - (k.open || 0) - riding.filter((r) => r.at > (k.at || 0)).reduce((a, r) => a + r.stake, 0));
+  const per: Record<string, number> = {}; for (const r of riding) per[r.game] = (per[r.game] || 0) + r.stake;
+  return bets.map((b) => { const s = roundStake(Math.min(wantStake(k, b.odds, b.fair), room, Math.max(0, k.bank * k.cap / 50 - (per[b.game] || 0)))); room -= s; per[b.game] = (per[b.game] || 0) + s; return s; });
 }
 // ── NOTES ── Every time prices are read, the bets that beat fair are noted with the bookie, the day and how long before the
 // start it was, and so is how many games were checked. Over weeks that shows which bookies make the same slip, and when.
@@ -376,11 +385,19 @@ async function runWatch(key: string): Promise<Response> {
     const top = [...best.values()].slice(0, 60); all += top.length; if (!top.length) continue;
     const { data: seen, error: sErr } = await admin.from("coach_alert_log").select("key").in("key", top.map((f) => f.key));
     if (sErr) { console.error("watch log"); continue; }
-    const old = new Set((seen || []).map((x: Any) => x.key)), fresh = top.filter((f) => !old.has(f.key)).slice(0, 6);
+    const old = new Set((seen || []).map((x: Any) => x.key)), k = c.kelly; let fresh = top.filter((f) => !old.has(f.key));
+    if (k) {
+      // bets already sent and not started yet count as placed. One with no stake left isn't sent, and can come back later
+      const { data: was, error: wErr } = await admin.from("coach_alert_log").select("key,note,sent_at").like("key", `odds:${id}:%`).gt("sent_at", new Date(now - 72 * 3600000).toISOString());
+      if (wErr) { console.error("watch stakes"); continue; }
+      const riding = (was || []).map((x: Any) => { const [stake, start] = String(x.note || "").split("|").map(Number); return { stake, start, at: Date.parse(x.sent_at), game: x.key.split(":").slice(2).join(":").split("|")[0] }; }).filter((r: Any) => r.stake > 0 && r.start > now);
+      const st = stakesFor(k, fresh, riding); fresh = fresh.map((f, i) => ({ ...f, stake: st[i] })).filter((f) => f.stake);
+    } else fresh = fresh.map((f) => ({ ...f, stake: +c.stake || 0 }));
+    fresh = fresh.slice(0, 6);
     if (!fresh.length) continue;
-    try { await telegram(`${fresh.length === 1 ? "This bet fits" : `These ${fresh.length} bets fit`} what you normally take\n\n${fresh.map((f) => f.text).join("\n\n")}\n\nCheck the price first. Skip it if it has dropped below the "good down to" price.`, c.chat_id); }
+    try { await telegram(`${fresh.length === 1 ? "This bet fits" : `These ${fresh.length} bets fit`} what you normally take\n\n${fresh.map((f) => f.text(f.stake, k && f.least < f.odds - 0.005 ? roundStake(wantStake(k, f.least, f.fair)) : 0)).join("\n\n")}\n\nCheck the price first. Skip it if it has dropped below the "good down to" price.`, c.chat_id); }
     catch (e) { console.error("watch send", e instanceof Error ? e.message : e); continue; } // one coach's trouble doesn't hold up the other
-    await admin.from("coach_alert_log").upsert(fresh.map((f) => ({ key: f.key, sent_at: new Date().toISOString() })));
+    await admin.from("coach_alert_log").upsert(fresh.map((f) => ({ key: f.key, sent_at: new Date().toISOString(), note: f.stake + "|" + f.start })));
     sent += fresh.length;
   }
   return json({ found: all, sent });
@@ -393,7 +410,8 @@ function cleanWatch(v: Any): Any {
   const weights: Record<string, number> = {};
   for (const b of ["pinnacle", ...EXCHANGES]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
   const list = (a: Any, ok: (x: string) => boolean) => (Array.isArray(a) ? a : []).filter((x: Any) => typeof x === "string" && ok(x)).slice(0, 40);
-  return { on: v?.on === true, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 72, 12), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
+  const k = v?.kelly, kelly = k && +k.bank > 0 ? { bank: num(k.bank, 1, 1e7, 0), frac: num(k.frac, 1, 20, 4), cap: num(k.cap, 0.5, 5, 2), open: num(k.open, 0, 1e7, 0), at: Date.now() } : null;
+  return { on: v?.on === true, kelly, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 72, 12), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
 }
 
 Deno.serve(async (req) => {
