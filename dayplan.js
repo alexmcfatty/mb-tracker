@@ -79,7 +79,7 @@ function fill(x,p){
   toast('Filled in for '+(k.alias||k.name)+'. Check it, add the odds, then press Pending.','info');
 }
 const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>{const t=x.m&&acct(p)?'button':'span';return`<${t}${t==='button'?` type="button" data-fill="${e(x.id+'|'+p[0]+'|'+p[1])}" title="Log a bet here"`:''}${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}${t==='button'?'<i>Log</i>':''}</${t}>`}).join('')}</div>`:''};
-const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'&&typeof openOffer==='function'?`<button type="button" class="btn ${c} btn-sm" data-go="freehit">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
+const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
 const worth=x=>x.worthTxt||(x.likely?'about '+usd(x.likely)+' on average'+(x.n>1&&x.id!=='odds'?', $'+(x.worth%1?x.worth.toFixed(2):x.worth)+' a bet':''):'');
 function row(x,i,m,d){
   const day=d.day,late=day===today()&&x.at&&x.at[1]<=clock();
@@ -111,7 +111,6 @@ function tap(ev){
   if(D.go==='log'){showTab('logbet');return}
   if(D.go==='bonus'){showTab('bonuses');return}
   if(D.go==='odds'){openOdds();return}
-  if(D.go==='freehit'){closeNext();openOffer('freehit');return}
   ev.stopPropagation();
   if(D.day)cur=D.day;
   if(D.tick)set(D.tick,marks(cur)[D.tick]?0:1);
@@ -142,7 +141,7 @@ function press(ev){
   if(D.all){openNext();return}
   if(D.fill){const f=D.fill.split('|');fill(w.d.plan.steps.find(x=>x.id===f[0]),f.slice(1));return}
   if(D.kind){document.querySelectorAll('#dp-check [data-kind]').forEach(k=>k.setAttribute('aria-pressed',k===b));answer();return}
-  if(D.go){if(D.go==='odds')openOdds();else if(D.go==='freehit')openOffer('freehit');else showTab(D.go==='bonus'?'bonuses':'logbet');return}
+  if(D.go){if(D.go==='odds')openOdds();else showTab(D.go==='bonus'?'bonuses':'logbet');return}
   if(D.flip){const was=cur;cur=w.d.day;set(D.flip,marks(cur)[D.flip]===2?0:2);cur=was}
   if(D.later)later[D.later]=Date.now()+36e5;
   if(D.tick||D.off){const was=cur;cur=w.d.day;set(D.tick||D.off,D.off?2:1);cur=was;toast(D.off?'Marked not on today. Undo it in To do.':'Done. Undo it in To do.','ok')}
