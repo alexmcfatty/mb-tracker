@@ -145,6 +145,8 @@ function take(p,list){
       code:r.code||(t&&t.code)||null,country:t?t.country:r.country||null,market:r.market||null,legs:r.legs||null,promo:r.promo||'',note:r.note||'',
       cat:r.bet_type||'',stake:r.stake,odds:r.odds,date:r.date||today(),noDate:!r.date,undated:!r.date,bsp:null,
       result:{win:'Win',loss:'Loss',bonus:'Bonus',void:'Void'}[r.result]||'Pending',unsure:(r.uncertain||[]).filter(x=>x==='result'?r.result&&r.result!=='pending':/^(odds|stake|date|bet_type)$/.test(x)),on:true,touched:false};
+    // a race that has not run cannot have a result yet: whatever the photo reader said, it goes in as Pending
+    if(r.date&&r.date>today()&&b.result!=='Pending'){b.result='Pending';b.unsure=b.unsure.filter(x=>x!=='result')}
     b.read={cat:b.cat,result:b.result};sortBet(b);bets.push(b);
   });
 }
