@@ -272,8 +272,11 @@ function sharpFair(sides: { px: Map<string, number>; max: Map<string, number> }[
 }
 // ── THE SAME BET ON ANOTHER LINE ── The same sums as carried in odds.js, where they are explained: Pinnacle's chance on one line, moved to the next.
 // Each of CARRY: [a, b, safe, reach], or {sd, safe} for a game total. cut 0 leaves the safety margin out (for closing prices).
+// How often an NFL game is won by 0, 1, 2, 3... points against a smooth bell: 3, 7, 10 and 14 stand out. 3,000 games since 2015, and then within
+// 1.4 points of Kalshi's own lines in 91 games it was not fitted on.
+const NFL_WIN = [.07,.4,.42,1.37,.44,.42,.7,.91,.48,.18,.59,.27,.26,.31,.84,.29,.45,.82,.57,.31,.64,.82,.47,.67,1.06,.79,.74,.69];
 const CARRY: Record<string, Record<string, Any>> = {nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
-  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014}}};
+  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}}};
 const LG=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];
 const lgam = (x: number) => { let y=x,t=x+5.5,s=1.000000000190015;t-=(x+.5)*Math.log(t);for(const c of LG)s+=c/++y;return Math.log(2.5066282746310005*s/x)-t};
 function betaInc(a: number, b: number, x: number): number { // the share of a beta curve below x
@@ -285,7 +288,9 @@ function betaInc(a: number, b: number, x: number): number { // the share of a be
 const moreThan = (k: number, mu: number, c: number[]) => {const v=Math.max(c[0]*mu**c[1],mu*1.0005),p=mu/v;return 1-betaInc(mu*p/(1-p),Math.floor(k)+1,p)};
 const AVG = new Map<string, number>();
 function averageFor(k: number, p: number, c: number[]) { const id=k+'|'+p+'|'+c[0],h=AVG.get(id);if(h)return h;let lo=-3,hi=6.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(moreThan(k,Math.exp(m),c)<p)lo=m;else hi=m}const r=Math.exp((lo+hi)/2);if(AVG.size>4000)AVG.clear();AVG.set(id,r);return r}
-export function carry(k0: number, p0: number, k1: number, c: Any): number { return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
+// the chance of winning by more than L when the average is mu. Landing on L gives the money back, so it doesn't count
+function winBy(L: number, mu: number, c: Any): number { let a=0,b=0;for(let m=-60;m<=60;m++){const q=Math.exp(-((m-mu)**2)/2/c.sd/c.sd)*(c.w[Math.abs(m)]||1);if(m>L)a+=q;else if(m<L)b+=q}return a/(a+b)}
+export function carry(k0: number, p0: number, k1: number, c: Any): number { if(c.w){const id=k0+'|'+p0+'|w';let m=AVG.get(id);if(m==null){m=0;let lo=-40,hi=40;for(let i=0;i<24;i++){m=(lo+hi)/2;if(winBy(k0,m,c)<p0)lo=m;else hi=m}AVG.set(id,m)}return winBy(k1,m,c)}return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
 // Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
 // (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
 const LINK=.15,COMBO: Record<string, Record<string, string[]>> = {nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
@@ -319,7 +324,7 @@ function moved(lines: Lines, k: string, sport: string, weights: Any, cut: number
     const s = lines.get(q)!, x = lineOf(q); if (q === k || s.length !== 2 || !bell && x % 1 === 0 || a && (far(x) - far(a.line) || x - a.line) >= 0) continue;
     const f = sharpFair(s, weights, false), p = f && f.p[s.findIndex((y) => y.o.name === up)]; if (p && p >= .25 && p <= .75) a = { line: x, p, money: f!.money };
   }
-  if (!a || far(a.line) > (bell ? c.sd : Math.max(1, a.line * (c[3] || 1)))) return null;
+  if (!a || far(a.line) > (bell ? c.reach || c.sd : Math.max(1, a.line * (c[3] || 1)))) return null;
   const q = carry(a.line, a.p, line, c); if (!(q >= .1 && q <= .95)) return null;
   return { p: sides.map((s) => Math.max(.001, (s.o.name === up ? q : 1 - q) - cut * safeOf(c))), money: a.money, from: a.line };
 }
@@ -363,7 +368,7 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
           const line = win ? (s.o.name === "Draw" ? "" : " to win") : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
           const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, at = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0]), link = at?.deep_link;
           const name = soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home;
-          const why = [sf.from != null ? `Worked out from ${typeof sf.from === "number" ? "the sharp price on " + sf.from : "their " + sf.from}` : "", low ? (money ? "Only US$" + Math.round(money).toLocaleString("en-AU") + " can go on at the fair price" : "No word on how much money is behind the fair price") : "", crowd ? "" : "Too few other bookies to check this one against"].filter(Boolean);
+          const why = [sf.from != null ? `Worked out from ${typeof sf.from === "number" ? "the sharp price on " + (kind === "spreads" ? ((l: number) => (l > 0 ? "+" : "") + l)(s.o.name === e.away ? 0 - sf.from : sf.from) : sf.from) : "their " + sf.from}` : "", low ? (money ? "Only US$" + Math.round(money).toLocaleString("en-AU") + " can go on at the fair price" : "No word on how much money is behind the fair price") : "", crowd ? "" : "Too few other bookies to check this one against"].filter(Boolean);
           out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, rank: rankOf(edge, start, now), book: hit[0], start, kind, stat: s.o.player ? k.split("|")[0] : "", same: [e.id, kind, s.o.player ? base_(k) : "", s.o.player || ""].join("|"),
             odds: hit[1], fair: 1 / p, thin: (crowd ? 0 : 1) + (low ? 1 : 0) + (sf.from != null ? 1 : 0), money, far: start - now > FAR_H * 3600000, least: least_, game: String(e.id),
             text: (stake: number, lowStake = 0) => `Bet ${stake ? "$" + stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)}${lowStake && lowStake < stake ? `, but only $${lowStake} there` : ""} (+${(edge * 100).toFixed(1)}%)${why.length ? "\n" + why.join(". ") + (stake ? ", so keep it small" : "") : ""}\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", ...(start - now > 6 * 864e5 ? { day: "numeric", month: "short" } as const : {}), hour: "numeric", minute: "2-digit" })}${start - now > FAR_H * 3600000 ? `\nYour stake is tied up for about ${Math.round((start - now) / 864e5)} days` : ""}${/^https:\/\//.test(link || "") ? "\n" + (at.link_type === "bet_slip" ? "In your slip: " : "Find it here: ") + link : ""}` });
