@@ -338,10 +338,12 @@ function findMultis(pool,o){
 // expected of each: 7,900 NBA team games and 3 NFL seasons (2022-23 to 2025, NFL against the closing line, the newer NFL stats also checked on 2022 and 2026), and 2 NHL seasons. 0 = no link.
 // Checked on real NBA games: 20% over your usual points and half your usual rebounds both landed 28.0% of the time. Multiplying says 26.1%, this 28.1%.
 // win, total: a player's Over with his own team doing better than expected, and with a high score. self: two Overs by one player.
-// near: two different players' Overs, [least, most], because the feed doesn't say who plays for which team.
+// near: two different players' Overs, [same team, other team]. Without knowing who plays for whom it is anywhere between the two.
 const LINKS={
-  nba:{win:{points:.12,rebounds:.09,assists:.13,made_threes:.12,_:.14},total:{points:.18,rebounds:-.06,assists:.14,made_threes:.13,_:.14},mt:0,
-    self:{'assists|points':.13,'points|rebounds':.26,'assists|rebounds':.17,'made_threes|points':.68,'made_threes|rebounds':.09,'assists|made_threes':.08,_:.1},near:{_:[-.03,.09]}},
+  nba:{win:{points:.12,rebounds:.09,assists:.13,made_threes:.12,_:.14},total:{points:.18,rebounds:-.06,assists:.14,made_threes:.13,points_assists:.2,rebounds_assists:.03,_:.14},mt:0,
+    self:{'assists|points':.13,'points|rebounds':.26,'assists|rebounds':.17,'made_threes|points':.68,'made_threes|rebounds':.09,'assists|made_threes':.08,
+      'points|points_rebounds':.95,'points|points_assists':.96,'points|rebounds_assists':.25,'points|points_rebounds_assists':.91,'points_rebounds|rebounds':.59,'points_assists|rebounds':.27,'rebounds|rebounds_assists':.85,'points_rebounds_assists|rebounds':.58,'assists|points_rebounds':.16,'assists|points_assists':.43,'assists|rebounds_assists':.76,'assists|points_rebounds_assists':.43,'made_threes|points_rebounds':.62,'made_threes|points_assists':.63,'made_threes|rebounds_assists':.10,'made_threes|points_rebounds_assists':.58,'points_assists|points_rebounds':.92,'points_rebounds|rebounds_assists':.52,'points_rebounds|points_rebounds_assists':.97,'points_assists|rebounds_assists':.44,'points_assists|points_rebounds_assists':.96,'points_rebounds_assists|rebounds_assists':.65,_:.1},near:{'points|points':[-.02,.03],'points|rebounds':[.02,-.01],'assists|points':[.09,.02],'made_threes|points':[-.02,.01],'points|points_rebounds':[-.01,.03],'points|points_assists':[0,.04],'points|rebounds_assists':[.06,0],'points|points_rebounds_assists':[.01,.03],'rebounds|rebounds':[-.01,.02],'assists|rebounds':[.01,-.01],'made_threes|rebounds':[.01,-.02],'points_rebounds|rebounds':[.01,0],'points_assists|rebounds':[.02,-.01],'rebounds|rebounds_assists':[0,.01],'points_rebounds_assists|rebounds':[.02,0],'assists|assists':[-.03,.01],'assists|made_threes':[.08,.01],'assists|points_rebounds':[.07,.01],'assists|points_assists':[.07,.02],'assists|rebounds_assists':[-.01,0],'assists|points_rebounds_assists':[.07,.02],'made_threes|made_threes':[0,0],'made_threes|points_rebounds':[-.02,0],'made_threes|points_assists':[0,.01],'made_threes|rebounds_assists':[.05,-.01],'made_threes|points_rebounds_assists':[0,.01],'points_rebounds|points_rebounds':[0,.02],'points_assists|points_rebounds':[.01,.03],'points_rebounds|rebounds_assists':[.05,.01],'points_rebounds|points_rebounds_assists':[.01,.03],'points_assists|points_assists':[.02,.04],'points_assists|rebounds_assists':[.05,0],'points_assists|points_rebounds_assists':[.03,.03],'rebounds_assists|rebounds_assists':[-.01,.01],'points_rebounds_assists|rebounds_assists':[.05,.01],'points_rebounds_assists|points_rebounds_assists':[.03,.03],
+      _:[-.03,.09]}},
   nfl:{win:{passing_yards:.12,rushing_yards:.25,receiving_yards:.05,receptions:-.03,passing_touchdown:.32,passing_touchdowns:.32,touchdowns:.19,passing_completions:0,passing_attempts:.16,interceptions_thrown:.29,rushing_attempts:.28,rushing_yards_receiving_yards:.12,field_goals_made:.2,_:.1},total:{passing_yards:.33,rushing_yards:.07,receiving_yards:.19,receptions:.11,passing_touchdown:.46,passing_touchdowns:.46,touchdowns:.23,passing_completions:.17,passing_attempts:.1,interceptions_thrown:0,rushing_attempts:.03,rushing_yards_receiving_yards:.16,field_goals_made:0,_:.1},mt:.05,
     self:{'passing_touchdowns|passing_yards':.47,'receiving_yards|receptions':.77,'rushing_yards|touchdowns':.39,'receiving_yards|touchdowns':.38,'receptions|touchdowns':.29,'passing_yards|rushing_yards':.05,
       // rushing + receiving yards as measured on running backs, who most of those lines are for
@@ -349,15 +351,24 @@ const LINKS={
       'interceptions_thrown|passing_attempts':.23,'interceptions_thrown|passing_completions':.12,'interceptions_thrown|passing_yards':.08,'interceptions_thrown|passing_touchdowns':-.08,
       'rushing_attempts|rushing_yards':.73,'rushing_attempts|touchdowns':.32,'rushing_yards|rushing_yards_receiving_yards':.87,'receiving_yards|rushing_yards_receiving_yards':.5,'receptions|rushing_yards_receiving_yards':.34,
       'rushing_attempts|rushing_yards_receiving_yards':.67,'rushing_yards_receiving_yards|touchdowns':.42,_:0},
-    near:{'passing_yards|receiving_yards':[.06,.38],'passing_yards|receptions':[.01,.28],'passing_yards|touchdowns':[.05,.13],'passing_touchdowns|receiving_yards':[.08,.18],'passing_touchdowns|touchdowns':[.04,.27],'passing_touchdowns|receptions':[.08,.11],'passing_yards|rushing_yards':[-.08,.02],'rushing_yards|rushing_yards':[-.14,.01],'touchdowns|touchdowns':[-.06,.02],
-      'passing_completions|receptions':[0,.36],'passing_completions|receiving_yards':[0,.25],'passing_attempts|receptions':[0,.31],'passing_attempts|receiving_yards':[0,.22],
-      'passing_completions|rushing_yards':[-.13,.03],'passing_attempts|rushing_yards':[-.17,.06],'passing_completions|rushing_attempts':[-.09,.03],'passing_attempts|rushing_attempts':[-.13,.03],
-      'passing_yards|rushing_yards_receiving_yards':[0,.25],'passing_completions|rushing_yards_receiving_yards':[0,.16],'passing_attempts|rushing_yards_receiving_yards':[0,.11],'passing_touchdowns|rushing_yards_receiving_yards':[.05,.15],
-      'passing_completions|passing_touchdowns':[.05,.13],'passing_attempts|passing_touchdowns':[.05,.13],'interceptions_thrown|rushing_attempts':[-.08,.1],'rushing_attempts|rushing_attempts':[-.23,0],'rushing_attempts|rushing_yards':[-.17,0],
-      'field_goals_made|passing_touchdowns':[-.2,-.03],'field_goals_made|interceptions_thrown':[-.11,.14],'field_goals_made|rushing_attempts':[-.11,.16],'field_goals_made|rushing_yards':[-.1,.1],'field_goals_made|touchdowns':[-.09,.02],'field_goals_made|passing_attempts':[0,.1],_:[-.05,.05]}},
+    near:{'passing_yards|receiving_yards':[.38,.06],'passing_yards|receptions':[.28,.01],'passing_yards|touchdowns':[.13,.05],'passing_touchdowns|receiving_yards':[.18,.08],'passing_touchdowns|touchdowns':[.27,.04],'passing_touchdowns|receptions':[.11,.08],
+      'passing_yards|rushing_yards':[-.08,.02],'rushing_yards|rushing_yards':[.01,-.14],'touchdowns|touchdowns':[-.06,.02],'receptions|receptions':[.03,-.01],'receiving_yards|receptions':[.02,.01],'receiving_yards|receiving_yards':[.02,.03],'receiving_yards|rushing_yards':[-.03,0],'receptions|rushing_yards':[-.05,-.01],'rushing_yards|touchdowns':[.01,-.02],
+      'passing_completions|receptions':[.36,-.02],'passing_completions|receiving_yards':[.26,.03],'passing_attempts|receptions':[.31,-.03],'passing_attempts|receiving_yards':[.23,.02],
+      'passing_completions|rushing_yards':[-.12,0],'passing_attempts|rushing_yards':[-.16,.06],'passing_completions|rushing_attempts':[-.09,-.05],'passing_attempts|rushing_attempts':[-.13,.03],'passing_completions|touchdowns':[.05,.05],'passing_attempts|touchdowns':[-.01,.06],
+      'passing_yards|rushing_yards_receiving_yards':[.26,.05],'passing_completions|rushing_yards_receiving_yards':[.17,.02],'passing_attempts|rushing_yards_receiving_yards':[.12,.04],'passing_touchdowns|rushing_yards_receiving_yards':[.15,.05],
+      'passing_completions|passing_touchdowns':[.05,.13],'passing_attempts|passing_touchdowns':[.05,.13],'passing_touchdowns|passing_yards':[.05,.14],'interceptions_thrown|rushing_attempts':[-.08,.1],'interceptions_thrown|rushing_yards':[-.06,.06],'interceptions_thrown|touchdowns':[-.07,.03],'rushing_attempts|rushing_attempts':[-.04,-.24],'rushing_attempts|rushing_yards':[.02,-.17],
+      'field_goals_made|passing_touchdowns':[-.19,-.03],'field_goals_made|interceptions_thrown':[-.11,.16],'field_goals_made|rushing_attempts':[.17,-.1],'field_goals_made|rushing_yards':[.11,-.11],'field_goals_made|touchdowns':[-.08,-.03],'field_goals_made|passing_attempts':[.11,.03],'field_goals_made|passing_yards':[.08,-.02],'field_goals_made|passing_completions':[.08,-.02],_:[-.05,.05]}},
   nhl:{win:{goals:.23,assists:.26,points:.34,shots_on_goal:.02,_:.2},total:{goals:.21,assists:.26,points:.33,shots_on_goal:.05,_:.2},mt:0,
-    self:{'goals|points':.65,'assists|points':.79,'goals|shots_on_goal':.33,'points|shots_on_goal':.21,_:0},near:{'assists|goals':[0,.15],'goals|points':[-.01,.12],'assists|points':[0,.16],'points|points':[0,.2],'assists|assists':[0,.09],_:[-.02,.03]}}};
+    self:{'goals|points':.65,'assists|points':.79,'goals|shots_on_goal':.33,'points|shots_on_goal':.21,_:0},near:{'assists|goals':[.15,0],'goals|points':[.12,-.01],'assists|points':[.16,0],'points|points':[.2,0],'assists|assists':[.09,0],'goals|goals':[0,-.01],_:[-.02,.03]}}};
 LINKS.nbl=LINKS.nba;
+// Who plays for whom, from public team lists (odds-teams.json: sport, team, names in small letters with nothing else in them). Only a player on exactly
+// one of the two teams in the game counts, so a trade or an old list leaves things unknown rather than wrong. After 60 days it isn't used.
+let ROSTER={};const plain=new Map(),teamSets=new Map();
+const plainName=n=>{let v=plain.get(n);if(v===undefined)plain.set(n,v=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,''));return v};
+const useTeams=(t,now=Date.now())=>{teamSets.clear();linkMemo.clear();ROSTER=t&&now-Date.parse(t.at)<60*864e5?t:{}};
+const onTeam=(sport,team,n)=>{const k=sport+'|'+team;let v=teamSets.get(k);if(!v){const l=(ROSTER[sport]||{})[team];teamSets.set(k,v=new Set(typeof l==='string'?l.split(','):[]))}return v.has(n)};
+// 1 his team is at home, -1 away, 0 not known
+const teamSide=(g,player)=>{if(!ROSTER[g.sport]||!player)return 0;const n=plainName(player),h=onTeam(g.sport,g.home,n),a=onTeam(g.sport,g.away,n);return h===a?0:h?1:-1};
 const linkMemo=new Map(); // the same two legs come up in hundreds of combinations
 // what one leg leans on: which number, and whether it wants it higher (1) or lower (-1). The home side's margin is the number behind a line or a win
 const leanOf=l=>{const more=l.mk==='more',m=more?MORE[l.stat]:null,kind=more?m[1]:l.mk,nm=l.side.name,part=m?m[0]:'';
@@ -368,9 +379,10 @@ const leanOf=l=>{const more=l.mk==='more',m=more?MORE[l.stat]:null,kind=more?m[1
 function linkOf(a,b){
   const x=leanOf(a),y=leanOf(b),L=LINKS[a.g.sport]||LINKS.nba,d=x.d*y.d,out=(lo,hi=lo)=>d>0?[lo,hi]:[-hi,-lo];
   if(x.k==='p'&&y.k==='p'){const k=[x.st,y.st].sort().join('|');if(x.who===y.who){if(x.st===y.st)return out(2);if(L.self[k]!=null)return out(L.self[k]);
-      const P=['points','rebounds','assists'].filter(z=>x.st.includes(z)&&y.st.includes(z));return out(P.length?.85:L.self._)}return out(...(L.near[k]||L.near._))}
+      const P=['points','rebounds','assists'].filter(z=>x.st.includes(z)&&y.st.includes(z));return out(P.length?.85:L.self._)}
+    const near=L.near[k],s=near?teamSide(a.g,x.who)*teamSide(b.g,y.who):0;return s?out(near[s>0?0:1]):out(...(near?[Math.min(...near),Math.max(...near)]:L.near._))}
   if(y.k==='p')return linkOf(b,a);
-  if(x.k==='p'){const w=L.win[x.st]??L.win._,t=L.total[x.st]??L.total._;if(y.k==='m')return[-Math.abs(w),Math.abs(w)];return out(t*(y.part||y.k!=='t'?.6:1))}
+  if(x.k==='p'){const w=L.win[x.st]??L.win._,t=L.total[x.st]??L.total._;if(y.k==='m'){const s=teamSide(a.g,x.who);return s?out(w*s):[-Math.abs(w),Math.abs(w)]}return out(t*(y.part||y.k!=='t'?.6:1))}
   if(x.k===y.k)return x.part===y.part?out(2):out(.7); // a half is about half of the game it sits in
   if(x.k==='m'&&y.k==='t'||x.k==='t'&&y.k==='m')return out(x.part===y.part?L.mt:0);
   if(x.k[0]==='t'&&y.k[0]==='t')return x.k==='t'||y.k==='t'?out(.7):out(0);
@@ -398,10 +410,12 @@ function allLand(legs){
 // number when one of them always lands}. Each: {legs, o: legs multiplied, p, hi, one, fair, guess: about what the bookie should show, min: the lowest price worth taking, val, shape: 'edge'|'even'}
 const SGM_CUT=.92; // bookies keep more on a same game multi than on its legs. A guess: bet365's can't be read, so the real price is always typed in
 const SHORT=1.45,GOOD={freehit:.6,oneleg:.2,lossback:.2};
+// one player's points + rebounds with his rebounds is partly the same bet twice, which bookies refuse or cut
+const shared=(x,y)=>x.includes(y.slice(7))||y.includes(x.slice(7))||['points','rebounds','assists'].some(k=>x.includes(k)&&y.includes(k));
 function offerMultis(pool,o){
   const runs=new Map(),found=[],ev_=l=>l.p*l.prob;
   for(const l of pool){if(l.odd||!(l.prob>0))continue;const k=o.same?l.g.id:'';if(!runs.has(k))runs.set(k,[]);runs.get(k).push(l)}
-  const clash=(a,b)=>{if(a.g.id!==b.g.id)return false;const r=linkOf(a,b)[0];if(Math.abs(r)<1.5)return a.group===b.group&&a.mk==='players'&&Math.abs(r)>.6;return!(o.cover&&r<0&&a.p<=SHORT&&b.p<=SHORT)}; // two short legs on one number, set so that one of them always lands
+  const clash=(a,b)=>{if(a.g.id!==b.g.id)return false;const r=linkOf(a,b)[0];if(Math.abs(r)<1.5)return a.group===b.group&&a.mk==='players'&&(Math.abs(r)>.6||shared(a.stat,b.stat));return!(o.cover&&r<0&&a.p<=SHORT&&b.p<=SHORT)}; // two short legs on one number, set so that one of them always lands
   const cheap=(v,n)=>v.sort((a,b)=>ev_(b)-ev_(a)).slice(0,n);
   for(const ls of runs.values()){
     // the edge has to be one Pinnacle or the exchanges back up. A guess will do for a short leg
@@ -562,7 +576,7 @@ function kellyStakes(k,bets){
   let room=Math.max(0,k.bank*KELLY_ALL-(k.open||0));const per={...(k.per||{})};
   return bets.map(b=>{const s=kellyRound(Math.min(kellyWant(k,b.odds,b.fair,b.thin),b.far?room-k.bank*KELLY_ALL/2:room,Math.max(0,k.bank*k.cap/50-(per[b.game]||0))));room-=s;per[b.game]=(per[b.game]||0)+s;return s});
 }
-const api={benchmark_:direct,carry,CARRY,kinOf,averageFor,moreThan,offerMultis,allLand,bothLand,linkOf,moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
+const api={useTeams,teamSide,benchmark_:direct,carry,CARRY,kinOf,averageFor,moreThan,offerMultis,allLand,bothLand,linkOf,moneyOf,lowMoney,rankOf,MONEY_MIN,kellyStakes,kellyWant,kellyRound,joinSlip,findPromo,findBonus,bonusKeep,hedgeBook,hedgeLay,outlook,lineMap,findArbs,findMiddles,MORE,fairProbs,benchmark,findBets,oddsFromArbifold,sameBook,bookName,ev,SHARP,PROMOS,legPool,findMultis,oneFails,sameGameChance,fairOf,crowdOf,CROWD_MIN};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 // ── SCREEN ──
@@ -977,7 +991,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const offerFind=(o,qs)=>offerMultis(offerPool(o,qs),{...o,cover:o.promo==='oneleg',top:o.top||4});
   const offId=c=>c.legs.map(l=>l.id).sort().join('&');
   let offKey='',offRes=null;
-  function offList(){const o=offOpts(),k=JSON.stringify([ver,o,S.sport,S.preset,S.custom,S.minMoney,Math.floor(now()/60000)]);if(k!==offKey){offKey=k;offRes=offerFind(o)}return offRes}
+  function offList(){const o=offOpts(),k=JSON.stringify([ver,ROSTER.at,o,S.sport,S.preset,S.custom,S.minMoney,Math.floor(now()/60000)]);if(k!==offKey){offKey=k;offRes=offerFind(o)}return offRes}
   function offForm(){
     const o=S.offr[S.of],num=(k,l,st)=>`<label class="od-fl">${l}<input type="number" inputmode="decimal" data-of="${k}" value="${o[k]}" step="${st}" min="0"></label>`,games=upcoming().filter(g=>Date.parse(g.start)<=now()+o.hours*3600000);
     const stats=[...new Set(Object.values(props).flatMap(p=>p&&p.d?Object.keys(p.d):[]))].filter(k=>PLAYERS[k]);
@@ -995,7 +1009,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     const top=others[0]&&+others[0].price,beat=q>1&&top>q+.005;
     return`<article class="od-card od-off${q>1?at_.ok?' good':' bad':''}" data-off="${i}"><div class="od-top"><div class="od-val"><span class="od-big ${at_.v>0?'g':''}" data-ov>${cash(at_.v*o.stake)}</span><small data-ow>${offWords(c,q,o)}</small></div>${best?'<span class="od-tag g">Best one</span>':''}</div>
       <small class="od-mut od-og">${o.same?esc(title(c.legs[0].g))+', '+short(c.legs[0].g.start):c.legs.length+' different games'}</small>
-      <div class="od-legs">${c.legs.map((l,j)=>`<div class="od-leg"><span><b>${esc(nameOf(l))}</b>${o.same?'':`<small class="od-mut">${esc(vs(l))}, ${short(l.g.start)}</small>`}<span class="od-tags"><span class="od-tag ${j?'':'g'}">${j?l.p<=SHORT?'Short leg':'Second leg':l.p*l.prob>1?'Edge leg, '+pct(l.p*l.prob-1):'Closest to fair'}</span></span></span><strong>${l.p.toFixed(2)}</strong></div>`).join('')}</div>
+      <div class="od-legs">${c.legs.map((l,j)=>`<div class="od-leg"><span><b>${esc(nameOf(l))}</b>${o.same?(t=>t?`<small class="od-mut">${esc(t>0?l.g.home:l.g.away)}</small>`:'')(teamSide(l.g,l.player)):`<small class="od-mut">${esc(vs(l))}, ${short(l.g.start)}</small>`}<span class="od-tags"><span class="od-tag ${j?'':'g'}">${j?l.p<=SHORT?'Short leg':'Second leg':l.p*l.prob>1?'Edge leg, '+pct(l.p*l.prob-1):'Closest to fair'}</span></span></span><strong>${l.p.toFixed(2)}</strong></div>`).join('')}</div>
       <div class="od-need"><div><small>Fair price</small><b>${c.fair.toFixed(2)}</b></div><div><small>Take it at</small><b>${c.min.toFixed(2)}+</b></div><label><small>${nm} shows</small><input type="number" inputmode="decimal" data-ot="${i}" value="${q||''}" step=".05" min="1" placeholder="${c.guess.toFixed(2)}?" aria-label="What ${nm} shows for this multi"></label></div>
       ${others.length?`<p class="od-mut">Same legs: ${others.map(x=>esc(bookName(x.bookmaker))+' '+(+x.price).toFixed(2)).join(', ')}.${beat?` ${nm} should be the highest, so try another one.`:''}</p>`:''}${c.rough?`<p class="od-mut">These legs may help each other more than we can tell, so the fair price could be as low as ${(1/c.hi).toFixed(2)}.</p>`:''}
       <div class="od-btns two">${go.x&&go.x.link?goBtn(o.book,go.x,'','Open '+nm):`<button type="button" class="od-btn" data-act="ofcopy" data-v="${i}">${ic('copy')}Copy legs</button>`}<button type="button" class="od-btn${q>1&&at_.ok?' main':''}" data-act="oflog" data-v="${i}">Log it</button></div></article>`;
@@ -2449,6 +2463,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   // the best multis for an offer, with no drawing, for the one-tap and plan pages. o: {book, kind:'freehit'|'oneleg', back:'lose'|'always', sport, lo, hi, legMin, stake, same, mk, top}
   const offersFor=({kind='freehit',sport,...o}={})=>{const base=OFFER[kind];if(!base)return[];const qs=(sport?[sport]:Object.keys(pulled)).filter(v=>pulled[v]&&HAS_PLAYERS.has(v)).map(v=>({data:pulled[v].d,props:pulled[v].props,halves:{}})),x={...base,...o,promo:kind,worth:S.f.worth/100};
     return offerFind(x,qs).list.map(c=>({legs:c.legs.map(l=>({id:l.id,g:l.g,ln:l.ln,side:l.side,p:l.p,fair:1/l.prob,name:nameOf(l),link:(l.side.prices[x.book]||{}).link||''})),odds:c.guess,fair:c.fair,least:c.min,prob:c.p,value:c.val*x.stake,rough:c.rough,link:(multiGo(c.legs,x.book).x||{}).link||''}))};
+  if(!ROSTER.at)fetch('odds-teams.json?v=1').then(r=>r.ok?r.json():null).then(t=>{if(t){useTeams(t);if(S.page==='multis')soft()}}).catch(()=>{}); // without it, legs from two players just get a wider price range
   return{reload:()=>load(true),tour,offerMultis:offersFor};
 };
 Object.assign(root.startOdds,api);
