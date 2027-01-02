@@ -24,17 +24,13 @@ const day=t=>f(t,{weekday:'long',day:'numeric',month:'long'});
 const key=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:tz});
 
 const src=(()=>{const s=(new URLSearchParams(location.search).get('src')||'').replace(/[^a-z0-9 _-]/gi,'').slice(0,40);if(s)return s;const u=navigator.userAgent;return /Instagram/i.test(u)?'instagram':/TikTok|musical_ly/i.test(u)?'tiktok':'';})();
-let D=null,loaded=0,who='',date='',start=null,mine=null,moving=false,msg='';
+let D=null,loaded=0,date='',start=null,mine=null,moving=false,msg='';
 // Someone signed in to the tracker on this device doesn't type their name and email again
 const me=keep('me')||(()=>{try{const u=JSON.parse(localStorage.getItem('sb-ncqdxovhzjvdoruoookj-auth-token')).user;return{name:u.user_metadata.display_name||'',email:u.email||''};}catch(e){return{};}})();
 
-const names=()=>D&&D.coaches?D.coaches.map(c=>c.name):['Alex','Lenny'];
-const either=()=>who?D.coaches.find(c=>c.id===who).name:names().join(' or ');
-const face=(id,n)=>`<span class="av ${esc(id)}" aria-hidden="true">${esc(n[0])}</span>`;
 function side(){
-  const n=names(),phone=!D||D.method!=='video';
-  $('side').innerHTML=`<div class="who"><div style="display:flex">${n.map(x=>face(x.toLowerCase(),x)).join('')}</div><span>${n.map(esc).join(' and ')}</span></div>
-    <h1>${moving?'Pick a new time':mine?'Your free call':'Book a free call'}</h1><p>${moving?'Your old time stays yours until you choose a new one.':'A quick chat about how you\'re going and whether coaching suits you.'}</p>
+  const phone=!D||D.method!=='video';
+  $('side').innerHTML=`<h1>${moving?'Pick a new time':mine?'Your free call':'Book a free call'}</h1><p>${moving?'Your old time stays yours until you choose a new one.':'A quick chat about how you\'re going and whether coaching suits you.'}</p>
     <div class="facts"><span>${I(ic.clock)}${D&&D.length||20} minutes</span><span>${I(phone?ic.phone:ic.video)}${phone?'We call you':'Video call'}</span><span>${I(ic.free)}Free</span></div>
     ${moving?'':`<ol class="more"><li><b>You tell us where you're at</b>What you've tried and what you want out of it.</li><li><b>We explain the coaching</b>How it works, what it costs and the catches.</li><li><b>You decide in your own time</b>Think it over after the call. There's no rush.</li></ol>`}`;
 }
@@ -46,18 +42,16 @@ function show(html,step){
 const on=(sel,fn)=>$('main').querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b.dataset.v,b));
 
 // ── 1. Pick a time ──
-const open=()=>D.times.filter(t=>!who||t[1].includes(who));
 async function load(quiet){
   if(!quiet)show('<div class="load"><i></i><i></i><i></i></div>');
   const r=await api({action:'slots',...(moving?{token:mine.token}:{})});
   if(r.error)return show(`<div class="none"><h2>We couldn't load the times</h2><p>${esc(r.error)}</p><button class="go" id="re">Try again</button></div>`),$('re').onclick=()=>load();
   D=r;loaded=Date.now();side();
   if(!r.open)return show(`<div class="none"><h2>Bookings are closed right now</h2><p>We're not taking calls at the moment. Please check back soon.</p></div>`);
-  if(who&&!r.coaches.some(c=>c.id===who))who='';
   times();
 }
 function times(focus){
-  const list=open(),by={};list.forEach(t=>(by[key(t[0])]=by[key(t[0])]||[]).push(t[0]));
+  const list=D.times,by={};list.forEach(t=>(by[key(t[0])]=by[key(t[0])]||[]).push(t[0]));
   const days=Object.keys(by);if(!by[date])date=days[0]||'';
   let cal='';
   if(days.length){
@@ -74,18 +68,17 @@ function times(focus){
   const hour=t=>+f(t,{hour:'2-digit',hourCycle:'h23'}).slice(0,2),T=(by[date]||[]);
   const parts=[['Morning',T.filter(t=>hour(t)<12)],['Afternoon',T.filter(t=>hour(t)>=12&&hour(t)<17)],['Evening',T.filter(t=>hour(t)>=17)]].filter(p=>p[1].length);
   show(`${moving?`<button class="link" id="stay">${I(ic.back,18)}Keep my current time</button>`:''}<h2>${moving?'When suits you better?':'When suits you?'}</h2>${msg?`<p class="note" role="alert">${esc(msg)}</p>`:''}
-    ${D.coaches.length>1?`<div class="seg" role="group" aria-label="Who with">${[{id:'',name:'Either'},...D.coaches].map(c=>`<button class="co" data-v="${esc(c.id)}" aria-pressed="${c.id===who}">${esc(c.name)}</button>`).join('')}</div>`:''}
     ${days.length?`${cal}${parts.map((p,i)=>`<h3>${i?'':esc(f(T[0],{weekday:'long',day:'numeric',month:'long'}))+', '}${i?p[0]:p[0].toLowerCase()}</h3><div class="times">${p[1].map(t=>`<button class="tm" data-v="${t}">${time(t)}</button>`).join('')}</div>`).join('')}
     <div class="zone">${I(ic.globe,18)}<select id="tz" aria-label="Time zone">${[...new Set([tz,...Object.keys(ZONES)])].map(z=>`<option value="${esc(z)}"${z===tz?' selected':''}>${esc(zoneName(z))} time</option>`).join('')}</select></div>`
-    :`<div class="none"><h2>No free times right now</h2><p>${who?`${esc(either())} is booked out for now. Try the other one of us, or check back in a day or two.`:'We\'re booked out for now. New times open every day, so check back soon.'}</p></div>`}`);
+    :`<div class="none"><h2>No free times right now</h2><p>We're booked out for now. New times open every day, so check back soon.</p></div>`}`);
   msg='';
-  on('.co',v=>{who=v;times();});on('.dy',v=>{date=v;times(v);});
+  on('.dy',v=>{date=v;times(v);});
   on('.tm',v=>{start=+v;moving?review():details();});
   if($('tz'))$('tz').onchange=e=>{tz=e.target.value;date='';times();};
   if($('stay'))$('stay').onclick=()=>{moving=false;start=null;side();call();};
   if(focus)$('main').querySelector(`[data-v="${focus}"]`)?.focus({preventScroll:true});
 }
-const picked=()=>`<div class="pick">${I(ic.cal,24)}<div><b>${esc(day(start))}, ${time(start)}</b><span>${esc(shortZone(tz))}, ${D.length} minutes with ${esc(either())}</span></div></div>`;
+const picked=()=>`<div class="pick">${I(ic.cal,24)}<div><b>${esc(day(start))}, ${time(start)}</b><span>${esc(shortZone(tz))}, ${D.length} minutes</span></div></div>`;
 
 // ── 2. Your details ──
 const STAGES=[['new','New to this'],['course','Doing the free course'],['finished','Finished the free course'],['own','Already doing it myself']];
@@ -111,7 +104,7 @@ function details(err){
     let first;for(const k in bad){const x=$(k+'-e');if(!x)continue;x.textContent=bad[k]||'';bad[k]?$(k).setAttribute('aria-invalid','true'):$(k).removeAttribute('aria-invalid');if(bad[k]&&!first)first=$(k);}
     if(first)return first.focus();
     const b=$('sub');b.disabled=true;b.textContent='Booking…';$('err').textContent='';
-    const r=await api({action:'book',start:new Date(start).toISOString(),coach:who,tz,source:src,website:$('website').value,...me});
+    const r=await api({action:'book',start:new Date(start).toISOString(),tz,source:src,website:$('website').value,...me});
     if(r.code==='taken'){msg=r.error;start=null;await load();return;}
     if(r.error||!r.booking){b.disabled=false;b.textContent='Book my call';$('err').textContent=r.error||'Something went wrong. Try again.';return;}
     mine=r.booking;side();keep('me',null);history.replaceState(null,'','#t='+mine.token);call(r.emailed?'new':'nomail');
@@ -124,7 +117,7 @@ function review(){
   $('bk').onclick=()=>times();
   $('mv').onclick=async e=>{
     const b=e.currentTarget;b.disabled=true;b.textContent='Moving…';
-    const r=await api({action:'move',token:mine.token,start:new Date(start).toISOString(),coach:who,tz});
+    const r=await api({action:'move',token:mine.token,start:new Date(start).toISOString(),tz});
     if(r.code==='taken'){msg=r.error;return load();}
     if(r.error){b.disabled=false;b.textContent='Yes, move it';$('err').textContent=r.error;return;}
     mine=r.booking;moving=false;side();call('moved');
@@ -133,19 +126,19 @@ function review(){
 const away=t=>{const d=Math.round((new Date(key(t))-new Date(key(Date.now())))/864e5);return d<=0?'today':d===1?'tomorrow':`in ${d} days`;};
 const stamp=t=>new Date(t).toISOString().replace(/[-:]|\.\d{3}/g,'');
 function call(just){
-  const b=mine,phone=b.method!=='video',s=b.status,live=s==='booked',title=`Call with ${b.coachName}, ProfitLab`;
-  const where=phone?`${b.coachName} will call you on ${b.phone}`:b.link||'We\'ll send you the link',link=`https://matchedbtracker.com/book/#t=${b.token}`;
+  const b=mine,phone=b.method!=='video',s=b.status,live=s==='booked',title='Call with ProfitLab';
+  const where=phone?`We'll call you on ${b.phone}`:b.link||'We\'ll send you the link',link=`https://matchedbtracker.com/book/#t=${b.token}`;
   const g='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:title,dates:stamp(b.start)+'/'+stamp(b.end),details:'Move or cancel: '+link,location:where});
   const head={new:"You're booked in",nomail:"You're booked in",moved:'Your call has moved',yes:`See you ${away(b.start)}`}[just]||(live?'Your call':s==='cancelled'?'This call is cancelled':s==='no_show'?'Sorry we missed you':'This call has finished');
   const hr=Date.parse(b.start)-Date.now();
   show(`${just&&live?`<div class="tick">${I(ic.tick,34)}</div>`:''}<h2>${head}</h2>
     ${just==='new'?`<p style="margin-top:8px">We've emailed you the details${b.name!=='there'?', '+esc(b.name):''}. Talk ${away(b.start)}.</p>`:just==='nomail'?'<p class="note">Your call is booked, but the email didn\'t send. Save it to your calendar below, and keep this page.</p>':''}
     <div class="call${s==='cancelled'?' off':''}"><div class="d">${esc(day(b.start))}</div><div class="t">${time(b.start)} to ${time(b.end)}</div><div class="z">${esc(shortZone(tz))}</div><hr>
-      <div class="r">${face(b.coach,b.coachName)}<span>${esc(b.coachName)}</span></div><div class="r">${I(phone?ic.phone:ic.video)}<span>${!phone&&b.link&&/^https:/.test(b.link)?`<a href="${esc(b.link)}">${esc(b.link)}</a>`:esc(where)}</span></div></div>
+      <div class="r">${I(phone?ic.phone:ic.video)}<span>${!phone&&b.link&&/^https:/.test(b.link)?`<a href="${esc(b.link)}">${esc(b.link)}</a>`:esc(where)}</span></div></div>
     <div class="er" id="err" role="alert" style="margin-top:12px"></div>
     ${live?`${just?'':b.confirmed?'<p class="tiny">You told us you\'ll be there. Thanks!</p>':'<button class="go" id="yes">I\'ll be there</button>'}
       <h3>Save it to your calendar</h3><div class="two"><a class="go alt" style="margin:0" href="${esc(g)}" target="_blank" rel="noopener">Google</a><button class="go alt" style="margin:0" id="ics">Apple or Outlook</button></div>
-      ${just==='new'||just==='moved'?`<h3>What happens next</h3><ul class="next"><li><b>Now</b><span>An email with the details. Can't see it? Check spam.</span></li>${hr>30*36e5?'<li><b>Day before</b><span>A reminder, with one tap to say you\'ll be there.</span></li>':''}${hr>2*36e5?'<li><b>1 hour before</b><span>One last reminder.</span></li>':''}<li><b>${time(b.start)}</b><span>${phone?`${esc(b.coachName)} calls you. You may not know the number, so please pick up.`:'Open the link and join.'}</span></li></ul>`:''}
+      ${just==='new'||just==='moved'?`<h3>What happens next</h3><ul class="next"><li><b>Now</b><span>An email with the details. Can't see it? Check spam.</span></li>${hr>30*36e5?'<li><b>Day before</b><span>A reminder, with one tap to say you\'ll be there.</span></li>':''}${hr>2*36e5?'<li><b>1 hour before</b><span>One last reminder.</span></li>':''}<li><b>${time(b.start)}</b><span>${phone?`We call you. You may not know the number, so please pick up.`:'Open the link and join.'}</span></li></ul>`:''}
       <h3>Plans changed?</h3><div class="two"><button class="go alt" style="margin:0" id="mv">Move it</button><button class="go alt" style="margin:0" id="cx">Cancel it</button></div>`
     :`<button class="go" id="again">${s==='cancelled'||s==='no_show'?'Pick another time':'Book another call'}</button>`}`,2);
   if($('yes'))$('yes').onclick=async()=>{$('yes').disabled=true;const r=await api({action:'confirm',token:b.token});if(r.error){$('yes').disabled=false;$('err').textContent=r.error;return;}mine=r.booking;call('yes');};
@@ -153,10 +146,10 @@ function call(just){
     const t=x=>String(x).replace(/([\\;,])/g,'\\$1'),a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ProfitLab//Calls//EN','BEGIN:VEVENT','UID:'+b.token.slice(0,24)+'@matchedbtracker.com','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(b.start),'DTEND:'+stamp(b.end),'SUMMARY:'+t(title),'LOCATION:'+t(where),'DESCRIPTION:'+t('Move or cancel: '+link),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+t(title),'TRIGGER:-PT15M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')],{type:'text/calendar'}));
     a.download='profitlab-call.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9e3);};
-  if($('mv'))$('mv').onclick=()=>{moving=true;who=b.coach;date='';document.body.classList.remove('step2');window.scrollTo(0,0);load();};
+  if($('mv'))$('mv').onclick=()=>{moving=true;date='';document.body.classList.remove('step2');window.scrollTo(0,0);load();};
   if($('cx'))$('cx').onclick=()=>{
-    show(`<h2>Cancel your call?</h2><p style="margin-top:8px">${esc(day(b.start))}, ${time(b.start)} with ${esc(b.coachName)}. If it's just the time, you can move it instead.</p><div class="er" id="err" role="alert"></div><button class="go" id="mv2">Move it instead</button><button class="go alt" id="cy">Yes, cancel it</button><button class="link" id="no">${I(ic.back,18)}Keep my call</button>`,2);
-    $('no').onclick=()=>call();$('mv2').onclick=()=>{moving=true;who=b.coach;date='';load();};
+    show(`<h2>Cancel your call?</h2><p style="margin-top:8px">${esc(day(b.start))}, ${time(b.start)}. If it's just the time, you can move it instead.</p><div class="er" id="err" role="alert"></div><button class="go" id="mv2">Move it instead</button><button class="go alt" id="cy">Yes, cancel it</button><button class="link" id="no">${I(ic.back,18)}Keep my call</button>`,2);
+    $('no').onclick=()=>call();$('mv2').onclick=()=>{moving=true;date='';load();};
     $('cy').onclick=async()=>{$('cy').disabled=true;const r=await api({action:'cancel',token:b.token});if(r.error){$('cy').disabled=false;$('err').textContent=r.error;return;}mine=r.booking;call();};
   };
   if($('again'))$('again').onclick=()=>{mine=null;start=null;moving=false;date='';history.replaceState(null,'',location.pathname+location.search);side();load();};
@@ -166,7 +159,7 @@ async function begin(){
   if(!t)return load();
   const r=await api({action:'get',token:t});
   if(r.error)return show(`<div class="none"><h2>We can't open that call</h2><p>${esc(r.error)}</p><button class="go" id="re">Book a new call</button></div>`),$('re').onclick=()=>{history.replaceState(null,'',location.pathname);load();};
-  mine=r.booking;D=D||{coaches:[{id:mine.coach,name:mine.coachName}],method:mine.method,length:Math.round((Date.parse(mine.end)-Date.parse(mine.start))/6e4)};
+  mine=r.booking;D=D||{method:mine.method,length:Math.round((Date.parse(mine.end)-Date.parse(mine.start))/6e4)};
   if(h.get('yes')&&mine.status==='booked'&&!mine.confirmed){const c=await api({action:'confirm',token:t});if(!c.error){mine=c.booking;side();return call('yes');}}
   side();call();
 }

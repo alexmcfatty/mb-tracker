@@ -38,10 +38,10 @@ const SMALL = "18+ only. Profit is not guaranteed. Gambling Help Online is free,
 export function mailFor(kind: Kind, b: Booking, c: Coach, s: Settings, now: number, reason = ""): Mail {
   const start = Date.parse(b.starts_at), w = when(start, b.tz), hi = firstName(b.name), mins = Math.round((Date.parse(b.ends_at) - start) / 60000);
   const mine = `${SITE}#t=${b.token}`, yes = `${mine}&yes=1`, again = SITE;
-  const phone = s.method === "phone", how = phone ? `${c.name} will call you on ${b.phone}` : c.link || "We'll send you the link";
+  const phone = s.method === "phone", how = phone ? `We'll call you on ${b.phone}` : c.link || "We'll send you the link";
   const where: [string, string] = phone ? ["How", how] : ["Join", c.link ? `<a href="${esc(c.link)}" style="color:#f6f7f9">${esc(c.link)}</a>` : how];
-  const rows: [string, string][] = [["When", `${w.day}, ${w.time}<br><span style="font-size:14px;font-weight:600;color:#aab0ba">${esc(w.zone)}</span>`], ["With", `${esc(c.name)}, ${mins} minutes`], phone ? ["How", esc(how)] : where];
-  const facts = `When: ${w.day}, ${w.time} (${w.zone})\nWith: ${c.name}, ${mins} minutes\n${phone ? "How" : "Join"}: ${how}`;
+  const rows: [string, string][] = [["When", `${w.day}, ${w.time}<br><span style="font-size:14px;font-weight:600;color:#aab0ba">${esc(w.zone)}</span>`], ["Length", `${mins} minutes`], phone ? ["How", esc(how)] : where];
+  const facts = `When: ${w.day}, ${w.time} (${w.zone})\nLength: ${mins} minutes\n${phone ? "How" : "Join"}: ${how}`;
   const make = (subject: string, title: string, intro: string, r: boolean, button: string, link: string, alt: [string, string] | null, notes: string[]): Mail => ({
     subject,
     text: [`Hi ${hi},`, intro, r ? facts : "", `${button}: ${link}`, alt ? `${alt[0]}: ${alt[1]}` : "", ...notes].filter(Boolean).join("\n\n"),
@@ -54,9 +54,9 @@ export function mailFor(kind: Kind, b: Booking, c: Coach, s: Settings, now: numb
       "On the call, we'll ask how you're going and what you want out of it, then explain how the coaching works and what it costs. You decide in your own time.",
       "Didn't book this? Open the link and press Cancel, and we won't call.", SMALL]);
     case "moved": return make(`Your call has moved: ${w.day}, ${w.time}`, "Your new time", "your call has moved. The old time is gone, and the new calendar file is attached.", true, "View or change your call", mine, null, [SMALL]);
-    case "day": return make(`${tomorrow ? "Tomorrow" : "Today"} at ${w.time}: your call with ${c.name}`, `Still good for ${tomorrow ? "tomorrow" : "today"}?`, "a quick reminder about your call.", true, "Yes, I'll be there", yes, ["Move or cancel it", mine], [
+    case "day": return make(`${tomorrow ? "Tomorrow" : "Today"} at ${w.time}: your call with ProfitLab`, `Still good for ${tomorrow ? "tomorrow" : "today"}?`, "a quick reminder about your call.", true, "Yes, I'll be there", yes, ["Move or cancel it", mine], [
       "Jot down anything you want to ask. There are no silly questions.", SMALL]);
-    case "hour": return make(`Your call with ${c.name} is at ${w.time}`, `Talk at ${w.time}`, phone ? `${c.name} will call you at ${w.time}. The number might be one you don't know, so please pick up.` : `your call with ${c.name} is at ${w.time}. Use the link below to join.`, true,
+    case "hour": return make(`Your ProfitLab call is at ${w.time}`, `Talk at ${w.time}`, phone ? `we'll call you at ${w.time}. The number might be one you don't know, so please pick up.` : `your call is at ${w.time}. Use the link below to join.`, true,
       phone || !c.link ? "View your call" : "Join the call", phone || !c.link ? mine : c.link, ["Can't make it? Move it here", mine], [SMALL]);
     case "cancelled": return make("Your call is cancelled", "Your call is cancelled", `your call on ${w.day} at ${w.time} is cancelled. Nothing else to do, apart from taking it out of your calendar.`, false, "Pick another time", again, null, [SMALL]);
     case "coach_cancelled": return make(`We have to cancel your call on ${w.day}`, "Sorry, we have to cancel", `we can't make your call on ${w.day} at ${w.time}.${reason ? " " + reason : ""} Please pick another time that suits you.`, false, "Pick another time", again, null, [SMALL]);

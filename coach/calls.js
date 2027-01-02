@@ -26,7 +26,7 @@ const callName=b=>((_callSet&&_callSet.coaches||[]).find(c=>c.id===b.coach)||{na
 function callRow(b,kind){
   const tel=String(b.phone||'').replace(/[^\d+]/g,''),chip=b.status==='cancelled'?'<span class="cl-c">Cancelled</span>':b.status==='no_show'?'<span class="cl-c r">No-show</span>':b.status==='done'?'<span class="cl-c g">Done</span>':b.confirmed?'<span class="cl-c g">Will be there</span>':'';
   return `<div class="cl-r"><div class="cl-t"><b>${callTime(b.starts_at)}</b><span>${callDay(b.starts_at)}</span></div>
-    <div class="cl-i"><b>${escL(b.name)}</b>${chip}<br>${tel?`<a href="tel:${escL(tel)}">${escL(b.phone)}</a> · `:''}<a href="mailto:${escL(b.email)}">${escL(b.email)}</a><br><small>With ${escL(callName(b))}${CALL_STAGE[b.stage]?' · '+CALL_STAGE[b.stage]:''}</small>${b.note?`<p>“${escL(b.note)}”</p>`:''}</div>
+    <div class="cl-i"><b>${escL(b.name)}</b>${chip}<br>${tel?`<a href="tel:${escL(tel)}">${escL(b.phone)}</a> · `:''}<a href="mailto:${escL(b.email)}">${escL(b.email)}</a><br><small>${[(_callSet&&_callSet.coaches||[]).filter(c=>c.on).length>1?'With '+escL(callName(b)):'',CALL_STAGE[b.stage]].filter(Boolean).join(' · ')}</small>${b.note?`<p>“${escL(b.note)}”</p>`:''}</div>
     <div class="cl-b">${kind==='after'?`<button class="btn btn-p btn-sm" onclick="callOutcome('${b.id}','done')">Done</button><button class="btn btn-s btn-sm" onclick="callOutcome('${b.id}','no_show')">No-show</button>`:kind==='next'?`<button class="btn btn-s btn-sm" onclick="callCancel('${b.id}')">Cancel</button>`:''}</div></div>`;
 }
 function renderCalls(){
@@ -65,7 +65,7 @@ const BS_DAYS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6',
 const BS_TIMES=Array.from({length:35},(_,i)=>{const m=360+i*30,h=Math.floor(m/60);return[String(h).padStart(2,'0')+':'+(m%60?'30':'00'),(h%12||12)+(m%60?':30':'')+(h<12?' am':' pm')];});
 const bsTimes=v=>BS_TIMES.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
 async function openBookSet(){
-  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:true,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:false,hours:{},off:[]}]};
+  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:false,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:true,hours:{},off:[]}]};
   _bs=JSON.parse(JSON.stringify({...d,...(_callSet||{})}));
   _callFeeds=[];drawBookSet();document.getElementById('bookmodal').classList.add('open');formOpened('bookmodal');
   const r=await bookCall({action:'coach_status'});if(!r.error&&_bs){_callFeeds=r.feeds||[];_bs.coaches.forEach((c,i)=>drawFeed(i));}
@@ -83,12 +83,12 @@ const bsRange=(i,d,h)=>h?`<select id="bs-a-${i}-${d}" aria-label="From">${bsTime
 function drawBookSet(){
   const s=_bs,sel=(id,l,v,o)=>`<div><label for="bs-${id}">${l}</label><select id="bs-${id}">${o.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('')}</select></div>`;
   document.getElementById('bs-body').innerHTML=`<label class="bs-on" style="margin-bottom:16px!important"><input type="checkbox" id="bs-live" ${s.on?'checked':''}> Booking page is on</label>
-    ${s.coaches.map((c,i)=>`<div class="bs-c"><label class="bs-on"><input type="checkbox" id="bs-on-${i}" ${c.on?'checked':''}> ${escL(c.name)} takes calls</label>
+    ${s.coaches.map((c,i)=>`<div class="bs-c"><label class="bs-on"><input type="checkbox" id="bs-on-${i}" ${c.on?'checked':''}> ${escL(c.name)} takes calls</label><div class="bs-in">
       <div class="lgrid2"><div><label for="bs-em-${i}">Email for bookings</label><input type="email" id="bs-em-${i}" value="${escL(c.email)}"></div><div class="bs-v"><label for="bs-li-${i}">Video call link</label><input type="url" id="bs-li-${i}" value="${escL(c.link||'')}" placeholder="https://meet.google.com/..."></div></div>
       <div class="bs-sub">Hours, Sydney time</div>${BS_DAYS.map(([d,l])=>{const h=(c.hours[d]||[])[0];return `<div class="bs-d"><label><input type="checkbox" id="bs-${i}-${d}" ${h?'checked':''} onchange="bsDay(${i},'${d}')"> ${l}</label><div id="bs-r-${i}-${d}" style="display:contents">${bsRange(i,d,h)}</div></div>`;}).join('')}
       <div class="bs-sub">Days off</div><div class="bs-offs" id="bs-offs-${i}"></div><div class="bs-add"><input type="date" id="bs-off-${i}" min="${todayISO()}" aria-label="Day off"><button class="btn btn-s btn-sm" onclick="bsOff(${i})">Add</button></div>
-      <div class="bs-sub">${escL(c.name)}'s own calendar</div><div id="bs-feed-${i}"></div></div>`).join('')}
-    <div class="lgrid2">${sel('method','How you talk',s.method,[['phone','We call them'],['video','Video call']])}${sel('length','Call length',s.length,[15,20,30,45,60].map(n=>[n,n+' minutes']))}${sel('gap','Break between calls',s.gap,[0,5,10,15,30].map(n=>[n,n?n+' minutes':'None']))}${sel('every','Times start every',s.every,[15,20,30,60].map(n=>[n,n+' minutes']))}${sel('notice','Least notice',s.notice,[1,2,4,12,24,48].map(n=>[n,n+(n>1?' hours':' hour')]))}${sel('ahead','How far ahead',s.ahead,[[7,'1 week'],[14,'2 weeks'],[21,'3 weeks'],[28,'4 weeks']])}${sel('perDay','Most calls a day each',s.perDay,[1,2,3,4,5,6,8,10].map(n=>[n,n]))}</div>`;
+      <div class="bs-sub">${escL(c.name)}'s own calendar</div><div id="bs-feed-${i}"></div></div></div>`).join('')}
+    <div class="lgrid2">${sel('method','How you talk',s.method,[['phone','We call them'],['video','Video call']])}${sel('length','Call length',s.length,[15,20,30,45,60].map(n=>[n,n+' minutes']))}${sel('gap','Break between calls',s.gap,[0,5,10,15,30].map(n=>[n,n?n+' minutes':'None']))}${sel('every','Times start every',s.every,[15,20,30,60].map(n=>[n,n+' minutes']))}${sel('notice','Least notice',s.notice,[1,2,4,12,24,48].map(n=>[n,n+(n>1?' hours':' hour')]))}${sel('ahead','How far ahead',s.ahead,[[7,'1 week'],[14,'2 weeks'],[21,'3 weeks'],[28,'4 weeks']])}${sel('perDay','Most calls a day',s.perDay,[1,2,3,4,5,6,8,10].map(n=>[n,n]))}</div>`;
   s.coaches.forEach((c,i)=>{drawOffs(i);drawFeed(i);});
   const m=document.getElementById('bs-method'),v=()=>document.querySelectorAll('.bs-v').forEach(e=>e.style.display=m.value==='video'?'':'none');m.onchange=v;v();
 }

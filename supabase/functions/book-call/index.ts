@@ -72,8 +72,8 @@ function ics(b: Booking, c: Coach, s: Settings, method: "PUBLISH" | "REQUEST" | 
   const coach = method !== "PUBLISH", phone = s.method === "phone";
   return { method, text: calendarFile({
     id: b.id, seq: b.seq, start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), method, now: Date.now(),
-    title: coach ? `Call: ${b.name}` : `Call with ${c.name}, ProfitLab`,
-    where: phone ? (coach ? b.phone || "" : `${c.name} will call you on ${b.phone}`) : c.link || "",
+    title: coach ? `Call: ${b.name}` : "Call with ProfitLab",
+    where: phone ? (coach ? b.phone || "" : `We'll call you on ${b.phone}`) : c.link || "",
     text: coach ? [b.phone, b.email, STAGES[b.stage || ""], b.note].filter(Boolean).join("\n") : `Move or cancel: https://matchedbtracker.com/book/#t=${b.token}`,
     ...(coach ? { from: sender(), to: c.email } : {}),
   }) };
@@ -144,7 +144,7 @@ async function choose(s: Settings, start: number, want: string, except = "") {
 
 const view = (b: Booking, s: Settings) => {
   const c = s.coaches.find((x) => x.id === b.coach);
-  return { start: b.starts_at, end: b.ends_at, status: b.status === "booked" && Date.parse(b.ends_at) < Date.now() ? "past" : b.status, coach: b.coach, coachName: c?.name || "your coach", name: firstName(b.name), phone: b.phone, tz: b.tz, method: s.method, link: s.method === "video" ? c?.link || "" : "", confirmed: !!b.confirmed, token: b.token };
+  return { start: b.starts_at, end: b.ends_at, status: b.status === "booked" && Date.parse(b.ends_at) < Date.now() ? "past" : b.status, name: firstName(b.name), phone: b.phone, tz: b.tz, method: s.method, link: s.method === "video" ? c?.link || "" : "", confirmed: !!b.confirmed, token: b.token };
 };
 async function byToken(t: unknown) {
   const b = /^[0-9a-f]{48}$/.test(String(t)) ? ok(await admin.from("call_bookings").select("*").eq("token", String(t)).maybeSingle()) as Booking | null : null;
@@ -202,10 +202,10 @@ Deno.serve(async (req) => {
 
     if (action === "slots") {
       const mine = q.token ? await byToken(q.token) : null;
-      const coaches = s.coaches.filter((c) => c.on).map((c) => ({ id: c.id, name: c.name }));
-      if (!s.on || !coaches.length) return json({ ok: true, open: false });
+      const anyone = s.coaches.some((c) => c.on);
+      if (!s.on || !anyone) return json({ ok: true, open: false });
       const { times } = await free(s, 5 * MIN, mine?.id);
-      return json({ ok: true, open: true, coaches, length: s.length, method: s.method, times: times.filter(([t]) => !mine || t !== Date.parse(mine.starts_at)) });
+      return json({ ok: true, open: true, length: s.length, method: s.method, times: times.filter(([t]) => !mine || t !== Date.parse(mine.starts_at)).map(([t]) => [t]) });
     }
 
     if (action === "book") {
@@ -284,7 +284,7 @@ async function coachAction(req: Request, action: string, q: Record<string, unkno
     return { ok: true, busy: busy.length };
   }
   if (action === "coach_samples") { // every message, to the coach who pressed the button and nobody else
-    const c = s.coaches[0] || { id: "alex", name: "Alex", email: me, on: true, hours: {}, off: [] };
+    const c = s.coaches.find((x) => x.on) || { id: "alex", name: "Alex", email: me, on: true, hours: {}, off: [] };
     const start = at(new Date(Date.now() + DAY).toLocaleDateString("en-CA", { timeZone: HOME }), "17:30");
     const b: Booking = { id: crypto.randomUUID(), token: "0".repeat(48), coach: c.id, starts_at: new Date(start).toISOString(), ends_at: new Date(start + s.length * MIN).toISOString(), status: "booked", name: "Sam", email: me, phone: "0400 000 000", tz: HOME, stage: "finished", note: null, source: null, confirmed: null, seq: 0, created_at: "", updated_at: "" };
     for (const k of ["booked", "day", "hour", "moved", "cancelled", "coach_cancelled", "no_show"] as Kind[]) {
