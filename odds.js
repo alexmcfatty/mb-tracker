@@ -59,9 +59,12 @@ function direct(line,weights,at){
 // on one line says what it is on the next, because how far results spread around the average is known for each kind of bet. Measured on Kalshi's
 // prices before games and the results, November 2026 to January 2027, 40,000 pairs of lines: within 1.2 to 2 points in later games it was not
 // fitted on. [a, b, safe, reach]: variance = a x average^b. reach is how far it goes, as a share of the line. safe is how far off it can be, and it is taken off both sides, so an edge has to be bigger
-// than the doubt. {sd}: a game total or an NBA line, which spread like a bell. NFL lines are left out: wins by 3 and 7 are too common.
+// than the doubt. {sd}: a game total or a handicap, which spread like a bell.
+// How often an NFL game is won by 0, 1, 2, 3... points against a smooth bell: 3, 7, 10 and 14 stand out. 3,000 games since 2015, and then within
+// 1.4 points of Kalshi's own lines in 91 games it was not fitted on.
+const NFL_WIN=[.07,.4,.42,1.37,.44,.42,.7,.91,.48,.18,.59,.27,.26,.31,.84,.29,.45,.82,.57,.31,.64,.82,.47,.67,1.06,.79,.74,.69];
 const CARRY={nba:{player_points:[4.034,.878,.02],player_assists:[1.156,1.026,.013],player_rebounds:[1.099,1.114,.015],player_made_threes:[1.174,.974,.012],player_points_rebounds_assists:[4.878,.807,.02],totals:{sd:17.36,safe:.01},spreads:{sd:12.62,safe:.015}},
-  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014}}};
+  nfl:{player_receptions:[1.224,.992,.013],player_rushing_yards:[10.993,1.128,.018,.5],player_receiving_yards:[14.747,1.127,.022,.5],player_passing_yards:[1.532,1.484,.03,.5],totals:{sd:12.68,safe:.014},spreads:{sd:11,safe:.016,reach:10,w:NFL_WIN}}};
 // Points + rebounds + assists and the like have no sharp price at all, but each part does. The averages add up, and the parts move together a little
 // (LINK). On 3,046 Kalshi lines of later games this came within 1.7 points, as close as the sums above.
 const LINK=.15,COMBO={nba:{player_points_assists:['player_points','player_assists'],player_points_rebounds:['player_points','player_rebounds'],player_rebounds_assists:['player_rebounds','player_assists'],player_points_rebounds_assists:['player_points','player_rebounds','player_assists']}},COMBO_SAFE=.02;
@@ -79,17 +82,27 @@ function betaInc(a,b,x){ // the share of a beta curve below x
 const moreThan=(k,mu,c)=>{const v=Math.max(c[0]*mu**c[1],mu*1.0005),p=mu/v;return 1-betaInc(mu*p/(1-p),Math.floor(k)+1,p)};
 const AVG=new Map(); // one sharp line is asked about for every other line of that player
 function averageFor(k,p,c){const id=k+'|'+p+'|'+c[0],h=AVG.get(id);if(h)return h;let lo=-3,hi=6.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(moreThan(k,Math.exp(m),c)<p)lo=m;else hi=m}const r=Math.exp((lo+hi)/2);if(AVG.size>4000)AVG.clear();AVG.set(id,r);return r}
-function carry(k0,p0,k1,c){return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
+// the chance of winning by more than L when the average is mu. Landing on L gives the money back, so it doesn't count
+function winBy(L,mu,c){let a=0,b=0;for(let m=-60;m<=60;m++){const q=Math.exp(-((m-mu)**2)/2/c.sd/c.sd)*(c.w[Math.abs(m)]||1);if(m>L)a+=q;else if(m<L)b+=q}return a/(a+b)}
+function carry(k0,p0,k1,c){if(c.w){const id=k0+'|'+p0+'|w';let m=AVG.get(id);if(m==null){let lo=-40,hi=40;for(let i=0;i<24;i++){m=(lo+hi)/2;if(winBy(k0,m,c)<p0)lo=m;else hi=m}AVG.set(id,m)}return winBy(k1,m,c)}return c.sd?Phi(zOf(p0)-(k1-k0)/c.sd):moreThan(k1,averageFor(k0,p0,c),c)}
 const spread=(mu,c)=>Math.max(c[0]*mu**c[1],mu*1.0005);
 function comboOver(k,mus,cs){const v=mus.map((m,i)=>spread(m,cs[i])),mu=mus.reduce((a,x)=>a+x,0);let t=v.reduce((a,x)=>a+x,0);for(let i=0;i<v.length;i++)for(let j=0;j<i;j++)t+=2*LINK*Math.sqrt(v[i]*v[j]);return moreThan(k,mu,[t/mu,1])}
+// the line a fair price came from, as this team would say it: -3.5 for one side is +3.5 for the other
+const fromOf=(l,mk,g,sd)=>mk!=='spreads'?l:(l=>(l>0?'+':'')+l)(sd.name===g.away?0-l:l);
 const safeOf=c=>c.sd?c.safe:c[2];
 const PARTS=new WeakMap(),meanM=new WeakMap();
+// the sharp lines of one bet that a price can be moved from, worked out once for each set of prices
+const sharpM=new WeakMap();
+function sharpLines(lines,up,whole,weights,key,at){
+  const had=sharpM.get(lines);if(had&&had.key===key)return had.r;const r=[];
+  for(const l of lines){if(l.sides.length!==2||!whole&&l.line%1===0)continue;const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name===up)];if(p>=.25&&p<=.75)r.push({l,b,p})}
+  sharpM.set(lines,{key,r});return r;
+}
 // a player's average for one stat, from the sharp line closest to even
 function meanOf(lines,c,weights,key,at){
   const had=meanM.get(lines);if(had&&had.key===key)return had.r;let a=null;
-  for(const l of lines){if(l.sides.length!==2||l.line%1===0)continue;const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name==='Over')];
-    if(p>=.25&&p<=.75&&(!a||(Math.abs(p-.5)-Math.abs(a.p-.5)||l.line-a.l.line)<0))a={l,p,used:b.used}}
-  const r=a?{mu:averageFor(a.l.line,a.p,c),l:a.l,used:a.used}:null;meanM.set(lines,{key,r});return r;
+  for(const x of sharpLines(lines,'Over',false,weights,key,at))if(!a||(Math.abs(x.p-.5)-Math.abs(a.p-.5)||x.l.line-a.l.line)<0)a=x;
+  const r=a?{mu:averageFor(a.l.line,a.p,c),l:a.l,used:a.b.used}:null;meanM.set(lines,{key,r});return r;
 }
 function added(ln,weights,key,at){
   const k=PARTS.get(ln);if(!k||ln.line%1===0||!/^(Over|Under)$/.test(ln.sides[0].name))return null;
@@ -100,14 +113,13 @@ function added(ln,weights,key,at){
 const carriedM=new WeakMap();
 function carried(ln,weights,at){
   if(!KIN.has(ln)&&!PARTS.has(ln))return null;const key=at+JSON.stringify(weights),had=carriedM.get(ln);if(had&&had.key===key)return had.r;
-  const r=moved(ln,weights,at)||added(ln,weights,key,at);carriedM.set(ln,{key,r});return r;
+  const r=moved(ln,weights,key,at)||added(ln,weights,key,at);carriedM.set(ln,{key,r});return r;
 }
 // up: the side that gets less likely as the line goes up. For a handicap the line is the home team's, so that is the away team
-function moved(ln,weights,at){
+function moved(ln,weights,key,at){
   const k=KIN.get(ln);if(!k||k.up==='Over'&&!/^(Over|Under)$/.test(ln.sides[0].name)||!k.c.sd&&ln.line%1===0)return null;
-  let a=null;for(const l of k.lines){if(l===ln||l.sides.length!==2||!k.c.sd&&l.line%1===0||a&&(Math.abs(l.line-ln.line)-Math.abs(a.l.line-ln.line)||l.line-a.l.line)>=0)continue;
-    const b=direct(l,weights,at);if(!b)continue;const p=b.probs[l.sides.findIndex(x=>x.name===k.up)];if(p>=.25&&p<=.75)a={l,b,p}}
-  let r=null;if(a&&(k.c.sd?Math.abs(a.l.line-ln.line)<=k.c.sd:Math.abs(a.l.line-ln.line)<=Math.max(1,a.l.line*(k.c[3]||1)))){
+  const far=x=>Math.abs(x.l.line-ln.line);let a=null;for(const x of sharpLines(k.lines,k.up,!!k.c.sd,weights,key,at))if(x.l!==ln&&(!a||(far(x)-far(a)||x.l.line-a.l.line)<0))a=x;
+  let r=null;if(a&&(k.c.sd?Math.abs(a.l.line-ln.line)<=(k.c.reach||k.c.sd):Math.abs(a.l.line-ln.line)<=Math.max(1,a.l.line*(k.c[3]||1)))){
     const q=carry(a.l.line,a.p,ln.line,k.c),s=safeOf(k.c);if(q>=.1&&q<=.95)r={probs:ln.sides.map(x=>Math.max(.001,(x.name===k.up?q:1-q)-s)),used:a.b.used,from:a.l}}
   return r;
 }
@@ -831,7 +843,7 @@ root.startOdds=function(el,host){
     const pp=mk==='players'?ps[gid]:mk==='more'?hs[gid]:null,ls_=mk==='more'?pp&&pp.d&&pp.d[st]:pp?pp.d&&pp.d[st]&&pp.d[st][player]:g.markets[mk];
     const ln=(ls_||[]).find(l=>String(l.line==null?'':l.line)===line),i=ln?ln.sides.findIndex(x=>x.name===name):-1;if(i<0)return null;
     const t=pp?pp.at:t0,f=fairOf(ln,i,fo(),t);
-    return{id,g,mk,ln,i,side:ln.sides[i],at:t,prob:f&&f.p,used:f&&f.used,rough:f&&f.rough,sharp:f&&f.sharp,crowd:f&&f.crowd,...(f&&!f.rough?(m=>({money:m,low:lowMoney(m,mk),few:!f.n,thin:+!f.n+ +lowMoney(m,mk)+ +!!f.from}))(moneyOf(f.from||ln,f.used)):{thin:0}),from:f&&f.from?f.from.line:null,far:far(g),group:groupOf(mk,{player,stat:st}),...(pp?{stat:st,player}:{})};
+    return{id,g,mk,ln,i,side:ln.sides[i],at:t,prob:f&&f.p,used:f&&f.used,rough:f&&f.rough,sharp:f&&f.sharp,crowd:f&&f.crowd,...(f&&!f.rough?(m=>({money:m,low:lowMoney(m,mk),few:!f.n,thin:+!f.n+ +lowMoney(m,mk)+ +!!f.from}))(moneyOf(f.from||ln,f.used)):{thin:0}),from:f&&f.from?fromOf(f.from.line,mk,g,ln.sides[i]):null,far:far(g),group:groupOf(mk,{player,stat:st}),...(pp?{stat:st,player}:{})};
   }
   const legId=(g,mk,ln,x,st,player)=>[g.id,mk,st||'',player||'',ln.line,x.name].join('|');
 
@@ -1441,10 +1453,12 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
         const id=legId(it.g,it.mk,ln,sd,it.stat,it.player),h=top.get(id);if(h){h.more++;if(h.e>=e)continue}
         const agree=sharpsFor(ln,i,x.p,it.at);if(agree.length<r.agree)continue;const few=!crowdOf(ln,it.at),money=moneyOf(bm.from||ln,bm.used),low=lowMoney(money,it.mk);
         const o2=Object.keys(sd.prices).filter(y=>y!==b&&!SHARP[y]&&!stale(sd.prices[y],it.at)).map(y=>sd.prices[y].p);
-        top.set(id,{id,g:it.g,mk:it.mk,stat:it.stat,player:it.player,ln,side:sd,book:b,p:x.p,e,prob:pr,fair:1/pr,sharp:1/bm.probs[i],crowd:(crowdOf(ln,it.at)||{p:[]}).p[i]||0,few,low,money,from:bm.from?bm.from.line:null,thin:few+low+ +!!bm.from,far:far(it.g),agree,odd:ev(x.p,bm.probs[i])>TOO_GOOD||o2.length>1&&x.p>1.15*Math.max(...o2),more:h?h.more:0})}})}
+        top.set(id,{id,g:it.g,mk:it.mk,stat:it.stat,player:it.player,ln,side:sd,book:b,p:x.p,e,prob:pr,fair:1/pr,sharp:1/bm.probs[i],crowd:(crowdOf(ln,it.at)||{p:[]}).p[i]||0,few,low,money,from:bm.from?fromOf(bm.from.line,it.mk,it.g,sd):null,thin:few+low+ +!!bm.from,far:far(it.g),agree,odd:ev(x.p,bm.probs[i])>TOO_GOOD||o2.length>1&&x.p>1.15*Math.max(...o2),more:h?h.more:0})}})}
     return[...top.values()];
   }
   // everything worth showing right now, by way
+  // what is already bet on: the game, the kind of bet and the player. None of it is offered again, here or in messages
+  let onN=0;const betOn=()=>new Set((placed||[]).filter(x=>Date.parse(x.start)>now()-6*3600000).map(x=>x.id.split('|').slice(0,4).join('|'))),thingOn=c=>[c.g.id,c.mk||c.x&&c.x.mk,c.stat||c.x&&c.x.stat||'',c.player||c.x&&c.x.player||''].join('|');
   function gather(){
     const end=now()+S.hours*3600000,want=plainName(S.q),hit=(...a)=>!want||a.some(t=>plainName(t).includes(want)),its=items().filter(x=>Date.parse(x.g.start)<=end&&(!S.betMk||x.mk===S.betMk)&&hit(x.g.home,x.g.away,x.player)),soonest=(a,b)=>Date.parse(a.g.start)-Date.parse(b.g.start);
     const by=(list,best,sure)=>list.sort(S.sort==='soon'?(a,b)=>soonest(a,b)||best(a,b):S.sort==='likely'&&sure?(a,b)=>sure(b)-sure(a)||best(a,b):best);
@@ -1463,6 +1477,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       middles:by(findMiddles(its,{ok:pairOk,min:-.08,fair:(ln,i,t)=>fairOf(ln,i,{...fo(),raw:1},t)}).filter(c=>c.e>0),(a,b)=>!!a.rough-!!b.rough||(a.e>TOO_GOOD)-(b.e>TOO_GOOD)||b.e-a.e,x=>x.hit),
       turn:by(pairs.filter(c=>c.profit<=0&&c.legs.every(l=>l.p>=1.5)),(a,b)=>b.profit-a.profit)};
     for(const k in out)out[k]=show_(k,out[k]);
+    onN=0;{const on=betOn();if(on.size)for(const k of['value','arbs','lines','middles','turn'])out[k]=out[k].filter(c=>!on.has(thingOn(c))||(onN++,false))}
     for(const k of['arbs','value','middles','turn']){const first=new Map();for(const c of out[k]){const g=groupKey(k,c),h=first.get(g);if(h)h.lines_++;else{c.lines_=0;first.set(g,c)}}out[k]=[...first.values()]}
     return out;
   }
@@ -1472,7 +1487,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const inList=k=>S.list.some(x=>x.key===k),acts=(k,c)=>{const sv=['arbs','value','lines'].includes(k),on=sv&&inList(hideKey(k,c));return`<span class="od-cfb">${sv?`<button type="button" class="od-link" data-act="keep" data-w="${k}" data-v="${esc(hideKey(k,c))}" aria-pressed="${!!on}">${on?'Saved':'Save'}</button>`:''}${hideBtn(k,c)}</span>`};
   // kept on this device so the closing price can be checked later
   function recordBet(l,bk,o,stake=0){const b={stake:+stake||0,id:l.id,eid:l.g.id,sport:l.g.sport,start:l.g.start,book:bk,odds:+o.toFixed(2),name:nameOf(l),keys:[...new Set(l.ln.sides.map(x=>x.ref.market))]};
-    db.get('_placed').then(v=>{placed=[b,...(Array.isArray(v)?v:[]).filter(x=>x.id!==b.id)].slice(0,300);kMemo=null;db.set('_placed',placed)})}
+    db.get('_placed').then(v=>{placed=[b,...(Array.isArray(v)?v:[]).filter(x=>x.id!==b.id)].slice(0,300);kMemo=null;db.set('_placed',placed);tellSoon()})}
   const sent=id=>!!placed&&placed.some(b=>b.id===id);
   // How much to bet. The bank is the tracker's own adjusted bankroll unless a coach types one in. Only value bets with a proper fair price get a Kelly stake.
   let kMemo=null;
@@ -1501,7 +1516,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const keyOf=c=>esc(c.g.id+'|'+(c.stat||'')+'|'+(c.player||''));
   // what the other bookies make of it, when they see it differently from the sharp price or there are too few to ask
   const cutWord=b=>kellyOn()&&b.thin?', '+['','half','quarter','eighth'][b.thin]+' stake':'';
-  const crowdTag=b=>(b.from!=null?`<span class="od-tag">Fair price from ${typeof b.from==='number'?'the '+b.from+' line':'their '+b.from}${cutWord(b)}</span>`:'')+(both(b)&&!b.few&&!b.odd&&b.crowd>=1/b.sharp*.98?'<span class="od-tag g">Other bookies agree</span>':'')+(b.low?`<span class="od-tag">${b.money?'Only US'+whole(b.money)+' behind the fair price':'Money behind the fair price unknown'}${b.from==null?cutWord(b):''}</span>`:'')+(b.few?`<span class="od-tag">Too few bookies to check${b.from==null&&!b.low?cutWord(b):''}</span>`:b.crowd&&b.crowd<1/b.sharp*.98?`<span class="od-tag">Edge cut, other bookies less keen</span>`:'')+(settles(b.g)?`<span class="od-tag">${far(b.g)?'Money tied up until':'Settles'} about ${settles(b.g)}</span>`:far(b.g)?`<span class="od-tag">Money tied up for ${Math.round((Date.parse(b.g.start)-now())/864e5)} days</span>`:'');
+  const crowdTag=b=>(b.from!=null?`<span class="od-tag">Fair price from ${typeof b.from==='number'||/\d/.test(b.from)?'the '+b.from+' line':'their '+b.from}${cutWord(b)}</span>`:'')+(both(b)&&!b.few&&!b.odd&&b.crowd>=1/b.sharp*.98?'<span class="od-tag g">Other bookies agree</span>':'')+(b.low?`<span class="od-tag">${b.money?'Only US'+whole(b.money)+' behind the fair price':'Money behind the fair price unknown'}${b.from==null?cutWord(b):''}</span>`:'')+(b.few?`<span class="od-tag">Too few bookies to check${b.from==null&&!b.low?cutWord(b):''}</span>`:b.crowd&&b.crowd<1/b.sharp*.98?`<span class="od-tag">Edge cut, other bookies less keen</span>`:'')+(settles(b.g)?`<span class="od-tag">${far(b.g)?'Money tied up until':'Settles'} about ${settles(b.g)}</span>`:far(b.g)?`<span class="od-tag">Money tied up for ${Math.round((Date.parse(b.g.start)-now())/864e5)} days</span>`:'');
   const agreeTag=b=>b.agree.length>1?`<span class="od-tag b">${ic('tick')}${b.agree.length+' sharp prices'} agree</span>`:b.agree.length?`<span class="od-tag">1 sharp price</span>`:'';
   // a boosted multi still has the bookie's usual 10 to 20% cut in it, so what is left is only ever a rough range
   const boostTag=x=>{const lo=Math.round(((1+x.b)/1.2-1)*100),hi=Math.round(((1+x.b)/1.1-1)*100),f=v=>(v>0?'+':'')+v+'%';return`<span class="od-tag ${x.b>=BOOST_OK?'g':''}">${lo+hi<=0?'Probably not worth it':lo<0?'Might be worth it':'Worth a look'}: a guess of ${f(lo)} to ${f(hi)}</span>`};
@@ -1527,7 +1542,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   let lookKey='';
   // while players are still coming in, a few games at a time, the list is worked out again every few seconds at most
   let lookAt=0;
-  function look(){const k_=JSON.stringify([arbWant(),S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,Math.floor(now()/30000)]),k=ver+k_;if(found&&(k===lookKey||scan&&lookKey.endsWith(k_)&&performance.now()-lookAt<4000))return;lookKey=k;lookAt=performance.now();found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
+  function look(){const k_=JSON.stringify([arbWant(),S.q,S.sport,wide(),S.book,S.betMk,S.hours,S.minEv,S.maxOdds,S.agree,S.sort,S.preset,S.custom,S.fill,S.off,S.hid,placed&&placed.length,Math.floor(now()/30000)]),k=ver+k_;if(found&&(k===lookKey||scan&&lookKey.endsWith(k_)&&performance.now()-lookAt<4000))return;lookKey=k;lookAt=performance.now();found=gather();foundN=WAYS.reduce((a,[k])=>a+(k==='turn'?0:found[k].length),0)}
   // bet365's regular sport free hits (Sydney days): one tap from Find to the multis for it
   const DAYHIT={1:['nfl','NFL'],2:['nba','NBA']};
   const hitCard=()=>{const d=DAYHIT[new Date(now()).getDay()],b=host.bookies();if(!d||host.demo||b.length&&!b.some(x=>sameBook(x,'bet365')))return'';
@@ -1554,7 +1569,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
       <div class="od-chips od-phone" role="group" aria-label="Ways to make money">${waysNav(g,true)}</div>
       <div class="od-tools"><select class="od-phone" data-sport aria-label="Sport">${canWide()?`<option value="">All sports</option>`:''}${sports.map(([v,t])=>`<option value="${v}"${!wide()&&v===S.sport?' selected':''}>${t}</option>`).join('')}</select><button type="button" class="od-btn od-phone" data-act="sheet" aria-haspopup="dialog">${ic('set')}Filters${on.length?' ('+on.length+')':''}</button>${big?sorts:''}<button type="button" class="od-sq" data-act="refresh" aria-label="Refresh prices"${busy||wideNow?' disabled':''}>${ic('fresh')}</button></div>
       <div class="od-on">${onChips(on)}</div>
-      <p class="od-mut od-when">${wideNow?'Checking '+esc(wideNow)+'…':busy||!data?'Getting odds…':ageText()}</p><div id="od-res">${res}</div>${S.hid.length?`<p class="od-foot">${S.hid.length} hidden. <button type="button" class="od-link" data-act="unhide">Bring back</button></p>`:''}</div></div>`+
+      <p class="od-mut od-when">${wideNow?'Checking '+esc(wideNow)+'…':busy||!data?'Getting odds…':ageText()}</p><div id="od-res">${res}</div>${S.hid.length?`<p class="od-foot">${S.hid.length} hidden. <button type="button" class="od-link" data-act="unhide">Bring back</button></p>`:''}${onN?`<p class="od-foot">${onN} left out, because you already have a bet on ${onN===1?'it':'them'}.</p>`:''}</div></div>`+
       (sheet&&!big?`<dialog class="od-sheet${sheet===true?' new':''}" aria-label="Filters"><div class="od-top" style="margin-bottom:14px"><h2>Filters</h2>${clear}</div>${filterForm(`<div><span>Order</span>${opts('sort',SORTS)}</div>`)}<div class="od-foot2"><button type="button" class="od-btn main" data-act="shut">Show ${S.way?g[S.way].length:foundN}</button></div></dialog>`:'')+((sheet=sheet&&'open'),'');
   }
 
@@ -1565,10 +1580,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
   const perHour=()=>Math.round(S.my.sports.reduce((a,v)=>{const pl=S.my.kinds.includes('players')&&HAS_PLAYERS.has(v);return a+((v==='soccer'||v==='tennis'?6:v==='ncaab'?15:3)+(pl?12:0))*60/S.my.every+(+S.my.hours>24?(v==='soccer'?36:v==='ncaab'?15:6)+(pl?25:0):0)},0));
   const onceCost=()=>S.my.sports.reduce((a,v)=>{const q=pulled[v];return a+(q&&Date.now()-q.t<(pro()?2:REUSE_MIN)*60000?0:v==='soccer'?30:v==='ncaab'?15:v==='tennis'?10:5)+(S.my.kinds.includes('players')&&HAS_PLAYERS.has(v)?(pro()?30:6):0)},0);
   function myList(){
-    const m=S.my,k=JSON.stringify([ver,m,S.preset,S.custom,S.minMoney,S.myGone,host.bookies(),Math.floor(now()/30000)]);if(k===myKey)return myAll;myKey=k;
-    const gone=myGoneKeys(),end=now()+m.hours*3600000,qs=m.sports.map(v=>pulled[v]).filter(Boolean).map(q=>({data:q.d,props:q.props,halves:{}}));
+    const m=S.my,k=JSON.stringify([ver,m,S.preset,S.custom,S.minMoney,S.myGone,placed&&placed.length,host.bookies(),Math.floor(now()/30000)]);if(k===myKey)return myAll;myKey=k;
+    const gone=myGoneKeys(),on=betOn(),end=now()+m.hours*3600000,qs=m.sports.map(v=>pulled[v]).filter(Boolean).map(q=>({data:q.d,props:q.props,halves:{}}));
     const l=valueBets(items(qs).filter(x=>m.kinds.includes(x.mk)&&Date.parse(x.g.start)<=end),{ok:b=>m.who!=='mine'||mine(b),minEv:m.minEv,minOdds:m.minOdds,maxOdds:m.maxOdds,agree:0}).filter(b=>!b.odd).sort((a,b)=>rank(b)-rank(a)),top=new Map();
-    for(const b of l){const g=groupKey('value',b);if(!gone.has(g)&&!top.has(g))top.set(g,b)}
+    for(const b of l){const g=groupKey('value',b);if(!gone.has(g)&&!on.has(thingOn(b))&&!top.has(g))top.set(g,b)}
     return myAll=[...top.values()];
   }
   // the ones to place, best first, each with its stake. Those Kelly would leave alone are only counted
@@ -1935,10 +1950,10 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
         if(need.length){myBusy=mySport(v)+' players';const was=err;await getPlayers(need,v);if(err){myErr=err;err=was}}}
     }}finally{myBusy='';ver++;soft()}
   }
-  const sendRules=on=>({watch:{save:{...S.my,on,kelly:kellyOn()?{bank:Math.round(bank()),frac:frac(),cap:+S.kCap,open:Math.round(host.open?host.open():0)}:null,minMoney:+S.minMoney||0,weights:weights(),books:myBooks()}}});
+  const sendRules=on=>({watch:{save:{...S.my,on,kelly:kellyOn()?{bank:Math.round(bank()),frac:frac(),cap:+S.kCap,open:Math.round(host.open?host.open():0)}:null,minMoney:+S.minMoney||0,weights:weights(),books:myBooks(),have:[...betOn()].slice(-100)}}});
   // the messages are worked out on the server, so it gets the bank again when it has moved
-  function tellBank(){if(!watch||!watch.on||!host.feed||host.demo)return;const a=watch.kelly,b=sendRules(true).watch.save.kelly,far=(x,y)=>Math.abs(x-y)>Math.max(20,b.bank*.01);
-    if(!a!==!b||a&&b&&(a.frac!==b.frac||a.cap!==b.cap||far(a.bank,b.bank)||far(a.open,b.open)))host.feed(sendRules(true)).then(takeWatch).catch(()=>{})}
+  function tellBank(){if(!watch||!watch.on||!host.feed||host.demo)return;const a=watch.kelly,n_=sendRules(true).watch.save,b=n_.kelly,more=n_.have.some(x=>!(watch.have||[]).includes(x)),far=(x,y)=>Math.abs(x-y)>Math.max(20,b.bank*.01);
+    if(more||!a!==!b||a&&b&&(a.frac!==b.frac||a.cap!==b.cap||far(a.bank,b.bank)||far(a.open,b.open)))host.feed(sendRules(true)).then(takeWatch).catch(()=>{})}
   let telling=0;const tellSoon=()=>{clearTimeout(telling);telling=setTimeout(tellBank,1500)};
   const takeWatch=d=>{watch={...(watch||{}),...(d&&d.watch||{})}};
 
