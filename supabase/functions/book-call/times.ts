@@ -5,8 +5,8 @@ export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 export const HOME = "Australia/Sydney";
 
 export type Coach = { id: string; name: string; email: string; on: boolean; hours: Record<string, [string, string][]>; off: string[]; link?: string };
-export type Settings = { on: boolean; length: number; every: number; gap: number; notice: number; ahead: number; perDay: number; method: "phone" | "video"; coaches: Coach[] };
-export const DEFAULTS: Settings = { on: false, length: 20, every: 30, gap: 10, notice: 4, ahead: 14, perDay: 6, method: "phone", coaches: [] };
+export type Settings = { on: boolean; length: number; every: number; gap: number; notice: number; ahead: number; perDay: number; method: "phone" | "video"; texts: boolean; coaches: Coach[] };
+export const DEFAULTS: Settings = { on: false, length: 20, every: 30, gap: 10, notice: 4, ahead: 14, perDay: 6, method: "phone", texts: false, coaches: [] };
 
 const num = (v: unknown, lo: number, hi: number, d: number) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d;
 export function readSettings(v: unknown): Settings {
@@ -14,7 +14,7 @@ export function readSettings(v: unknown): Settings {
   return {
     on: s.on === true, length: num(s.length, 10, 120, d.length), every: num(s.every, 10, 120, d.every), gap: num(s.gap, 0, 120, d.gap),
     notice: num(s.notice, 1, 72, d.notice), ahead: num(s.ahead, 2, 60, d.ahead), perDay: num(s.perDay, 1, 30, d.perDay),
-    method: s.method === "video" ? "video" : "phone",
+    method: s.method === "video" ? "video" : "phone", texts: s.texts === true,
     coaches: (Array.isArray(s.coaches) ? s.coaches : []).filter((c) => c && /^[a-z]{2,20}$/.test(c.id) && c.name && c.email)
       .map((c) => ({ ...c, on: c.on !== false, hours: c.hours || {}, off: Array.isArray(c.off) ? c.off : [] })),
   };

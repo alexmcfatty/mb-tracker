@@ -94,7 +94,7 @@ function details(err){
     <label class="ck"><input type="checkbox" id="over18"${me.over18?' checked':''}>I am 18 or over</label><div class="er" id="over18-e"></div>
     <div class="er" id="err" role="alert" style="margin-top:12px">${esc(err||'')}</div>
     <button class="go" id="sub">Book my call</button>
-    <p class="tiny">You're asking us to ${phone?'call you':'meet you online'} about the free course and our coaching. We'll email you the details and two reminders. See our <a href="/privacy/">Privacy Policy</a>.</p></form>`,2);
+    <p class="tiny">You're asking us to ${phone?'call you':'meet you online'} about the free course and our coaching. We'll email you the details and ${D.texts&&phone?'send two reminders by email and text':'two reminders'}. See our <a href="/privacy/">Privacy Policy</a>.</p></form>`,2);
   const save=()=>{['name','email','phone','note'].forEach(k=>{if($(k))me[k]=$(k).value.trim();});me.stage=($('fm').querySelector('[name=stage]:checked')||{}).value||'';me.over18=$('over18').checked;keep('me',me);};
   $('fm').oninput=e=>{save();const x=$(e.target.id+'-e');if(x){x.textContent='';e.target.removeAttribute('aria-invalid');}};
   $('bk').onclick=()=>{start=null;document.body.classList.remove('step2');Date.now()-loaded>12e4?load():times();};
@@ -138,7 +138,7 @@ function call(just){
     <div class="er" id="err" role="alert" style="margin-top:12px"></div>
     ${live?`${just?'':b.confirmed?'<p class="tiny">You told us you\'ll be there. Thanks!</p>':'<button class="go" id="yes">I\'ll be there</button>'}
       <h3>Save it to your calendar</h3><div class="two"><a class="go alt" style="margin:0" href="${esc(g)}" target="_blank" rel="noopener">Google</a><button class="go alt" style="margin:0" id="ics">Apple or Outlook</button></div>
-      ${just==='new'||just==='moved'?`<h3>What happens next</h3><ul class="next"><li><b>Now</b><span>An email with the details. Can't see it? Check spam.</span></li>${hr>30*36e5?'<li><b>Day before</b><span>A reminder, with one tap to say you\'ll be there.</span></li>':''}${hr>2*36e5?'<li><b>1 hour before</b><span>One last reminder.</span></li>':''}<li><b>${time(b.start)}</b><span>${phone?`We call you. You may not know the number, so please pick up.`:'Open the link and join.'}</span></li></ul>`:''}
+      ${just==='new'||just==='moved'?`<h3>What happens next</h3><ul class="next"><li><b>Now</b><span>An email with the details. Can't see it? Check spam.</span></li>${hr>30*36e5?'<li><b>Day before</b><span>A reminder'+(D.texts&&phone?' by email and text':'')+', with one tap to say you\'ll be there.</span></li>':''}${hr>2*36e5?'<li><b>1 hour before</b><span>One last reminder'+(D.texts&&phone?' by email and text':'')+'.</span></li>':''}<li><b>${time(b.start)}</b><span>${phone?`We call you. You may not know the number, so please pick up.`:'Open the link and join.'}</span></li></ul>`:''}
       <h3>Plans changed?</h3><div class="two"><button class="go alt" style="margin:0" id="mv">Move it</button><button class="go alt" style="margin:0" id="cx">Cancel it</button></div>`
     :`<button class="go" id="again">${s==='cancelled'||s==='no_show'?'Pick another time':'Book another call'}</button>`}`,2);
   if($('yes'))$('yes').onclick=async()=>{$('yes').disabled=true;const r=await api({action:'confirm',token:b.token});if(r.error){$('yes').disabled=false;$('err').textContent=r.error;return;}mine=r.booking;call('yes');};

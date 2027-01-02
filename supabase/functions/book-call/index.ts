@@ -7,11 +7,12 @@
 //   3. A signed-in coach, from the dashboard: coach_status, coach_feed, coach_outcome, coach_cancel, coach_samples.
 //
 // Secrets, all in use already: RESEND_API_KEY, WELCOME_FROM, TELEGRAM_BOT_TOKEN.
+// Text reminders also need CLICKSEND_USER and CLICKSEND_KEY, and "Email and text" picked in the settings. Without them, no texts.
 // Provided automatically: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { at, calendarFile, type Coach, DAY, freeTimes, goodZone, HOME, HOUR, MIN, readCalendar, readSettings, type Settings, type Span } from "./times.ts";
-import { type Booking, coachMail, coachText, firstName, type Kind, type Mail, mailFor, STAGES } from "./messages.ts";
+import { type Booking, coachMail, coachText, firstName, type Kind, type Mail, mailFor, mobile, textFor, STAGES } from "./messages.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -59,12 +60,34 @@ async function email(to: string, m: Mail, ics?: { text: string; method: string }
   if (!r.ok) throw new Error("The email did not send: " + ((await r.json().catch(() => ({})))?.message || r.status));
 }
 const sender = () => { const f = Deno.env.get("WELCOME_FROM") || ""; return f.match(/<([^>]+)>/)?.[1] || f.trim(); };
-async function telegram(text: string) {
-  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+type Tg = Record<string, { chat_id?: number; code?: string }>;
+const tgChats = async () => (ok(await admin.from("coach_settings").select("value").eq("key", "booking_tg").maybeSingle())?.value || {}) as Tg;
+const tgSave = async (v: Tg) => ok(await admin.from("coach_settings").upsert({ key: "booking_tg", value: v, updated_at: new Date().toISOString() }, { onConflict: "key" }));
+async function tg(method: string, body: unknown = {}) {
+  const r = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_BOT_TOKEN")}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`telegram ${method}: ${j.description || r.status}`);
+  return j.result;
+}
+// To the coach taking the call, and to the main alerts chat unless call alerts are off there
+async function telegram(text: string, coach: string, onlyCoach = false) {
+  if (!Deno.env.get("TELEGRAM_BOT_TOKEN")) return;
   const v = ok(await admin.from("coach_settings").select("value").eq("key", "alerts").maybeSingle())?.value as { chat_id?: number; on?: Record<string, boolean> } | undefined;
-  if (!token || !v?.chat_id || v.on?.calls === false) return;
-  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: v.chat_id, text: text.slice(0, 3900), disable_web_page_preview: true }) });
-  if (!r.ok) console.error("telegram: " + r.status);
+  const to = new Set([(await tgChats())[coach]?.chat_id, onlyCoach || v?.on?.calls === false ? 0 : v?.chat_id].filter(Boolean));
+  await Promise.all([...to].map((chat_id) => quietly("telegram", () => tg("sendMessage", { chat_id, text: text.slice(0, 3900), disable_web_page_preview: true }))));
+}
+const canText = () => !!(Deno.env.get("CLICKSEND_USER") && Deno.env.get("CLICKSEND_KEY"));
+async function sms(to: string, body: string) {
+  const r = await fetch("https://rest.clicksend.com/v3/sms/send", { method: "POST", signal: AbortSignal.timeout(15000),
+    headers: { Authorization: "Basic " + btoa(`${Deno.env.get("CLICKSEND_USER")}:${Deno.env.get("CLICKSEND_KEY")}`), "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ to, body, source: "profitlab" }] }) });
+  const status = (await r.json().catch(() => ({})))?.data?.messages?.[0]?.status;
+  if (!r.ok || status === "INSUFFICIENT_CREDIT") throw new Error("The text did not send: " + (status || r.status));
+  if (status !== "SUCCESS") console.error("text refused: " + status); // a bad number, so trying again won't help
+}
+// A text on top of the email, never instead of it
+async function text(kind: "day" | "hour" | "coach_cancelled", b: Booking, s: Settings) {
+  const to = mobile(b.phone);
+  return s.texts && canText() && to ? await once(b, kind + ":text", () => sms(to, textFor(kind, b, s, Date.now()))) : false;
 }
 const quietly = async (what: string, f: () => Promise<unknown>) => { try { await f(); return true; } catch (e) { console.error(what + ": " + (e as Error).message); return false; } };
 
@@ -92,7 +115,7 @@ async function tell(kind: "booked" | "moved" | "cancelled", b: Booking, c: Coach
   const sent = await once(b, `${kind}:${b.seq}`, () => email(b.email, mailFor(kind, b, c, s, Date.now()), kind === "cancelled" ? undefined : ics(b, c, s, "PUBLISH")));
   await Promise.all([
     quietly("coach email", () => email(c.email, coachMail(kind, b, c), ics(b, c, s, kind === "cancelled" ? "CANCEL" : "REQUEST"))),
-    quietly("telegram", () => telegram(coachText(kind, b, c) + (sent ? "" : "\n⚠️ Their email did not send."))),
+    quietly("telegram", () => telegram(coachText(kind, b, c) + (sent ? "" : "\n⚠️ Their email did not send."), c.id)),
   ]);
   return sent;
 }
@@ -183,10 +206,10 @@ async function remind() {
     // When this time was last told to them: booking it, or moving to it. No day-before reminder straight after that.
     const notice = Date.parse(b.starts_at) - Date.parse(b.confirmed ? b.created_at : b.updated_at);
     const mail = (kind: Kind) => () => email(b.email, mailFor(kind, b, c, s, now));
-    if (!b.confirmed && left > 3 * HOUR && notice > 30 * HOUR) await go("day", mail("day"));
-    if (left > 5 * MIN && left <= 65 * MIN && notice > 2 * HOUR) await go("hour", mail("hour"));
-    if (left > 0 && left <= 16 * MIN) await go("soon", () => telegram(coachText("soon", b, c)));
-    if (Date.parse(b.ends_at) < now - 30 * MIN) await go("after", () => telegram(coachText("after", b, c)));
+    if (!b.confirmed && left > 3 * HOUR && notice > 30 * HOUR) { await go("day", mail("day")); if (!had.has(b.id + "day:text" + Date.parse(b.starts_at)) && await text("day", b, s)) n++; }
+    if (left > 5 * MIN && left <= 65 * MIN && notice > 2 * HOUR) { await go("hour", mail("hour")); if (!had.has(b.id + "hour:text" + Date.parse(b.starts_at)) && await text("hour", b, s)) n++; }
+    if (left > 0 && left <= 16 * MIN) await go("soon", () => telegram(coachText("soon", b, c), c.id));
+    if (Date.parse(b.ends_at) < now - 30 * MIN) await go("after", () => telegram(coachText("after", b, c), c.id));
   }
   return n;
 }
@@ -205,7 +228,7 @@ Deno.serve(async (req) => {
       const anyone = s.coaches.some((c) => c.on);
       if (!s.on || !anyone) return json({ ok: true, open: false });
       const { times } = await free(s, 5 * MIN, mine?.id);
-      return json({ ok: true, open: true, length: s.length, method: s.method, times: times.filter(([t]) => !mine || t !== Date.parse(mine.starts_at)).map(([t]) => [t]) });
+      return json({ ok: true, open: true, length: s.length, method: s.method, texts: s.texts && canText(), times: times.filter(([t]) => !mine || t !== Date.parse(mine.starts_at)).map(([t]) => [t]) });
     }
 
     if (action === "book") {
@@ -271,7 +294,8 @@ async function coachAction(req: Request, action: string, q: Record<string, unkno
   const s = await settings();
   if (action === "coach_status") {
     const feeds = ok(await admin.from("call_feeds").select("coach,fetched_at,error,busy")) as { coach: string; fetched_at: string; error: string | null; busy: Span[] }[];
-    return { ok: true, feeds: feeds.map((f) => ({ coach: f.coach, fetched_at: f.fetched_at, error: f.error, busy: f.busy.length })) };
+    const t = await tgChats();
+    return { ok: true, texts: canText(), telegram: Object.keys(t).filter((k) => t[k].chat_id), feeds: feeds.map((f) => ({ coach: f.coach, fetched_at: f.fetched_at, error: f.error, busy: f.busy.length })) };
   }
   if (action === "coach_feed") {
     const c = s.coaches.find((x) => x.id === q.coach), url = clean(q.url, 600).replace(/^webcal:/, "https:");
@@ -282,6 +306,26 @@ async function coachAction(req: Request, action: string, q: Record<string, unkno
     try { busy = await readFeed(url, c, s); } catch (e) { throw new Oops("Couldn't read that calendar. " + (e as Error).message); }
     ok(await admin.from("call_feeds").upsert({ coach: c.id, url, busy, fetched_at: new Date().toISOString(), error: null }, { onConflict: "coach" }));
     return { ok: true, busy: busy.length };
+  }
+  // Connecting a coach's own Telegram: they open a one-off link to the bot and press Start, which sends the bot their code
+  if (action === "coach_tg") {
+    const c = s.coaches.find((x) => x.id === q.coach), t = await tgChats();
+    if (!c) throw new Oops("Save your hours first");
+    if (!Deno.env.get("TELEGRAM_BOT_TOKEN")) throw new Oops("Set up Telegram under Phone alerts first");
+    if (q.step === "off") { delete t[c.id]; await tgSave(t); return { ok: true }; }
+    if (q.step === "link") {
+      const code = crypto.randomUUID().replace(/-/g, "");
+      const bot = await tg("getMe");
+      await tgSave({ ...t, [c.id]: { ...t[c.id], code } });
+      return { ok: true, link: `https://t.me/${bot.username}?start=${code}` };
+    }
+    const code = t[c.id]?.code;
+    const seen = (await tg("getUpdates")) as { message?: { text?: string; chat: { id: number; type: string } } }[];
+    const hit = code && seen.find((m) => m.message?.chat.type === "private" && m.message.text === "/start " + code);
+    if (!hit) throw new Oops(`Not yet. ${c.name} needs to open the link and press Start first.`);
+    await tgSave({ ...t, [c.id]: { chat_id: hit.message!.chat.id } });
+    await quietly("telegram", () => tg("sendMessage", { chat_id: hit.message!.chat.id, text: `✅ Connected. ${c.name}, your call bookings and a nudge before each call will show up here.` }));
+    return { ok: true, connected: true };
   }
   if (action === "coach_samples") { // every message, to the coach who pressed the button and nobody else
     const c = s.coaches.find((x) => x.on) || { id: "alex", name: "Alex", email: me, on: true, hours: {}, off: [] };
@@ -300,7 +344,7 @@ async function coachAction(req: Request, action: string, q: Record<string, unkno
     if (b.status !== "booked") throw new Oops("That call isn't open any more");
     const x = await change(b, { status: "cancelled", seq: b.seq + 1 });
     const sent = await once(x, "coach_cancelled", () => email(b.email, mailFor("coach_cancelled", x, c, s, Date.now(), clean(q.reason, 200))));
-    await quietly("coach email", () => email(c.email, coachMail("cancelled", x, c), ics(x, c, s, "CANCEL")));
+    await Promise.all([text("coach_cancelled", x, s), telegram(coachText("cancelled", x, c), c.id, true), quietly("coach email", () => email(c.email, coachMail("cancelled", x, c), ics(x, c, s, "CANCEL")))]);
     return { ok: true, emailed: sent };
   }
   if (action === "coach_outcome") {

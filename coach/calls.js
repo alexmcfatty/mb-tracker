@@ -1,7 +1,7 @@
 // Calls for the coach dashboard, under Leads: who has booked, how each call went, and the booking page's settings.
 // Loaded after the main script in coach/index.html and uses its helpers (supa, toast, ask, escL, saveEmpire, _user).
 // Table: supabase/call_booking.sql. Anything that emails someone goes through the book-call function.
-let _calls=[],_callsReady=false,_callSet=null,_callFeeds=[],_bs=null;
+let _calls=[],_callsReady=false,_callSet=null,_callFeeds=[],_callTg=[],_callTexts=null,_bs=null;
 const CALL_STAGE={new:'New to matched betting',course:'Doing the free course',finished:'Finished the free course',own:'Already doing it'};
 const callF=(t,o)=>new Date(t).toLocaleString('en-AU',{timeZone:'Australia/Sydney',...o});
 const callTime=t=>callF(t,{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
@@ -65,10 +65,10 @@ const BS_DAYS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6',
 const BS_TIMES=Array.from({length:35},(_,i)=>{const m=360+i*30,h=Math.floor(m/60);return[String(h).padStart(2,'0')+':'+(m%60?'30':'00'),(h%12||12)+(m%60?':30':'')+(h<12?' am':' pm')];});
 const bsTimes=v=>BS_TIMES.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
 async function openBookSet(){
-  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:false,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:true,hours:{},off:[]}]};
+  const d={on:false,length:20,every:30,gap:10,notice:4,ahead:14,perDay:6,method:'phone',texts:false,coaches:[{id:'alex',name:'Alex',email:_user&&_user.email||'',on:false,hours:{},off:[]},{id:'lenny',name:'Lenny',email:'',on:true,hours:{},off:[]}]};
   _bs=JSON.parse(JSON.stringify({...d,...(_callSet||{})}));
   _callFeeds=[];drawBookSet();document.getElementById('bookmodal').classList.add('open');formOpened('bookmodal');
-  const r=await bookCall({action:'coach_status'});if(!r.error&&_bs){_callFeeds=r.feeds||[];_bs.coaches.forEach((c,i)=>drawFeed(i));}
+  const r=await bookCall({action:'coach_status'});if(!r.error&&_bs){_callFeeds=r.feeds||[];_callTg=r.telegram||[];_callTexts=!!r.texts;_bs.coaches.forEach((c,i)=>{drawFeed(i);drawTg(i);});drawTexts();}
 }
 async function leaveBookSet(){if(await formLeaveOk('bookmodal')){document.getElementById('bookmodal').classList.remove('open');_bs=null;}}
 function drawFeed(i){
@@ -87,13 +87,14 @@ function drawBookSet(){
       <div class="lgrid2"><div><label for="bs-em-${i}">Email for bookings</label><input type="email" id="bs-em-${i}" value="${escL(c.email)}"></div><div class="bs-v"><label for="bs-li-${i}">Video call link</label><input type="url" id="bs-li-${i}" value="${escL(c.link||'')}" placeholder="https://meet.google.com/..."></div></div>
       <div class="bs-sub">Hours, Sydney time</div>${BS_DAYS.map(([d,l])=>{const h=(c.hours[d]||[])[0];return `<div class="bs-d"><label><input type="checkbox" id="bs-${i}-${d}" ${h?'checked':''} onchange="bsDay(${i},'${d}')"> ${l}</label><div id="bs-r-${i}-${d}" style="display:contents">${bsRange(i,d,h)}</div></div>`;}).join('')}
       <div class="bs-sub">Days off</div><div class="bs-offs" id="bs-offs-${i}"></div><div class="bs-add"><input type="date" id="bs-off-${i}" min="${todayISO()}" aria-label="Day off"><button class="btn btn-s btn-sm" onclick="bsOff(${i})">Add</button></div>
-      <div class="bs-sub">${escL(c.name)}'s own calendar</div><div id="bs-feed-${i}"></div></div></div>`).join('')}
-    <div class="lgrid2">${sel('method','How you talk',s.method,[['phone','We call them'],['video','Video call']])}${sel('length','Call length',s.length,[15,20,30,45,60].map(n=>[n,n+' minutes']))}${sel('gap','Break between calls',s.gap,[0,5,10,15,30].map(n=>[n,n?n+' minutes':'None']))}${sel('every','Times start every',s.every,[15,20,30,60].map(n=>[n,n+' minutes']))}${sel('notice','Least notice',s.notice,[1,2,4,12,24,48].map(n=>[n,n+(n>1?' hours':' hour')]))}${sel('ahead','How far ahead',s.ahead,[[7,'1 week'],[14,'2 weeks'],[21,'3 weeks'],[28,'4 weeks']])}${sel('perDay','Most calls a day',s.perDay,[1,2,3,4,5,6,8,10].map(n=>[n,n]))}</div>`;
-  s.coaches.forEach((c,i)=>{drawOffs(i);drawFeed(i);});
+      <div class="bs-sub">${escL(c.name)}'s own calendar</div><div id="bs-feed-${i}"></div>
+      <div class="bs-sub">${escL(c.name)}'s Telegram</div><div id="bs-tg-${i}"></div></div></div>`).join('')}
+    <div class="lgrid2">${sel('method','How you talk',s.method,[['phone','We call them'],['video','Video call']])}${sel('length','Call length',s.length,[15,20,30,45,60].map(n=>[n,n+' minutes']))}${sel('gap','Break between calls',s.gap,[0,5,10,15,30].map(n=>[n,n?n+' minutes':'None']))}${sel('every','Times start every',s.every,[15,20,30,60].map(n=>[n,n+' minutes']))}${sel('notice','Least notice',s.notice,[1,2,4,12,24,48].map(n=>[n,n+(n>1?' hours':' hour')]))}${sel('ahead','How far ahead',s.ahead,[[7,'1 week'],[14,'2 weeks'],[21,'3 weeks'],[28,'4 weeks']])}${sel('perDay','Most calls a day',s.perDay,[1,2,3,4,5,6,8,10].map(n=>[n,n]))}${sel('texts','Reminders go by',s.texts?'1':'',[['','Email'],['1','Email and text']])}</div><div class="cl-i" id="bs-texts-n" style="margin-top:8px"></div>`;
+  s.coaches.forEach((c,i)=>{drawOffs(i);drawFeed(i);drawTg(i);});document.getElementById('bs-texts').onchange=drawTexts;drawTexts();
   const m=document.getElementById('bs-method'),v=()=>document.querySelectorAll('.bs-v').forEach(e=>e.style.display=m.value==='video'?'':'none');m.onchange=v;v();
 }
 function readBookSet(){
-  const $=id=>document.getElementById(id),s={..._bs,on:$('bs-live').checked,method:$('bs-method').value};
+  const $=id=>document.getElementById(id),s={..._bs,on:$('bs-live').checked,method:$('bs-method').value,texts:$('bs-texts').value==='1'};
   ['length','gap','every','notice','ahead','perDay'].forEach(k=>s[k]=Number($('bs-'+k).value));
   s.coaches=_bs.coaches.map((c,i)=>{
     const hours={};for(const[d,l]of BS_DAYS)if($(`bs-${i}-${d}`).checked){const a=$(`bs-a-${i}-${d}`).value,b=$(`bs-b-${i}-${d}`).value;if(a>=b)throw new Error(`${c.name}, ${l}: the finish needs to be after the start`);hours[d]=[[a,b],...(c.hours[d]||[]).slice(1)];}
@@ -114,6 +115,24 @@ async function saveBookSet(quiet){
   _callSet=s;_bs=JSON.parse(JSON.stringify(s));renderCalls();formOpened('bookmodal');
   if(quiet!==true){document.getElementById('bookmodal').classList.remove('open');toast(s.on?'Saved. Your booking page is on.':'Saved. Your booking page is off.','ok');}
   return true;
+}
+function drawTexts(){
+  const on=document.getElementById('bs-texts').value==='1';
+  document.getElementById('bs-texts-n').textContent=!on?'':_callTexts===false?"Texts aren't connected yet, so reminders still go by email only.":'About 8 cents a text, two for each call, to Australian mobiles.';
+}
+function drawTg(i,link){
+  const c=_bs.coaches[i],el=document.getElementById('bs-tg-'+i);if(!el)return;
+  el.innerHTML=_callTg.includes(c.id)?`<div class="cl-i" style="margin-bottom:8px"><span class="cl-c g">Connected</span> ${escL(c.name)} gets call alerts.</div><button class="btn btn-s btn-sm" onclick="tgStep(${i},'off')">Disconnect</button>`
+    :link?`<div class="cl-i" style="margin-bottom:8px">Send this link to ${escL(c.name)}. They open it on their phone and press <b style="margin:0">Start</b>. Then press Check.</div><div class="bs-add"><input type="text" readonly value="${escL(link)}" onclick="this.select()" aria-label="Link for ${escL(c.name)}"><button class="btn btn-s btn-sm" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).then(()=>toast('Link copied','ok'))">Copy</button><button class="btn btn-p btn-sm" onclick="tgStep(${i},'check')">Check</button></div>`
+    :`<div class="cl-i" style="margin-bottom:8px">New bookings, changes and a nudge 15 minutes before each call.</div><button class="btn btn-s btn-sm" onclick="tgStep(${i},'link')">Connect ${escL(c.name)}</button>`;
+}
+async function tgStep(i,step){
+  if(step==='link'&&!await saveBookSet(true))return;
+  const id=_bs.coaches[i].id,r=await bookCall({action:'coach_tg',coach:id,step});
+  if(r.error){toast(r.error,'err');return;}
+  if(step==='check'){_callTg.push(id);toast('Connected','ok');}
+  if(step==='off')_callTg=_callTg.filter(x=>x!==id);
+  drawTg(i,r.link);formOpened('bookmodal');
 }
 async function saveFeed(i,off){
   const url=off?'':document.getElementById('bs-url-'+i).value.trim();if(!off&&!url){toast('Paste the address first','err');return;}

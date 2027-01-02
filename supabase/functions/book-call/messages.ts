@@ -64,6 +64,16 @@ export function mailFor(kind: Kind, b: Booking, c: Coach, s: Settings, now: numb
   }
 }
 
+// Texts: short and plain, because one fancy character (or going past 160) doubles what each one costs. Never anything the person typed.
+export const mobile = (v: string | null) => { const d = (v || "").replace(/[^\d+]/g, "").replace(/^(\+?61|0061)0?/, "0"); return /^04\d{8}$/.test(d) ? "+61" + d.slice(1) : null; };
+export function textFor(kind: "day" | "hour" | "coach_cancelled", b: Booking, s: Settings, now: number) {
+  const start = Date.parse(b.starts_at), w = when(start, b.tz), mine = `${SITE}#t=${b.token}`, near = (a: number) => new Date(a).toLocaleDateString("en-CA", { timeZone: b.tz });
+  const t = w.time.replace(/\s/g, " "), d = near(start) === near(now) ? "today" : "tomorrow";
+  return kind === "day" ? `ProfitLab: your call is ${d} at ${t}. Coming? ${mine}&yes=1`
+    : kind === "hour" ? `ProfitLab: ${s.method === "phone" ? "we'll call you" : "your call is"} at ${t}. Change it: ${mine}`
+    : `ProfitLab: sorry, we have to cancel your ${t} call. Pick a new time: ${SITE}`;
+}
+
 // To the coach. Names and notes are whatever the person typed, so everything is escaped.
 export function coachMail(kind: "booked" | "moved" | "cancelled", b: Booking, c: Coach): Mail {
   const w = when(Date.parse(b.starts_at), "Australia/Sydney");
