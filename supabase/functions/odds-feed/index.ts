@@ -249,10 +249,10 @@ export function watchBets(res: Any, cfg: Any, now: number): Any[] {
           if (hit[1] > cfg.maxOdds || edge * 100 < cfg.minEv || (others.length > 1 && hit[1] > 1.15 * Math.max(...others))) continue;
           const win = s.stat === "h2h" || s.stat === "result_match_3w";
           const line = win ? (s.o.name === "Draw" ? "" : " to win") : s.stat === "spreads" ? ` ${s.o.line > 0 ? "+" : ""}${s.o.line}` : ` ${s.o.line}${s.o.player ? " " + s.stat : " " + (s.stat.includes("goals") ? "goals" : "points")}`;
-          const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, link = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0])?.deep_link;
+          const least_ = Math.ceil((1 + cfg.minEv / 100) / p * 100 - 1e-6) / 100, at = (s.o.prices || []).find((x: Any) => x.bookmaker === hit[0]), link = at?.deep_link;
           const name = soccer || ["tennis", "cricket", "ufc"].includes(e.sport) ? e.home + " v " + e.away : e.away + " at " + e.home;
           out.push({ key: `odds:${e.id}:${k}:${s.o.name}`.slice(0, 300), edge, book: hit[0], start, kind, stat: s.o.player ? k.split("|")[0] : "", same: [e.id, kind, s.o.player ? base_(k) : "", s.o.player || ""].join("|"),
-            text: `Bet ${cfg.stake ? "$" + cfg.stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)} (+${(edge * 100).toFixed(1)}%)\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}${/^https:\/\//.test(link || "") ? "\n" + link : ""}` });
+            text: `Bet ${cfg.stake ? "$" + cfg.stake + " " : ""}at ${nameOf(hit[0])}\n${s.o.player ? s.o.player + " " : ""}${s.o.name}${line}\n${hit[1].toFixed(2)}, still good down to ${least_.toFixed(2)} (+${(edge * 100).toFixed(1)}%)\n${name}, ${new Date(start).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" })}${/^https:\/\//.test(link || "") ? "\n" + (at.link_type === "bet_slip" ? "In your slip: " : "Find it here: ") + link : ""}` });
         }
       });
     }
