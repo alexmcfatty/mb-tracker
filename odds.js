@@ -1483,7 +1483,7 @@ const at1=f.book==='mine'?mineBooks():[f.book],legs=[],r=[];
     if(a==='onecash'){S.lCash=S.lCash?0:1;save();return draw()}
     if(a==='oneok'){S.okDay=isoDay();save();return draw()}
     if(a==='oneundo'){const u=S.last;if(!u||host.unsave(u.ids)===false)return;S.last=null;S.myGone=S.myGone.filter(x=>!u.keys.includes(x[0]));if(placed){placed=placed.filter(x=>!u.legs.includes(x.id));db.set('_placed',placed)}kMemo=null;save();draw();return say('Taken out of your tracker. If it is on at the bookie, it is still on.')}
-    if(a==='onesettle'){const d=toSettle().map(b=>({id:b.id,result:RES[b.r.result],c:b.r.c}));const k=host.settle(d);if(k===false)return;kMemo=null;ver++;draw();return say(k+' result'+(k===1?'':'s')+' saved.')}
+    if(a==='onesettle'){if(doing)return;const d=toSettle().map(b=>({id:b.id,result:RES[b.r.result],c:b.r.c}));doing='onesettle';t.disabled=true;return void Promise.resolve(host.settle(d)).catch(()=>false).then(k=>{doing='';kMemo=null;ver++;draw();if(k!==false)say(k+' result'+(k===1?'':'s')+' saved.')})}
     if(!n)return draw();
     if(a==='oneback'){n.stage='offer';if(!n.i)S.now=null;save();return draw()}
     if(a==='oneno'){if(n.i){n.stage='offer';n.legs[1].s=pairStake(n,n.legs[1].p);save();draw();return say('Your first side is still on. Get this one on, or pick another bookie.')}oneEnd([n.key]);draw();return say("Okay, it's not in your tracker.")}

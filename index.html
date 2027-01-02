@@ -2084,8 +2084,12 @@ const oneCuts=()=>oneBets().filter(b=>b.feed.cut).map(b=>({book:b.feed.b,mk:b.fe
 // c is how far each finished value bet beat the fair closing price, in %. week is what value bets made in the last 7 days
 function oneRecord(){const v=oneBets().filter(b=>b.feed.w==='value'&&b.result!=='Pending'),c=v.filter(b=>typeof b.feed.c==='number').slice(-200),from=Date.now()-7*864e5;
   return{n:c.length,c:c.reduce((a,b)=>a+b.feed.c,0)/(c.length||1),week:v.filter(b=>Date.parse(b.updatedAt)>from).reduce((a,b)=>a+betPnl(b),0)}}
-function oneSettle(list){
+async function oneSettle(list){
   if(!navigator.onLine){toast('No internet, so no results were saved','warn');return false}
+  // another device may have settled these already, so its changes come in first. No answer means this copy may be old, so nothing is written
+  const me=_syncUser&&_syncUser.id;let ok=!me||!RowSync.on(me);
+  if(!ok)try{ok=await Promise.race([RowSync.sync().then(()=>!_syncFails),new Promise(r=>setTimeout(r,8000,false))])}catch(e){}
+  if(!ok||(_syncUser&&_syncUser.id)!==me){toast("Couldn't check your other devices, so no results were saved. Try again",'warn');return false}
   const bets=ls(K.bets,[]),done=[];
   for(const r of list){const b=bets.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result))continue;
     b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c};b.updatedAt=now();done.push(b)}
