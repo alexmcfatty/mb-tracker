@@ -469,7 +469,8 @@ async function runWatch(key: string): Promise<Response> {
       const riding = (was || []).map((x: Any) => { const [stake, start] = String(x.note || "").split("|").map(Number); return { stake, start, at: Date.parse(x.sent_at), game: x.key.split(":").slice(2).join(":").split("|")[0] }; }).filter((r: Any) => r.stake > 0 && r.start > now);
       const st = stakesFor(k, fresh, riding); fresh = fresh.map((f, i) => ({ ...f, stake: st[i] })).filter((f) => f.stake);
     } else fresh = fresh.map((f) => ({ ...f, stake: +c.stake || 0 }));
-    fresh = fresh.slice(0, 6);
+    // not worth picking up the phone for, and the ones that should make the most first
+    const makes = (f: Any) => (f.odds / f.fair - 1) * f.stake; fresh = fresh.filter((f) => makes(f) >= (c.worth ?? 1)).sort((a, b) => makes(b) - makes(a)).slice(0, 6);
     if (!fresh.length) continue;
     try { await telegram(`${fresh.length === 1 ? "This bet fits" : `These ${fresh.length} bets fit`} what you normally take\n\n${fresh.map((f) => f.text(f.stake, k && f.least < f.odds - 0.005 ? roundStake(wantStake(k, f.least, f.fair, f.thin)) : 0)).join("\n\n")}\n\nCheck the price first. Skip it if it has dropped below the "good down to" price.`, c.chat_id); }
     catch (e) { console.error("watch send", e instanceof Error ? e.message : e); continue; } // one coach's trouble doesn't hold up the other
@@ -487,7 +488,7 @@ function cleanWatch(v: Any): Any {
   for (const b of ["pinnacle", ...EXCHANGES]) if (+v?.weights?.[b] > 0) weights[b] = num(v.weights[b], 0, 100, 0);
   const list = (a: Any, ok: (x: string) => boolean) => (Array.isArray(a) ? a : []).filter((x: Any) => typeof x === "string" && ok(x)).slice(0, 40);
   const k = v?.kelly, kelly = k && +k.bank > 0 ? { bank: num(k.bank, 1, 1e7, 0), frac: num(k.frac, 1, 20, 4), cap: num(k.cap, 0.5, 5, 2), open: num(k.open, 0, 1e7, 0), at: Date.now() } : null;
-  return { on: v?.on === true, kelly, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 720, 168), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
+  return { on: v?.on === true, kelly, kinds: list(v?.kinds, (x) => ["h2h", "spreads", "totals", "players"].includes(x)), who: v?.who === "any" ? "any" : "mine", stake: num(v?.stake, 0, 100000, 50), hours: num(v?.hours, 1, 720, 168), worth: num(v?.worth, 0, 1000, 1), minOdds: num(v?.minOdds, 1, 1000, 1.5), from: num(v?.from, 0, 23, 7), to: num(v?.to, 0, 23, 23), minMoney: num(v?.minMoney, 0, 100000, 0), sports: list(v?.sports, (x) => Object.hasOwn(MARKETS, x)), every: num(v?.every, 5, 60, 10), minEv: num(v?.minEv, 0.5, 50, 2), maxOdds: num(v?.maxOdds, 1.1, 1000, 4), weights: Object.keys(weights).length ? weights : { pinnacle: 100 }, books: list(v?.books, (x) => /^[a-z0-9_]{2,30}$/.test(x)) };
 }
 
 Deno.serve(async (req) => {
