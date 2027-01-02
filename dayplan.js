@@ -80,7 +80,10 @@ function fill(x,p){
   toast('Filled in for '+(k.alias||k.name)+'. Check it, add the odds, then press Pending.','info');
 }
 const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>{const t=x.m&&acct(p)?'button':'span';return`<${t}${t==='button'?` type="button" data-fill="${e(x.id+'|'+p[0]+'|'+p[1])}" title="Log a bet here"`:''}${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}${t==='button'?'<i>Log</i>':''}</${t}>`}).join('')}</div>`:''};
-const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.go==='settle'&&typeof oneWaiting==='function'&&oneWaiting().length?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Results in Bet now</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
+// A racing promo's own button opens racepick.js with the offer and the phone already picked. This account's own phone goes first
+const raceKind=x=>!x.m||/^(hk|mega)$/.test(x.m)?'':/boost/i.test(x.m)?'boost':/cash/i.test(x.m)?'cash':/3rd/i.test(x.m)?'mb':/2nd/i.test(x.m)?'mb2':'';
+const raceAcc=x=>{const own=((cp||{}).rules||{}).own,a=[...x.phones].sort((p,q)=>(q[0]===own)-(p[0]===own)).map(acct).find(Boolean);return a?a.id:''};
+const goBtn=(x,c)=>raceKind(x)&&!x.go&&window.racePick&&cp&&cp.rules?`<button type="button" class="btn ${c} btn-sm" data-race="${e(x.id)}">Pick a horse</button>`:x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.go==='settle'&&typeof oneWaiting==='function'&&oneWaiting().length?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Results in Bet now</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
 const worth=x=>x.worthTxt||(x.likely?'about '+usd(x.likely)+' on average'+(x.n>1&&x.id!=='odds'?', $'+(x.worth%1?x.worth.toFixed(2):x.worth)+' a bet':''):'');
 function row(x,i,m,d){
   const day=d.day,late=day===today()&&x.at&&x.at[1]<=clock();
@@ -112,6 +115,7 @@ function tap(ev){
   if(D.go==='log'){showTab('logbet');return}
   if(D.go==='bonus'){showTab('bonuses');return}
   if(D.go==='odds'){openOdds();return}
+  if(D.race){const x=(days.find(x=>x.day===cur)||{plan:{steps:[]}}).plan.steps.find(x=>x.id===D.race);closeNext();if(x)racePick({kind:raceKind(x),acc:raceAcc(x)});return}
   ev.stopPropagation();
   if(D.day)cur=D.day;
   if(D.tick)set(D.tick,marks(cur)[D.tick]?0:1);
@@ -141,6 +145,7 @@ function press(ev){
   const b=ev.target.closest('button');if(!b)return;const D=b.dataset,w=work();if(!w)return;
   if(D.all){openNext();return}
   if(D.fill){const f=D.fill.split('|');fill(w.d.plan.steps.find(x=>x.id===f[0]),f.slice(1));return}
+  if(D.race){const s=w.d.plan.steps.find(x=>x.id===D.race),on=document.querySelector('#dp-check [aria-pressed=true]');if(window.racePick)racePick(s?{kind:raceKind(s),acc:raceAcc(s)}:{kind:on&&on.dataset.kind});return}
   if(D.kind){document.querySelectorAll('#dp-check [data-kind]').forEach(k=>k.setAttribute('aria-pressed',k===b));answer();return}
   if(D.go){if(D.go==='odds')openOdds();else showTab(D.go==='bonus'?'bonuses':'logbet');return}
   if(D.flip){const was=cur;cur=w.d.day;set(D.flip,marks(cur)[D.flip]===2?0:2);cur=was}
@@ -150,7 +155,7 @@ function press(ev){
 }
 // Is this price good enough? The chances of running 2nd or 3rd come with the plan, so no figures live in this file
 const check=()=>`<details id="dp-check"><summary>Is this price good enough?</summary><div class="dp-kinds">${[['mb','2nd or 3rd'],['mb2','2nd only'],['cash','Cash back'],['boost','Boost'],['bonus','Bonus bet']].map((k,i)=>`<button type="button" data-kind="${k[0]}" aria-pressed="${!i}">${k[1]}</button>`).join('')}</div>
-<div class="dp-in4"><label>Bookie price<input id="dp-o" inputmode="decimal" autocomplete="off" placeholder="3.60"></label><label>Betfair price<input id="dp-b" inputmode="decimal" autocomplete="off" placeholder="4.00"></label><label>Runners<input id="dp-n" inputmode="numeric" autocomplete="off" placeholder="10"></label><label>Stake $<input id="dp-s" inputmode="decimal" autocomplete="off" value="50"></label></div><p id="dp-a" role="status">Put in both prices.</p></details>`;
+<div class="dp-in4"><label>Bookie price<input id="dp-o" inputmode="decimal" autocomplete="off" placeholder="3.60"></label><label>Betfair price<input id="dp-b" inputmode="decimal" autocomplete="off" placeholder="4.00"></label><label>Runners<input id="dp-n" inputmode="numeric" autocomplete="off" placeholder="10"></label><label>Stake $<input id="dp-s" inputmode="decimal" autocomplete="off" value="50"></label></div><p id="dp-a" role="status">Put in both prices.</p><button type="button" class="btn btn-s btn-sm" data-race="1" style="min-height:44px;width:100%;margin-top:10px">Compare the whole race</button></details>`;
 function price(k,o,b,n,s,R){
   const T=R.t,i=T.b.filter(x=>b>=x).length,f=n>=14?3:n>=12?2:n>=10?1:0,P=k==='mb2'?T.p2[i][n<8?0:f+1]:n<8?T.p2[i][0]:T.p23[i][f],gap=o/b-1;
   const low={mb:.85,cash:.85,mb2:.95,boost:1.08,bonus:.9}[k]*b,ok=o>=low-1e-9,ev=k==='bonus'?s*(o-1)/b:s*(gap+(k==='boost'?0:P*(k==='cash'?1:R.bonus)));
@@ -194,6 +199,6 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dp .dp-old,#dp-home .dp-old{margin:8px 0;padding:10px 14px;border-radius:12px;background:#e0a10026;font-size:14px;color:var(--tx)}
 .dp-rest>summary{padding:4px 0 14px;font-size:15px;font-weight:700;color:var(--tx);cursor:pointer}
 </style>`);
-window.DayPlan={html,left,tap,load,price};
+window.DayPlan={html,left,tap,load,price,rules:()=>{const w=mine()?work():null;return w&&w.d.plan.rules||null}};
 redraw();
 })();

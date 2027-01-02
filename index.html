@@ -380,7 +380,8 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <script src="/promos.js?v=6" defer></script>
 <script src="/audit.js?v=2" defer></script>
 <script src="/plan.js?v=2" defer></script>
-<script src="/dayplan.js?v=5" defer></script>
+<script src="/dayplan.js?v=6" defer></script>
+<script src="/racepick.js?v=1" defer></script>
 <script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=7" defer></script>
@@ -2036,7 +2037,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=48';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=49';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2057,6 +2058,7 @@ function renderOdds(){
     money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
       return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
     bonuses:()=>_oneTap?oneBonuses():[],bonusUse:oneBonusUse,bonusBack:oneBonusBack,promos:()=>ls(K.promos,[]).map(p=>({id:p.id,name:p.name})),goNow:()=>{const x=_goNow;_goNow=false;return x},
+    race:go=>{const on=!!window.racePickOn&&racePickOn();if(on&&go)racePick();return on}, // racepick.js: a horse for a racing promo
     one:()=>_oneTap,save:oneSave,unsave:oneUnsave,settle:oneSettle,waiting:oneWaiting,cuts:oneCuts,record:oneRecord,
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
