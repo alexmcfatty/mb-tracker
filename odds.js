@@ -335,18 +335,26 @@ function findMultis(pool,o){
   return out;
 }
 // ── LEGS IN ONE GAME ── How often two legs land together. Each number is how closely two things moved together in real games, against what was
-// expected of each: 7,900 NBA team games and 3 NFL seasons (2022-23 to 2025, NFL against the closing line), and 2 NHL seasons. 0 = no link.
+// expected of each: 7,900 NBA team games and 3 NFL seasons (2022-23 to 2025, NFL against the closing line, the newer NFL stats also checked on 2022 and 2026), and 2 NHL seasons. 0 = no link.
 // Checked on real NBA games: 20% over your usual points and half your usual rebounds both landed 28.0% of the time. Multiplying says 26.1%, this 28.1%.
 // win, total: a player's Over with his own team doing better than expected, and with a high score. self: two Overs by one player.
 // near: two different players' Overs, [least, most], because the feed doesn't say who plays for which team.
 const LINKS={
   nba:{win:{points:.12,rebounds:.09,assists:.13,made_threes:.12,_:.14},total:{points:.18,rebounds:-.06,assists:.14,made_threes:.13,_:.14},mt:0,
     self:{'assists|points':.13,'points|rebounds':.26,'assists|rebounds':.17,'made_threes|points':.68,'made_threes|rebounds':.09,'assists|made_threes':.08,_:.1},near:{_:[-.03,.09]}},
-  nfl:{win:{passing_yards:.12,rushing_yards:.25,receiving_yards:.05,receptions:-.03,passing_touchdown:.32,passing_touchdowns:.32,touchdowns:.19,_:.1},total:{passing_yards:.33,rushing_yards:.07,receiving_yards:.19,receptions:.11,passing_touchdown:.46,passing_touchdowns:.46,touchdowns:.23,_:.1},mt:.05,
+  nfl:{win:{passing_yards:.12,rushing_yards:.25,receiving_yards:.05,receptions:-.03,passing_touchdown:.32,passing_touchdowns:.32,touchdowns:.19,passing_completions:0,passing_attempts:.16,interceptions_thrown:.29,rushing_attempts:.28,rushing_yards_receiving_yards:.12,field_goals_made:.2,_:.1},total:{passing_yards:.33,rushing_yards:.07,receiving_yards:.19,receptions:.11,passing_touchdown:.46,passing_touchdowns:.46,touchdowns:.23,passing_completions:.17,passing_attempts:.1,interceptions_thrown:0,rushing_attempts:.03,rushing_yards_receiving_yards:.16,field_goals_made:0,_:.1},mt:.05,
     self:{'passing_touchdowns|passing_yards':.47,'receiving_yards|receptions':.77,'rushing_yards|touchdowns':.39,'receiving_yards|touchdowns':.38,'receptions|touchdowns':.29,'passing_yards|rushing_yards':.05,
-      // not measured, set from how football works: a leg like these is the same bet in other words
-      'passing_attempts|passing_completions':.8,'passing_completions|passing_yards':.75,'passing_attempts|passing_yards':.6,'rushing_attempts|rushing_yards':.8,'rushing_yards|rushing_yards_receiving_yards':.7,'receiving_yards|rushing_yards_receiving_yards':.7,'receptions|rushing_yards_receiving_yards':.5,'rushing_attempts|rushing_yards_receiving_yards':.55,'rushing_yards_receiving_yards|touchdowns':.4,_:0},
-    near:{'passing_yards|receiving_yards':[.06,.38],'passing_yards|receptions':[.01,.28],'passing_yards|touchdowns':[.05,.13],'passing_touchdowns|receiving_yards':[.08,.18],'passing_touchdowns|touchdowns':[.04,.27],'passing_touchdowns|receptions':[.08,.11],'passing_yards|rushing_yards':[-.08,.02],'rushing_yards|rushing_yards':[-.14,.01],'touchdowns|touchdowns':[-.06,.02],_:[-.05,.05]}},
+      // rushing + receiving yards as measured on running backs, who most of those lines are for
+      'passing_attempts|passing_completions':.87,'passing_completions|passing_yards':.77,'passing_attempts|passing_yards':.68,'passing_completions|passing_touchdowns':.32,'passing_attempts|passing_touchdowns':.18,
+      'interceptions_thrown|passing_attempts':.23,'interceptions_thrown|passing_completions':.12,'interceptions_thrown|passing_yards':.08,'interceptions_thrown|passing_touchdowns':-.08,
+      'rushing_attempts|rushing_yards':.73,'rushing_attempts|touchdowns':.32,'rushing_yards|rushing_yards_receiving_yards':.87,'receiving_yards|rushing_yards_receiving_yards':.5,'receptions|rushing_yards_receiving_yards':.34,
+      'rushing_attempts|rushing_yards_receiving_yards':.67,'rushing_yards_receiving_yards|touchdowns':.42,_:0},
+    near:{'passing_yards|receiving_yards':[.06,.38],'passing_yards|receptions':[.01,.28],'passing_yards|touchdowns':[.05,.13],'passing_touchdowns|receiving_yards':[.08,.18],'passing_touchdowns|touchdowns':[.04,.27],'passing_touchdowns|receptions':[.08,.11],'passing_yards|rushing_yards':[-.08,.02],'rushing_yards|rushing_yards':[-.14,.01],'touchdowns|touchdowns':[-.06,.02],
+      'passing_completions|receptions':[0,.36],'passing_completions|receiving_yards':[0,.25],'passing_attempts|receptions':[0,.31],'passing_attempts|receiving_yards':[0,.22],
+      'passing_completions|rushing_yards':[-.13,.03],'passing_attempts|rushing_yards':[-.17,.06],'passing_completions|rushing_attempts':[-.09,.03],'passing_attempts|rushing_attempts':[-.13,.03],
+      'passing_yards|rushing_yards_receiving_yards':[0,.25],'passing_completions|rushing_yards_receiving_yards':[0,.16],'passing_attempts|rushing_yards_receiving_yards':[0,.11],'passing_touchdowns|rushing_yards_receiving_yards':[.05,.15],
+      'passing_completions|passing_touchdowns':[.05,.13],'passing_attempts|passing_touchdowns':[.05,.13],'interceptions_thrown|rushing_attempts':[-.08,.1],'rushing_attempts|rushing_attempts':[-.23,0],'rushing_attempts|rushing_yards':[-.17,0],
+      'field_goals_made|passing_touchdowns':[-.2,-.03],'field_goals_made|interceptions_thrown':[-.11,.14],'field_goals_made|rushing_attempts':[-.11,.16],'field_goals_made|rushing_yards':[-.1,.1],'field_goals_made|touchdowns':[-.09,.02],'field_goals_made|passing_attempts':[0,.1],_:[-.05,.05]}},
   nhl:{win:{goals:.23,assists:.26,points:.34,shots_on_goal:.02,_:.2},total:{goals:.21,assists:.26,points:.33,shots_on_goal:.05,_:.2},mt:0,
     self:{'goals|points':.65,'assists|points':.79,'goals|shots_on_goal':.33,'points|shots_on_goal':.21,_:0},near:{'assists|goals':[0,.15],'goals|points':[-.01,.12],'assists|points':[0,.16],'points|points':[0,.2],'assists|assists':[0,.09],_:[-.02,.03]}}};
 LINKS.nbl=LINKS.nba;
