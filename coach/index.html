@@ -289,6 +289,7 @@ html,#main>.content{overflow-x:clip}#auth-wrap.checking :is(.a-in,.auth-box),#au
 }
 @media(min-width:681px) and (max-width:1020px){.header{flex-wrap:wrap;padding-bottom:8px}.vtabs{order:3;flex:1 0 100%;margin:0}.vtab{flex:1;justify-content:center}}
 </style>
+<link rel="stylesheet" href="/coach/calls.css?v=1">
 <link rel="stylesheet" href="/look.css?v=15">
 <script src="/keyboard.js?v=5"></script>
 <link rel="stylesheet" href="/brand.css?v=1">
@@ -367,6 +368,7 @@ function authShown(){document.getElementById('auth-wrap').classList.remove('chec
     <div class="sgrid" id="sgrid"></div>
     </div>
     <div id="view-leads" style="display:none">
+      <div class="seg"><button class="on" onclick="showView('leads')">People</button><button onclick="showView('calls')">Calls</button></div>
       <div class="vh"><h2>Leads<span id="lcount"></span></h2>
         <div><button class="btn btn-s btn-sm" onclick="openRefer()">Referrals</button><button class="btn btn-s btn-sm" onclick="openPayMsg()">Payment message</button><button class="btn btn-p btn-sm" onclick="openLead()">+ Add lead</button></div>
       </div>
@@ -381,6 +383,11 @@ function authShown(){document.getElementById('auth-wrap').classList.remove('chec
       <div class="lwrap cards"><table><thead><tr>
         <th>Lead date</th><th>Name</th><th>Contact</th><th>Source</th><th>Status</th><th>Sales call</th><th>Notes</th>
       </tr></thead><tbody id="lbody"></tbody></table></div>
+    </div>
+    <div id="view-calls" style="display:none">
+      <div class="seg"><button onclick="showView('leads')">People</button><button class="on" onclick="showView('calls')">Calls</button></div>
+      <div class="vh"><h2>Calls<span id="callcount"></span></h2><div><button class="btn btn-s btn-sm" onclick="openBookSet()">Settings</button><button class="btn btn-p btn-sm" onclick="copyBookLink()">Copy booking link</button></div></div>
+      <div id="calls"><div class="ld" role="status">Loading…</div></div>
     </div>
     <div id="view-pipeline" style="display:none">
       <div class="vh"><h2>Pipeline</h2><button class="btn btn-p btn-sm" onclick="openPipe()">+ Add person</button></div>
@@ -547,6 +554,17 @@ function authShown(){document.getElementById('auth-wrap').classList.remove('chec
   </div>
 </div>
 
+<div class="modal" id="bookmodal">
+  <div class="mbox lform" style="max-width:560px">
+    <button class="mclose" onclick="leaveBookSet()" aria-label="Close">✕</button>
+    <div class="mtitle">Booking page</div>
+    <div class="msub">When people can book you, and how you talk.</div>
+    <div id="bs-body"></div>
+    <button class="btn btn-p" style="width:100%;padding:12px" onclick="saveBookSet()">Save</button>
+    <div class="auth-err" id="bs-err" role="alert"></div>
+    <button class="btn btn-s" style="width:100%;padding:12px;margin-top:10px" onclick="bookSamples()">Email me every message</button>
+  </div>
+</div>
 <div class="modal" id="alertsmodal">
   <div class="mbox" style="max-width:480px">
     <button class="mclose" onclick="closeAlerts()">✕</button>
@@ -2489,6 +2507,7 @@ const ALERT_LABELS=[
   ['new_signup','New sign-up waiting for approval'],
   ['waiting','A sign-up has waited more than 6 hours'],
   ['course_help','Someone on the free course asks a question or opens your booking page'],
+  ['calls','Calls: booked, moved, cancelled, and 15 minutes before'],
   ['way_out','A student bets way outside criteria ($10+ odds)'],
   ['bonus_low','A bonus bet is backed under $7 odds'],
   ['out_range','Any bet outside $1.70 to $4.50 (can be noisy)'],
@@ -2531,7 +2550,7 @@ function renderAlerts(){
     h+=`<div style="margin-bottom:12px"><span class="g" style="font-weight:700">\u2713 Connected</span> <button class="btn btn-s btn-xs" onclick="testAlerts()">Send test</button> <button class="btn btn-s btn-xs" onclick="connectAlerts()">Reconnect</button></div>`;
   }
   if(st.connected){
-    h+=ALERT_LABELS.filter(([k])=>!/^(trouble|course_help)$/.test(k)||k in st.on).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
+    h+=ALERT_LABELS.filter(([k])=>!/^(trouble|course_help|calls)$/.test(k)||k in st.on).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" ${st.on[k]?'checked':''} onchange="saveAlertOn('${k}',this.checked)"> ${l}</label>`).join('');
     h+=`<div style="margin-top:14px"><button class="btn btn-s btn-xs" onclick="previewAlerts()">Preview what would send now</button><pre id="alerts-preview" style="white-space:pre-wrap;font-size:11px;color:var(--tx3);margin:8px 0 0"></pre></div>`;
   }
   el.innerHTML=h;
@@ -2605,7 +2624,7 @@ async function submitAddStudent(){
 
 // ── LEADS ──────────────────────────────────────────────────────────────────
 const LEAD_STATUSES=['New','Call booked','Call done','Joined','Not interested'];
-const LEAD_SOURCES=['Instagram','TikTok','Facebook','Google','Referral','Free sign-up','Other'];
+const LEAD_SOURCES=['Instagram','TikTok','Facebook','Google','Referral','Free sign-up','Call booking','Other'];
 let _leads=[],_leadEditId=null,_leadsLoaded=false;
 // Web sign-ups all carry the source "Free sign-up", which the approval steps rely on. The platform they came from is
 // in the notes ("Heard of us: tiktok-v12"), so work the channel out from there.
@@ -2636,7 +2655,7 @@ function toggleTheme(){
   try{localStorage.setItem('coach_theme',light?'light':'dark');}catch(e){}
 }
 try{applyTheme(localStorage.getItem('coach_theme')==='light');}catch(e){}
-const VIEWS=['empire','students','leads','pipeline','payments','stats','bookies','routine'];
+const VIEWS=['empire','students','leads','calls','pipeline','payments','stats','bookies','routine'];
 let _view='';
 function showView(v){
   markFilters();
@@ -2646,9 +2665,9 @@ function showView(v){
   _view=v;
   VIEWS.forEach(x=>{document.getElementById('view-'+x).style.display=v===x?'block':'none';});
   // Bookie results and the Bookie list sit under Stats
-  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'||v==='routine'?'stats':v)));
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('active',t.id==='vtab-'+(v==='bookies'||v==='routine'?'stats':v==='calls'?'leads':v)));
   if(v==='students'&&_gridDue)drawGrid();
-  const load={empire:loadEmpire,leads:loadLeads,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats,routine:()=>loadRoutine()}[v];
+  const load={empire:loadEmpire,leads:loadLeads,calls:loadCalls,pipeline:loadPipeline,payments:loadPayments,stats:loadStats,bookies:loadBookieStats,routine:()=>loadRoutine()}[v];
   if(load)load();
 }
 function fillLeadSelects(){
@@ -3407,6 +3426,7 @@ document.getElementById('pipemodal').addEventListener('click',function(e){if(e.t
 document.getElementById('pwmodal').addEventListener('click',function(e){if(e.target===this)closePw();});
 </script>
 <script src="/coach/payments.js?v=2"></script>
+<script src="/coach/calls.js?v=1"></script>
 <script src="/promos.js?v=5"></script>
 </body>
 </html>

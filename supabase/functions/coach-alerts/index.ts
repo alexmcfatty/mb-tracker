@@ -40,6 +40,7 @@ const DEFAULTS: Record<string, boolean> = {
   new_signup: true, waiting: true, way_out: true, bonus_low: true, out_range: false,
   first_bet: false, daily_brief: true, smoke_fail: true, weekly_review: true,
   course_help: true, // someone on the free course asked a question or tapped to book a call
+  calls: true, // call bookings, sent by the book-call function
   trouble: true, // the AI coach or password emails failing for students
   // Wednesday to Friday: who is due a friendly message. Off by Alex's choice (1 Jan 2027). Before turning it on, deploy
   // coach-buttons, run coach_checkins_cron.sql and add 'checkins' to ALERT_LABELS in coach/index.html.
