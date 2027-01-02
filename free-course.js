@@ -142,7 +142,7 @@
     <div class="fc-slip-row"><span>Bet on</span><b>${o.team}</b></div><div class="fc-slip-row"><span>Price</span><b>${o.price}</b></div>
     <div class="fc-slip-row big"><span>Amount</span><b>${o.amount}</b></div></div>`;
   function bets(id){
-    const m=S.m[id],w=work(id,m.oa,m.ob),x=w.bonus?bonusOf(id):null,T=(t,book,amt,bonus)=>({t:col(id,t),book,team:Name(id,t),other:Name(id,t==='a'?'b':'a'),price:(t==='a'?m.oa:m.ob).toFixed(2),amount:money(amt),raw:amt,bonus});
+    const m=S.m[id],w=work(id,m.oa,m.ob),x=w.bonus?bonusOf(id):null,T=(t,book,amt,bonus)=>({once:x&&x.at.once,t:col(id,t),book,team:Name(id,t),other:Name(id,t==='a'?'b':'a'),price:(t==='a'?m.oa:m.ob).toFixed(2),amount:money(amt),raw:amt,bonus});
     return w.bonus?[T('b',x.at.name,w.s,true),T('a',x.cashAt.name,w.hedge)]:[T('a',A().name,w.s),T('b',B().name,w.hedge)];
   }
   const slips=id=>`<div class="fc-two">${bets(id).map(slip).join('')}</div>`;
@@ -152,7 +152,7 @@
     return `<div class="fc-app ${o.t}"><div class="fc-slip-top"><b>${o.book}</b>${o.bonus?'<i>BONUS BET</i>':'<i>YOUR CASH</i>'}</div><ol>
       ${row('Tap this team',`<div class="fc-odds"><b class="on">${o.team}<u>${o.price}</u></b><b>${o.other}</b></div>`)}
       ${o.bonus?row('Turn this on','<div class="fc-tog"><b>Use bonus bet</b><i></i></div><small>Can\'t find it? Stop here and tap Get help.</small>'):''}
-      ${row('Type this amount',`<div class="fc-amt"><b>${o.amount}</b><button type="button" onclick="fcCopy(this,'${o.raw}')">Copy</button></div>`)}
+      ${row('Type this amount',`<div class="fc-amt"><b>${o.amount}</b><button type="button" onclick="fcCopy(this,'${o.raw}')">Copy</button></div>${o.bonus&&o.once?`<small>${o.once}</small>`:''}`)}
       ${row('Check the team, price and amount, then place it once','<small>It\'s on when you can see it in My Bets.</small>')}</ol></div><p class="fc-note c">${o.book} may look a little different. The steps are the same.</p>`;
   }
   // Same result whoever wins, side by side
@@ -219,10 +219,10 @@
     'offer-a'(){return offer(A());},'offer-b'(){return offer(B());},
     put(){return head('Now put the money in','You can see both deals, so you\'re right to go. It sits in your own betting accounts, not with us.')
       +`<div class="fc-puts"><div><span>${A().name}</span><b>${money(A().deposit)}</b></div><div><span>${B().name}</span><b>${money(B().deposit)}</b></div></div>`
-      +checks(['Pick the deal while you deposit. If you skip it, you can miss the bonus.','Don\'t bet anything yet.'],1)+acts(btn('Both are in','fcNext()'),btn('I can\'t see the deal',"fcStop('offer')",'fc-alt'))+`<div class="fc-stop" role="status"></div>`;},
+      +checks(['Pick the deal while you deposit. If you skip it, you can miss the bonus.',...[A(),B()].filter(b=>b.pick).map(b=>`<b>${b.name}.</b> ${b.pick}`),'Don\'t bet anything yet.'],1)+acts(btn('Both are in','fcNext()'),btn('I can\'t see the deal',"fcStop('offer')",'fc-alt'))+`<div class="fc-stop" role="status"></div>`;},
     see(s){const x=bonusOf(s.pair),st=stakeOf(s.pair);return head(`Can you see your ${money(st)} bonus at ${x.at.name}?`,C.tips.bonusIs)
       +gift(st,'bonus bet')
-      +`<p class="fc-note">${C.tips.where}</p>`+acts(btn(`Yes, ${money(st)} is there`,'fcNext()'),btn('Not yet',"fcHelp('bonus')",'fc-alt'))
+      +(x.at.once?`<p class="fc-swap">${x.at.once}</p>`:'')+`<p class="fc-note">${C.tips.where}</p>`+acts(btn(`Yes, ${money(st)} is there`,'fcNext()'),btn('Not yet',"fcHelp('bonus')",'fc-alt'))
       +`<button type="button" class="fc-link" onclick="fcAmount()">It's there, but a different amount</button><div class="fc-amount"></div>`;},
     money(s){
       const x=bonusOf(s.pair),bal=balances(),have=Math.max(0,bal[x.cashAt.name]),need=needFor(s.pair),short=Math.ceil(need-have),other=x.at.name,spare=Math.floor(Math.max(0,bal[other]));
@@ -279,7 +279,7 @@
   };
   const offer=b=>head(`Can you see this deal in ${b.name}?`,'Look before you put any money in. It\'s usually under Promotions, or on the deposit screen.')
     +`<div class="fc-deal"><small>${b.name}</small><span>Deposit ${money(b.deposit)}</span><b>Get a ${money(b.bonus)} bonus bet</b></div>`
-    +`<p class="fc-note" style="margin-bottom:4px">Open its terms and check:</p>`+checks([`You only have to bet your deposit <b>once</b>.`,`A bet at <b>${b.minPrice.toFixed(2)}</b> counts.`,'You get at least <b>a week</b> to use the bonus.'],1)
+    +(b.wait?`<p class="fc-swap">${b.wait}</p>`:'')+`<p class="fc-note" style="margin-bottom:4px">Open its terms and check:</p>`+checks([...(b.pick?[b.pick]:[]),`You only have to bet your deposit <b>once</b>.`,`A bet at <b>${b.minPrice.toFixed(2)}</b> counts.`,'You get at least <b>a week</b> to use the bonus.'],1)
     +acts(btn('Yes, all of it','fcNext()'),btn("No, or it's different","fcStop('offer')",'fc-alt'))+`<div class="fc-stop" role="status"></div>`;
   const laterThan=id=>{const l=entries().map(e=>e.step);return l.indexOf(id)<l.length-1;};
 

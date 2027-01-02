@@ -342,7 +342,7 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <li><b>Follow the steps.</b> Two real bonuses, one step at a time. It works out how much to put on each team.</li>
 <li><b>See what you made.</b> It adds up your real result.</li>
 </ol>
-<p>The course costs nothing. You need about $400 of your own to place the bets. In our example that's $200 for the first two bets, then up to $143 more at the second bookie. It sits in your own betting accounts, never with us, until you finish. After that there is paid one on one coaching if you want it, and you hear the price before you decide.</p>
+<p>The course costs nothing. You need about $100 of your own to start. You may need about $50 more partway, and the bets are smaller than in our example. It sits in your own betting accounts, never with us, until you finish. After that there is paid one on one coaching if you want it, and you hear the price before you decide.</p>
 <h2>Good to know before you start</h2>
 <ul>
 <li><b>Mistakes cost money.</b> Put the wrong amount on, or the wrong team, and you can lose. That is why the course goes one step at a time.</li>
@@ -1963,7 +1963,7 @@ async function maybeFreeMode(){
   if(!free){if(document.getElementById('tab-course'))location.reload();else{if(window.practiceDot)practiceDot();maybeTour();if(window.SelfAudit)SelfAudit.start();}return;} // upgraded, or someone else signed in
   if(window.startFreeCourse){window.startFreeCourse();return;}
   if(document.getElementById('free-js'))return;
-  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=8';
+  const el=document.createElement('script');el.id='free-js';el.src='free-course.js?v=9';
   el.onload=()=>window.startFreeCourse();
   document.body.appendChild(el);
 }
