@@ -420,6 +420,8 @@ const noteSoon = (res: Any, sport: string) => {
 async function takeSamples(key: string): Promise<void> {
   const ask = await getSetting("odds_sample");
   if (!ask) return;
+  const { count: saved } = await admin.from("odds_samples").select("id", { count: "exact", head: true });
+  if (Number(saved) > MOST_SAMPLES) return console.error("samples: empty the table first"); // about 30 MB a set
   const p = await getPlan(key, true);
   // { free: "nba" } saves that sport's ordinary prices once, which the free plan includes, then leaves the row waiting for Starter
   if (Object.hasOwn(MARKETS, String(ask.free))) {
@@ -526,11 +528,30 @@ async function closeNotes(key: string): Promise<void> {
 async function claim(k: string, minutes: number): Promise<boolean> {
   const due = new Date(Date.now() - (minutes - 1) * 60000).toISOString(), at = new Date().toISOString();
   const { data } = await admin.from("coach_alert_log").update({ sent_at: at }).eq("key", k).lt("sent_at", due).select("key");
-  return !!data?.length || !(await admin.from("coach_alert_log").insert({ key: k, sent_at: at })).error;
+  if (data?.length) return true;
+  // not due yet is the usual answer, so that is asked first: a refused insert every time would bury real errors in the database's log
+  const { data: had } = await admin.from("coach_alert_log").select("key").eq("key", k).maybeSingle();
+  return !had && !(await admin.from("coach_alert_log").insert({ key: k, sent_at: at })).error;
+}
+// ── LIMITS ── This database also holds students' bets, so nothing here may grow without end. Once a day: the record keeps 90 days (the page reads 84),
+// fewer if it ever passes MOST_ROWS (about 60 MB), and saved price samples go after a day. Only this function's own three tables.
+const MOST_ROWS = 120000, MOST_SAMPLES = 60;
+const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
+async function tidy(): Promise<void> {
+  if (new Date().getUTCMinutes() >= 10 || !(await claim("odds_tidy", 1440))) return;
+  const went = async (q: Any) => { const { error } = await q; if (error) throw new Error(error.message); };
+  await went(admin.from("odds_samples").delete().lt("at", daysAgo(1)));
+  await went(admin.from("odds_looks").delete().lt("day", daysAgo(90).slice(0, 10)));
+  for (const d of [90, 60, 45, 30, 21]) {
+    await went(admin.from("odds_finds").delete().lt("first_at", daysAgo(d)));
+    const { count, error } = await admin.from("odds_finds").select("key", { count: "exact", head: true });
+    if (error || !(Number(count) > MOST_ROWS)) break;
+  }
 }
 const awake = (c: Any, now: number) => { const h = +new Date(now).toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour: "2-digit", hourCycle: "h23" }), a = c.from ?? 7, b = c.to ?? 23; return a === b || (a < b ? h >= a && h < b : h >= a || h < b); };
 async function runWatch(key: string): Promise<Response> {
   const cfg = await getSetting(WATCH_KEY), now = Date.now();
+  await tidy().catch((e) => console.error("tidy", e instanceof Error ? e.message : e));
   await closeNotes(key).catch((e) => console.error("closing", e instanceof Error ? e.message : e));
   const notes = cfg?.notes === true ? await keepNotes(key) : null;
   const on = Object.entries(cfg?.people || {}).filter(([, c]: Any) => c?.on && c.chat_id) as [string, Any][], up = on.filter(([, c]) => awake(c, now));
