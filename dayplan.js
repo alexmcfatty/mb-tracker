@@ -30,10 +30,10 @@ const clock=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
 const say=m=>{m=Math.round(m)%1440;const h=Math.floor(m/60);return(h%12||12)+(m%60?':'+String(m%60).padStart(2,'0'):'')+(h<12?' am':' pm')};
 // Bonus bets waiting in the tracker become a step of their own. Anything over 30 days old has most likely run out, so it isn't counted
 function bonusStep(p){
-  const all=activeBonuses().filter(b=>b.result==='Pending'),old=all.filter(b=>_daysSince(_localDay(b.createdAt))>30),a=all.filter(b=>!old.includes(b));if(!a.length)return null;
+  const all=activeBonuses().filter(b=>b.result==='Pending'&&!(b.fixedOdds>1||b.backOdds>1||b.layStake>0)),old=all.filter(b=>_daysSince(_localDay(b.createdAt))>30),a=all.filter(b=>!old.includes(b));if(!a.length)return null;
   const sum=a.reduce((t,b)=>t+(+b.bonusAmount||0),0),by=new Map();a.forEach(b=>{const k=bkName(b.bookieId);by.set(k,(by.get(k)||0)+(+b.bonusAmount||0))});
   return{id:'bonus',when:'Before they run out',title:'Use '+(a.length===1?'your '+usd(sum)+' bonus bet':a.length+' bonus bets, '+usd(sum)+' in total'),phones:[...by].map(([k,v])=>{const m=k.match(/^(.*?)[ -]+([A-Z]{2})$/);return m?[m[2],m[1]+' '+usd(v)]:['',k+' '+usd(v)]}),
-    stake:'The whole bonus on one horse at $6 to $16',pick:'Pick a race where the bookie is within 10% of Betfair. Those are worth about 90c in the dollar. At 15% or more under, it drops to about 69c, so try another race.',
+    stake:'The whole bonus on one bet at $6 to $16, a game or a horse',pick:'Bet now finds the game. For a horse, pick a race where the bookie is within 10% of Betfair. Those are worth about 90c in the dollar. At 15% or more under, it drops to about 69c, so try another race.',
     why:'Most of them lose. It is the average over many that pays.'+(old.length?' '+(old.length===1?'One more is':old.length+' more are')+' over 30 days old. If '+(old.length===1?'it has':'they have')+' run out, mark '+(old.length===1?'it':'them')+' off in Bonuses.':''),
     sure:'you',worth:0,n:a.length,likely:0,worthTxt:'worth about '+usd(sum*((p.rules||{}).bonus||.78)),at:[600,1380],mins:3*a.length,hr:clock()<1200?500:100,go:'bonus'};
 }
@@ -57,12 +57,13 @@ function order(w){
   const open=todo.filter(x=>x.at[0]<=w.t&&x.at[1]>w.t),rank=x=>(later[x.id]>Date.now()?-1e6:0)+(x.id==='look'?1e5:0)+(soon(x)&&x.likely?5e4:0)+(x.id==='join'?250:x.hr||0);
   return{open:open.sort((a,b)=>rank(b)-rank(a)),next:todo.filter(x=>x.at[0]>w.t).sort((a,b)=>a.at[0]-b.at[0]),gone:todo.filter(x=>x.at[1]<=w.t&&x.id!=='look'&&!logged(x,w.d.day)),m};
 }
-// What is logged for a step: same day, same bookie and phone, same kind of promo
+// What is logged for a step: same day (a free hit from Bet now counts on the day of its game, even if it went on the night before), same bookie and phone, same kind of promo
 const flat=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function logged(x,day){
   if(!x.m)return 0;
   const want=new Set(x.phones.map(p=>flat(p[1])+flat(p[0]))),re=new RegExp(x.m,'i'),bk=new Map(peek(K.bookies,[]).map(b=>[b.id,flat(b.name)])),pr=new Map(peek(K.promos,[]).map(p=>[p.id,p.name]));
-  return peek(K.bets,[]).filter(b=>!b.deleted&&b.date===day&&want.has(bk.get(b.bookieId))&&(x.m==='hk'?b.betCategory==='non-promo'&&/^hk/i.test(b.nonPromoType||''):b.betCategory==='promo'&&re.test(pr.get(b.promoId)||''))).length;
+  const on=b=>b.feed&&b.feed.w==='offer'&&b.feed.s?_localDay(b.feed.s):b.date;
+  return peek(K.bets,[]).filter(b=>!b.deleted&&on(b)===day&&want.has(bk.get(b.bookieId))&&(x.m==='hk'?b.betCategory==='non-promo'&&/^hk/i.test(b.nonPromoType||''):b.betCategory==='promo'&&re.test(pr.get(b.promoId)||''))).length;
 }
 const SURE={yes:['Confirmed',''],usual:['Usually runs',''],check:['Might not be on','q'],you:['','']};
 // A bookie's chip opens Log Bet with that bookie, the promo and the usual stake already in. Nothing is saved until a result is pressed there
@@ -79,7 +80,7 @@ function fill(x,p){
   toast('Filled in for '+(k.alias||k.name)+'. Check it, add the odds, then press Pending.','info');
 }
 const chips=x=>{const own=((cp||{}).rules||{}).own;return x.phones.length?`<div class="dp-ph">${[...x.phones].sort((a,b)=>(b[0]===own)-(a[0]===own)).map(p=>{const t=x.m&&acct(p)?'button':'span';return`<${t}${t==='button'?` type="button" data-fill="${e(x.id+'|'+p[0]+'|'+p[1])}" title="Log a bet here"`:''}${own&&/^[A-Z]{2}$/.test(p[0])&&p[0]!==own?' class="ot"':''}>${p[0]?`<b>${e(own===p[0]?'You':own&&/^[A-Z]{2}$/.test(p[0])?p[0]+' to do':p[0])}</b> `:''}${e(p[1])}${t==='button'?'<i>Log</i>':''}</${t}>`}).join('')}</div>`:''};
-const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
+const goBtn=(x,c)=>x.go==='odds'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Open Bet now</button>`:x.go==='freehit'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find the multi</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.go==='bonus'?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Find a game</button><button type="button" class="btn btn-s btn-sm" data-go="bonus">Open Bonuses</button>`:x.go==='settle'&&typeof oneWaiting==='function'&&oneWaiting().length?`<button type="button" class="btn ${c} btn-sm" data-go="odds">Results in Bet now</button><button type="button" class="btn btn-s btn-sm" data-go="log">Log Bet</button>`:x.m||x.go==='settle'?`<button type="button" class="btn ${c} btn-sm" data-go="log">Log Bet</button>`:'';
 const worth=x=>x.worthTxt||(x.likely?'about '+usd(x.likely)+' on average'+(x.n>1&&x.id!=='odds'?', $'+(x.worth%1?x.worth.toFixed(2):x.worth)+' a bet':''):'');
 function row(x,i,m,d){
   const day=d.day,late=day===today()&&x.at&&x.at[1]<=clock();

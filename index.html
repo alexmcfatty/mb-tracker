@@ -380,7 +380,7 @@ body.cv-edit #cv-bar button{background:#ffffff2e}
 <script src="/promos.js?v=6" defer></script>
 <script src="/audit.js?v=2" defer></script>
 <script src="/plan.js?v=2" defer></script>
-<script src="/dayplan.js?v=4" defer></script>
+<script src="/dayplan.js?v=5" defer></script>
 <script src="/learn-practice.js?v=3"></script>
 <script src="/slip-tracks.js?v=1" defer></script>
 <script src="/slip-scan.js?v=7" defer></script>
@@ -2036,7 +2036,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=42';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=43';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2048,6 +2048,8 @@ function renderOdds(){
     bank:kellyAdjBank,
     frac:()=>ls(K.settings,DEF_SETTINGS).kellyFraction||4,
     open:()=>peek(K.bets,[]).reduce((t,b)=>t+(b.betCategory==='non-promo'&&b.result==='Pending'&&!b.deleted&&!/ · arb, other side /.test(b.notes||'')?+b.stake||0:0),0), // both sides of an arb can't lose together
+    // everything on bets from the last two weeks not settled yet, both sides of arbs included. Older ones were most likely never given a result
+    tied:()=>{const from=Date.now()-14*864e5;return peek(K.bets,[]).reduce((t,b)=>t+(b.result==='Pending'&&!b.deleted&&Date.parse(b.createdAt||b.date)>from?+b.stake||0:0),0)},
     // what is in each account, and how much of it is on bets not settled yet. Read only
     money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
       return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
