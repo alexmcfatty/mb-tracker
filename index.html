@@ -2035,7 +2035,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=37';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=38';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
