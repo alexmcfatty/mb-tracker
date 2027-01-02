@@ -1112,6 +1112,11 @@ function earlyTabDone(){document.querySelector('.nav-tabs').removeEventListener(
 <div class="toast" id="toast"></div>
 
 <!-- ARE YOU SURE: sure() fills this in -->
+<div class="modal" id="lay-ask-modal" style="z-index:9500" onclick="if(event.target===this)layAnswer()" onkeydown="if(event.key==='Escape')layAnswer()">
+  <div class="modal-box" role="alertdialog" aria-labelledby="lay-ask-msg"><h3 id="lay-ask-msg" style="line-height:1.4;margin-bottom:6px">Did you lay this bet?</h3>
+    <p style="margin-bottom:18px;opacity:.8">The lay stake box is empty. If only part of your lay was matched, go back and type the amount that matched.</p>
+    <div class="flex gap-2" style="flex-wrap:wrap"><button type="button" class="btn btn-p" id="lay-ask-yes" onclick="layAnswer('yes')"></button><button type="button" class="btn btn-s" id="lay-ask-no" onclick="layAnswer('no')">No, my lay didn't get matched</button><button type="button" class="btn btn-s" id="lay-ask-back" onclick="layAnswer()">Back</button></div></div>
+</div>
 <div class="modal" id="sure-modal" style="z-index:9500" onclick="if(event.target===this)sureAnswer(false)" onkeydown="if(event.key==='Escape')sureAnswer(false)">
   <div class="modal-box" role="alertdialog" aria-labelledby="sure-msg"><h3 id="sure-msg" style="line-height:1.4;margin-bottom:18px"></h3>
     <div class="flex gap-2"><button type="button" class="btn btn-p" id="sure-yes" onclick="sureAnswer(true)"></button><button type="button" class="btn btn-s" id="sure-no" onclick="sureAnswer(false)">Cancel</button></div></div>
@@ -3130,7 +3135,7 @@ function renderPcardActions(b,btOpts){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <input class="inp-sm" type="number" id="lf-bodds-${esc(bid)}" placeholder="Back odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.backOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','bodds')">
         <input class="inp-sm" type="number" id="lf-lodds-${esc(bid)}" placeholder="Lay odds" step="0.01" min="1.01" style="width:90px" value="${esc(b.layOdds||'')}" oninput="document.getElementById('lf-lstake-${ej(bid)}').dataset.manual='';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lodds')">
-        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
+        <input class="inp-sm" type="number" id="lf-lstake-${esc(bid)}" placeholder="Lay stake" step="0.01" min="0.01" style="width:90px" value="${esc(b.layStake||'')}" data-manual="${b.layStake||b.layOdds?'1':''}" oninput="this.dataset.manual='1';calcInlineLay('${ej(bid)}')" onchange="saveLayDetails('${ej(bid)}')" onkeydown="layFieldKey(event,'${ej(bid)}','lstake')">
         <span id="lf-out-${esc(bid)}" style="font-size:11px;color:var(--up);font-weight:700;align-self:center"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3174,19 +3179,37 @@ function calcInlineLay(id){
   const convStr=convPct!==null?(convPct<70?' <span style="color:var(--ev)">'+convPct+'%, low</span>':' <span style="color:var(--up)">✓ '+convPct+'%</span>'):'';
   outEl.innerHTML=`Lay <strong>${fmt$(layStake)}</strong> | Liab <strong>${fmt$(liability)}</strong>${convStr}`;
 }
-function resolveLayBonus(id,result){
+// An empty lay stake box still shows a worked-out lay on the card, so nothing is assumed: the student says whether they laid it.
+// 'yes' keeps the stake the card shows. 'no' (the lay was missed or never matched) saves no lay, so a win counts the full bookie profit.
+let _layAsk=null;
+function askLay(id,result,stake){
+  _layAsk={id,result,stake,from:document.activeElement};
+  document.getElementById('lay-ask-yes').textContent='Yes, I laid '+fmt$(stake);
+  document.getElementById('lay-ask-modal').classList.add('open');document.getElementById('lay-ask-back').focus({preventScroll:true});
+}
+function layAnswer(ans){
+  const a=_layAsk;_layAsk=null;document.getElementById('lay-ask-modal').classList.remove('open');
+  if(a&&a.from&&a.from.isConnected)a.from.focus();
+  if(a&&ans)resolveLayBonus(a.id,a.result,ans==='yes'?a.stake:0);
+}
+// laid: the answer to the question above. It wins over the box, which the card fills in again by itself whenever the list redraws
+function resolveLayBonus(id,result,laid){
   const backOdds=parseFloat(document.getElementById('lf-bodds-'+id)?.value)||0;
   const layOdds=parseFloat(document.getElementById('lf-lodds-'+id)?.value)||0;
-  const layStake=parseFloat(document.getElementById('lf-lstake-'+id)?.value)||0;
+  const layStake=laid!==undefined?laid:parseFloat(document.getElementById('lf-lstake-'+id)?.value)||0;
   if(!layOdds){toast('Enter lay odds first','warn');return}
   if(!backOdds){toast('Enter back odds first','warn');return}
+  if(laid===undefined&&!(layStake>0)){
+    const shown=backOdds>1&&layOdds>1?Math.round((peek(K.bonuses,[]).find(x=>x.id===id)||{}).bonusAmount*(backOdds-1)/(layOdds-0.10)*100)/100:0;
+    askLay(id,result,shown);return;
+  }
   const convPct=backOdds?(backOdds-1)*0.90/(layOdds-0.10)*100:0;
-  if(backOdds&&convPct<70){if(!sure('Conversion is below 70%. Log it anyway?','Log it',()=>resolveLayBonus(id,result)))return}
+  if(layStake>0&&backOdds&&convPct<70){if(!sure('Conversion is below 70%. Log it anyway?','Log it',()=>resolveLayBonus(id,result,laid)))return}
   const bonuses=ls(K.bonuses,[]);const b=bonuses.find(x=>x.id===id);if(bonusGone(b))return;
   if(b){
     if(backOdds)b.backOdds=backOdds;
     if(layOdds)b.layOdds=layOdds;
-    if(layStake)b.layStake=layStake;
+    if(layStake>0){b.layStake=layStake;delete b.noLay}else{b.layStake=null;b.noLay=true}
     if(backOdds)b.fixedOdds=backOdds;
     b.settledAt=settledNow(b);b.result=result;b.updatedAt=now();
     // Settle the Betfair balance: a Win means the lay lost, so the liability stays gone.
@@ -3197,7 +3220,7 @@ function resolveLayBonus(id,result){
       _st.calcBfBalance=Math.round((_st.calcBfBalance+adj)*100)/100;b.bfAdj=adj;ss(K.settings,_st);
     }
     applyBonusWin(b);ss(K.bonuses,bonuses);
-    toast(result==='Win'?'Win logged':'Loss logged');
+    toast((result==='Win'?'Win logged':'Loss logged')+(layStake>0?'':', no lay'));
     renderBonuses();
   }
 }
