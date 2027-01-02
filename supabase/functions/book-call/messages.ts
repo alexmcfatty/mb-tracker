@@ -67,7 +67,7 @@ export function mailFor(kind: Kind, b: Booking, c: Coach, s: Settings, now: numb
 export const mobile = (v: string | null) => { const d = (v || "").replace(/[^\d+]/g, "").replace(/^(\+?61|0061)0?/, "0"); return /^04\d{8}$/.test(d) ? "+61" + d.slice(1) : null; };
 export function textFor(kind: "day" | "hour" | "coach_cancelled", b: Booking, s: Settings, now: number) {
   const start = Date.parse(b.starts_at), w = when(start, b.tz), mine = `${SITE}#t=${b.token}`, near = (a: number) => new Date(a).toLocaleDateString("en-CA", { timeZone: b.tz });
-  const t = w.time.replace(/\s/g, " "), d = near(start) === near(now) ? "today" : "tomorrow", ring = s.method === "phone" ? " We'll ring you on this number." : "";
+  const t = w.time.replace(/\s/g, " "), d = near(start) === near(now) ? "today" : "tomorrow", ring = s.method === "phone" ? " We'll ring you on this phone." : "";
   return kind === "day" ? `Reminder: your ProfitLab call is ${d} at ${t}.${ring}\nNeed to change it? ${mine}`
     : kind === "hour" ? `Reminder: your ProfitLab call is today at ${t}.${ring}\nNeed to change it? ${mine}`
     : `ProfitLab: sorry, we have to cancel your ${t} call. Pick a new time: ${SITE}`;
