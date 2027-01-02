@@ -517,6 +517,16 @@ Deno.serve(async (req) => {
       if (c.markets.some((k: string) => half.includes(k)) && !isStarter(await getPlan(key))) return json({ error: NOT_ON }, 403);
       return json({ ...slim(await call(`events/${c.event}/closing?markets=${[...new Set(c.markets)].join(",")}&bookmakers=${BOOKS}`, key)), credits_left: creditsLeft });
     }
+    // Results for bets logged from the Odds tab. The feed charges 1 credit for every 10 it can settle, nothing for the rest.
+    if (body.grade !== undefined) {
+      const l = Array.isArray(body.grade) ? body.grade : [];
+      const ok = l.length >= 1 && l.length <= 100 && l.every((b: Any) => b && typeof b.id === "string" && b.id.length <= 80 && isId(b.event_id) && typeof b.market === "string" && /^[a-z0-9_]{2,80}$/.test(b.market) &&
+        typeof b.label === "string" && b.label.length > 0 && b.label.length <= 120 && (b.line == null || Number.isFinite(b.line)) && (b.price === undefined || +b.price > 1));
+      if (!ok) return json({ error: "Those bets can't be checked." }, 400);
+      if (!key) return noKey();
+      const d = await call("grade", key, { bets: l.map((b: Any) => ({ id: b.id, event_id: b.event_id, market: b.market, label: b.label, ...(b.line == null ? {} : { line: b.line }), ...(b.price ? { price: +b.price } : {}) })) });
+      return json({ graded: (d.data || []).map((r: Any) => ({ id: r.id, status: r.status, result: r.result, closing: r.closing ? { clv_fair_pct: r.closing.clv_fair_pct ?? null } : null })), credits_left: creditsLeft });
+    }
     const sport = String(body.sport || "");
     if (!body.quote && !Object.hasOwn(MARKETS, sport)) return json({ error: "Unknown sport" }, 400);
     const games = body.events ?? (body.event === undefined ? null : [body.event]);

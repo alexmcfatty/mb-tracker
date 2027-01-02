@@ -106,9 +106,11 @@ const TOUR=[ // the short tour first. The ones marked extra are only in its menu
   {extra:1,name:'Are your bets any good?',text:'Fills up by itself from bets you send to the log.',set:{page:'plan',ptab:'mine'}}];
 
 root.oddsDemo=h=>{
-  const mem={_placed:placed()};let watch={on:false,connected:true,notes:false};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
+  const mine=[],mem={_placed:placed()};let watch={on:false,connected:true,notes:false};const A=root.startOdds.oddsFromArbifold,wait=x=>new Promise(ok=>setTimeout(()=>ok(x),120));
   const g=GAMES.nba[1],p=g.players[0];
-  return{key:'',say:h.say,bank:()=>(h.bank&&h.bank())||5000,frac:h.frac,open:h.open,worth:h.worth,bookies:h.bookies,money:()=>SOFT.map((name,i)=>({name,bal:[180,95,60,140,110,75,0,45,0,90,55,0,30][i]})),
+  return{key:'',say:h.say,bank:()=>(h.bank&&h.bank())||5000,frac:h.frac,open:h.open,worth:h.worth,bookies:h.bookies,money:()=>SOFT.map((name,i)=>({name,bal:[180,95,60,140,110,75,0,45,0,90,55,0,30][i]*(h.one&&h.one()?6:1),wait:mine.filter(b=>b.book===name&&!b.gone).reduce((a,b)=>a+b.stake,0)})),
+    // the one tap screen, with bets kept only until the page closes
+    one:h.one,save:b=>{const id='d'+mine.length;mine.push({...b,id});return id},unsave:ids=>{ids.forEach(i=>{const b=mine.find(x=>x.id===i);if(b)b.gone=1});return true},
     store:{get:async k=>mem[k]||null,set:async(k,v)=>{if(k==='_placed')mem[k]=v}},
     log:b=>h.say('In the real tab this fills in your bet form: '+root.startOdds.bookName(b.book)+' at '+b.odds+'.'),
     load:sp=>{spend(3);return wait(A(wrap(sp,x=>mainOf(sp,x))))},

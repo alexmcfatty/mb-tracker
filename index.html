@@ -2030,7 +2030,7 @@ function renderOdds(){
   if(el.firstChild)return; // already running: keep the screen as it was left
   if(!window.startOdds){
     if(document.getElementById('odds-js'))return;
-    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=30';
+    const s=document.createElement('script');s.id='odds-js';s.src='odds.js?v=31';
     s.onload=renderOdds;
     s.onerror=()=>{s.remove();toast('Could not load the Odds tab. Check your connection and try again.','warn')};
     document.body.appendChild(s);return;
@@ -2041,8 +2041,11 @@ function renderOdds(){
     // all three only read: the adjusted bankroll from Settings > Kelly Stake, its fraction, and what is on bets not settled yet
     bank:kellyAdjBank,
     frac:()=>ls(K.settings,DEF_SETTINGS).kellyFraction||4,
-    open:()=>peek(K.bets,[]).reduce((t,b)=>t+(b.betCategory==='non-promo'&&b.result==='Pending'&&!b.deleted?+b.stake||0:0),0),
-    money:()=>{const bal=ls(K.balances,{});return ls(K.bookies,[]).filter(b=>b.active).map(b=>({name:b.name,bal:bal[b.id]||0}))}, // read only
+    open:()=>peek(K.bets,[]).reduce((t,b)=>t+(b.betCategory==='non-promo'&&b.result==='Pending'&&!b.deleted&&!/ · arb, other side /.test(b.notes||'')?+b.stake||0:0),0), // both sides of an arb can't lose together
+    // what is in each account, and how much of it is on bets not settled yet. Read only
+    money:()=>{const bal=ls(K.balances,{}),wait={};peek(K.bets,[]).forEach(b=>{if(b.result==='Pending'&&!b.deleted&&b.bookieId)wait[b.bookieId]=(wait[b.bookieId]||0)+(+b.stake||0)});
+      return ls(K.bookies,[]).filter(b=>b.active).map(b=>({id:b.id,name:b.name,label:b.alias||b.name,bal:bal[b.id]||0,wait:wait[b.id]||0}))},
+    one:()=>_oneTap,save:oneSave,unsave:oneUnsave,settle:oneSettle,waiting:oneWaiting,cuts:oneCuts,record:oneRecord,
     log:oddsToLogBet,
     say:m=>toast(m,'info'),
     load:async sport=>startOdds.oddsFromArbifold(await askOddsFeed({sport})),
@@ -2051,6 +2054,43 @@ function renderOdds(){
     quote:(event,legs)=>askOddsFeed({quote:{event,legs}}),
     feed:askOddsFeed // plan check and the Starter plan's extras
   });
+}
+// ── ONE TAP ── The Odds tab's "Bet now" screen logs a bet, takes it back, and saves its result, each only when pressed. One account only:
+// this is a fingerprint of its id, so the id itself isn't in this public file. Everyone else keeps the bet form.
+const ONE_FOR='df9a23ff5c85eaf2d993b89957b2ec82df1e95a9ea7cd393a54147cea3d40bb5';let _oneTap=false;
+supa.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{const id=session?.user?.id;let ok=false;
+  if(id&&!COACHVIEW&&!SHAREVIEW&&!READONLY)try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));ok=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')===ONE_FOR}catch(e){}
+  _oneTap=ok},0)});
+// b.feed is the feed's own name for the bet: {e event, m market, l label, n line, s start, b bookie, k kind, w value or arbs, x words, cut}. It lets the result be looked up.
+function oneSave(b){
+  if(!navigator.onLine){toast('No internet, so it is not logged yet. Try again in a moment.','warn');return null}
+  const mine=ls(K.bookies,[]).filter(x=>x.active),bk=mine.find(x=>x.id===b.acc)||(m=>m.length===1?m[0]:null)(mine.filter(x=>startOdds.sameBook(x.name,b.book)));
+  if(!bk){toast('Add '+startOdds.bookName(b.book)+' to your bookies first','warn');return null}
+  const bad=badNumbers(b.stake,b.odds,b.fair,true);if(bad){toast(bad,'warn');return null}
+  const sport=ls(K.npt,[]).find(t=>/^sports?$/i.test(t.name));
+  const bet={id:uid(),date:today(),bookieId:bk.id,promoId:null,nonPromoType:sport?sport.name:'Sports',betCategory:'non-promo',stake:b.stake,fixedOdds:b.odds,bsp:b.fair,result:'Pending',notes:b.note,feed:b.ref,createdAt:now(),updatedAt:now()};
+  const bets=ls(K.bets,[]);bets.push(bet);ss(K.bets,bets);
+  renderTodayBets();renderPendingBets();return bet.id;
+}
+function oneUnsave(ids){
+  if(!navigator.onLine){toast('No internet. Try again in a moment.','warn');return false}
+  const bets=ls(K.bets,[]);let n=0;bets.forEach(b=>{if(ids.includes(b.id)&&!b.deleted&&b.result==='Pending'){b.deleted=true;b.updatedAt=now();n++}});
+  if(!n){toast('That bet already has a result, so change it in Bet History','warn');return false}
+  ss(K.bets,bets);renderTodayBets();renderPendingBets();return true;
+}
+const oneBets=()=>peek(K.bets,[]).filter(b=>b.feed&&!b.deleted);
+const oneWaiting=()=>oneBets().filter(b=>b.result==='Pending').map(b=>({id:b.id,book:b.feed.b,name:b.feed.x||b.notes,stake:b.stake,odds:b.fixedOdds,start:b.feed.s,ref:b.feed}));
+const oneCuts=()=>oneBets().filter(b=>b.feed.cut).map(b=>({book:b.feed.b,mk:b.feed.k,took:b.stake,at:Date.parse(b.createdAt)}));
+// c is how far each finished value bet beat the fair closing price, in %. week is what value bets made in the last 7 days
+function oneRecord(){const v=oneBets().filter(b=>b.feed.w==='value'&&b.result!=='Pending'),c=v.filter(b=>typeof b.feed.c==='number').slice(-200),from=Date.now()-7*864e5;
+  return{n:c.length,c:c.reduce((a,b)=>a+b.feed.c,0)/(c.length||1),week:v.filter(b=>Date.parse(b.updatedAt)>from).reduce((a,b)=>a+betPnl(b),0)}}
+function oneSettle(list){
+  if(!navigator.onLine){toast('No internet, so no results were saved','warn');return false}
+  const bets=ls(K.bets,[]),done=[];
+  for(const r of list){const b=bets.find(x=>x.id===r.id);if(!b||b.deleted||b.result!=='Pending'||!b.feed||!['Win','Loss','Void'].includes(r.result))continue;
+    b.result=r.result;if(typeof r.c==='number')b.feed={...b.feed,c:r.c};b.updatedAt=now();done.push(b)}
+  if(done.length){ss(K.bets,bets);done.forEach(b=>applyBetPnlToBalance(b,1))}
+  renderTodayBets();renderPendingBets();return done.length;
 }
 async function askOddsFeed(body){
   const{data,error}=await supa.functions.invoke('odds-feed',{body});
