@@ -158,7 +158,7 @@ function slim(res: Any): Any {
         key: m.key, category: m.category, participant: m.participant,
         outcomes: (m.outcomes || []).map((o: Any) => ({
           name: o.name, label: o.label, line: o.line, player: o.player, fair: o.fair?.prob ?? null,
-          prices: (o.prices || []).map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, single_only: p.single_only, ...(p.liquidity?.stake != null ? { liquidity: { stake: p.liquidity.stake } } : {}) })),
+          prices: (o.prices || []).map((p: Any) => ({ bookmaker: p.bookmaker, price: p.price, read_at: p.read_at, deep_link: p.deep_link, link_type: p.link_type, single_only: p.single_only, ...(p.liquidity?.stake != null ? { liquidity: { stake: p.liquidity.stake } } : {}) })),
         })),
       })),
     })),
@@ -286,8 +286,17 @@ const noteSoon = (res: Any, sport: string) => {
 // account PAYS for Starter (never during the free 24 hours), then saves one answer of each kind the page uses and removes the row.
 // Only the function can read them (supabase/odds_samples.sql). It is how the paid screens get tested on real prices.
 async function takeSamples(key: string): Promise<void> {
-  if (!(await getSetting("odds_sample"))) return;
+  const ask = await getSetting("odds_sample");
+  if (!ask) return;
   const p = await getPlan(key, true);
+  // { free: "nba" } saves that sport's ordinary prices once, which the free plan includes, then leaves the row waiting for Starter
+  if (Object.hasOwn(MARKETS, String(ask.free))) {
+    const { data: took } = await admin.from("coach_settings").update({ value: { on: true } }).eq("key", "odds_sample").eq("value->>free", ask.free).select("key");
+    if (!took?.length) return;
+    const body = await call(mainPath(ask.free) + "&include_links=true", key).then(slim).catch((e: Any) => ({ error: String(e?.message || e) }));
+    await admin.from("odds_samples").insert({ name: "free:" + ask.free, body });
+    return;
+  }
   if (!isStarter(p) || p.unlock || !(Number(p.credits_remaining) > 20000)) return;
   const { data: mine } = await admin.from("coach_settings").delete().eq("key", "odds_sample").select("key");
   if (!mine?.length) return; // another run took it
